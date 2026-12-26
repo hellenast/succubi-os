@@ -209,10 +209,11 @@ Two settings on GitHub make this work (Settings > Actions > General): **"Allow G
 **Flatpaks update themselves** via nix-flatpak's timers — no action needed:
 - System-wide apps (Sober, Amazfish): daily, plus a catch-up on every boot except with `lowMemory`, where the daily run (which catches up at boot after a missed midnight) is all (`modules/desktop/flatpak.nix`). Sober refuses to launch on a stale build, hence the frequency.
 
-**Everything else** (nixpkgs, home-manager, caelestia-shell/cli, browsers, NixVirt, ...) is pinned by SuccubiOS: a machine runs the versions the OS commit in its `flake.lock` was tested with, and gets newer ones when the bar's Deploy moves it to a newer commit. In this repo they move once a week: every Monday GitHub opens a pull request with the bump, already built and boot-tested ([Flake input bumps](#flake-input-bumps)). By hand, `update-flake.sh` (installed to `~/.local/bin`) moves a machine's `flake.lock` to the latest SuccubiOS and shows the diff, without deploying: run `deploy` afterwards.
+**Everything else** (nixpkgs, home-manager, caelestia's dots, browsers, NixVirt, ...) is pinned by SuccubiOS: a machine runs the versions the OS commit in its `flake.lock` was tested with, and gets newer ones when the bar's Deploy moves it to a newer commit. In this repo they move once a week: every Monday GitHub opens a pull request with the bump, already built and boot-tested ([Flake input bumps](#flake-input-bumps)). By hand, `update-flake.sh` (installed to `~/.local/bin`) moves a machine's `flake.lock` to the latest SuccubiOS and shows the diff, without deploying: run `deploy` afterwards.
 
 **Manually pinned sources** move only when their rev/hash is edited by hand, after reading the new version — `nix flake update` leaves them alone, because the rev is in the `.nix` file itself rather than only in `flake.lock`:
 
+- caelestia's shell and CLI (`flake.nix`, the tag in the `caelestia-shell` and `caelestia-cli` inputs' URLs): at the 2.6.0 release, the last one before the CLI was rewritten in C++, which `modules/home/caelestia.nix` isn't written for yet
 - Millennium (`flake.nix`, the `millennium-package` input's URL) and the Steam Material theme (`modules/gaming/steam.nix`)
 - CaelestiaZen (`modules/home/apps/zen.nix`)
 - Spotube 6 (`modules/home/apps/spotube.nix`)

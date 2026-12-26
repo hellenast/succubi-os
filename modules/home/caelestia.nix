@@ -66,6 +66,15 @@ let
   # one line of the VERSION file at the top of the repo.
   succubiosVersion = lib.removeSuffix "\n" (builtins.readFile ../../VERSION);
 
+  # The shell's release, for the same page: the tag flake.nix pins it to
+  # ("v2.6.0"), read from flake.lock. The shell's own answer is no use: its
+  # Nix build is version "1.0.0" whatever the release. Empty when the
+  # input names no tag, and the page then says what the shell does.
+  shellVersion =
+    let lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
+    in lib.removePrefix "v" (lock.nodes.${lock.nodes.root.inputs.caelestia-shell}.original.ref or "");
+  shellVersionQml = if shellVersion != "" then ''"${shellVersion}"'' else ''CUtils.version || "…"'';
+
   # GTK's "animations" setting, which apps take as the desktop asking for
   # reduced motion (Zen among them, home/apps/zen.nix). Game mode turns it
   # off and back on; with lowMemory it stays off (dconf.settings below),
@@ -139,7 +148,13 @@ let
   # the shell runs its own copy on wallpaper changes. Added to the
   # package's own patchPhase, which replaces the default one, so a
   # postPatch would never run.
+  #
+  # dontCheckPythonMetadata: nixpkgs now checks that a Python package's
+  # name here is the one its own metadata gives, and this one's isn't
+  # ("caelestia-cli" here, "caelestia" there), which fails its build.
+  # Upstream's packaging, at a release that won't change (flake.nix).
   caelestiaCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    dontCheckPythonMetadata = true;
     patchPhase = (old.patchPhase or "") + ''
 
       substituteInPlace src/caelestia/data/templates/thunar.css \
@@ -304,27 +319,17 @@ in
             --replace-fail 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);' 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
                   Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 })"]);'
 
-          # The frame around the screen is meant to lose its rounded
-          # corners in game mode too, but upstream asks `GameMode.enabled`,
-          # and GameMode is the daemon's type (daemons/GameMode.qml), not
-          # an object with that property: always undefined, so the frame
-          # stayed rounded. The state is RuntimeState.gameMode, as
-          # elsewhere in the shell. Imported qualified, as in IdleMonitors
-          # above. Still in shell e72df8e (2026-11-15).
+          # The frame around the screen loses its rounded corners in game
+          # mode (the shell's own, since 2.6.0). Where that frame is square,
+          # so is what hangs from it: the launcher, the dashboard, the
+          # bar's popouts and the other panels kept their rounded corners,
+          # and the curve they join the frame with, next to a frame without
+          # any. Square in game mode, when it turns rounding off, and
+          # wherever the frame's rounding is 0, as with lowMemory
+          # (lowMemoryCaelestiaSettings, below).
           substituteInPlace modules/drawers/ContentWindow.qml \
-            --replace-fail 'import qs.daemons' 'import qs.daemons
-          import Caelestia.State as State' \
-            --replace-fail '(GameMode.enabled && ' '(State.RuntimeState.gameMode && '
-
-          # Where that frame is square, so is what hangs from it: the
-          # launcher, the dashboard, the bar's popouts and the other panels
-          # kept their rounded corners, and the curve they join the frame
-          # with, next to a frame without any. Square in game mode, when
-          # it turns rounding off, and wherever the frame's rounding is 0,
-          # as with lowMemory (lowMemoryCaelestiaSettings, below).
-          substituteInPlace modules/drawers/ContentWindow.qml \
-            --replace-fail '    readonly property real borderRounding: ' '    readonly property bool squared: (State.RuntimeState.gameMode && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0) || contentItem.Config.border.rounding === 0
-              readonly property real borderRounding: ' \
+            --replace-fail '    readonly property real roundingScale: ' '    readonly property bool squared: (RuntimeState.gameMode && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0) || contentItem.Config.border.rounding === 0
+              readonly property real roundingScale: ' \
             --replace-fail 'radius: Tokens.rounding.extraLarge' 'radius: root.squared ? 0 : Tokens.rounding.extraLarge' \
             --replace-fail 'smoothing: root.contentItem.Config.border.smoothing' 'smoothing: root.squared ? 0 : root.contentItem.Config.border.smoothing'
 
@@ -509,7 +514,7 @@ in
                               colour: Colours.palette.m3primary' \
             --replace-fail 'text: "Caelestia"' 'text: "SuccubiOS"' \
             --replace-fail 'text: CUtils.version ? `v''${CUtils.version}` : "…"' 'text: "v${succubiosVersion}"' \
-            --replace-fail 'value: CUtils.version || "…"' 'value: CUtils.version || "…"
+            --replace-fail 'value: CUtils.version || "…"' 'value: ${shellVersionQml}
                   }
 
                   InfoRow {

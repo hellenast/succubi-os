@@ -267,8 +267,8 @@ in
       cp -r --no-preserve=mode ${pkgs.fetchFromGitHub {
         owner = "kuska1";
         repo = "Material-Theme";
-        rev = "114522b6db129a6f87eb4eb89195ef277656ac20";
-        hash = "sha256-Ss4D+xIvJUKX62QDqpzww4NCicG3ljwMFa5S97QAL8c=";
+        rev = "af43add06cfdfa6c2de9c25f1994af7a3f6cf59b";
+        hash = "sha256-MCFG3F1j/3nklcwAPe+cnq/MLeqW9A6qAL2rMs3Rqbc=";
       }} $out
       ln -sf ${config.xdg.stateHome}/caelestia/theme/steam-material.css $out/css/main/colors/matugen.css
       ${lib.concatStrings (lib.mapAttrsToList (was: now: ''

@@ -17,9 +17,10 @@ let
   # .deb. 6 is a Compose Multiplatform rewrite: a native image that unpacks
   # its own JNI libraries (window, webview, tray, media keys...) into
   # ~/.cache/nucleus at runtime and dlopens the rest, so everything those
-  # need goes on LD_LIBRARY_PATH rather than just into RPATHs. libvlc plays
-  # the audio; it's only bundled in the AppImage.
-  spotubeVersion = "6.2.0";
+  # need goes on LD_LIBRARY_PATH rather than just into RPATHs. Audio is
+  # its own engine since 6.3 (libvlc before), playing through ALSA, which
+  # here is PipeWire.
+  spotubeVersion = "6.3.0";
 
   spotubeLibs = with pkgs; [
     alsa-lib
@@ -34,7 +35,6 @@ let
     libGL
     libgbm
     libsoup_3
-    libvlc
     libx11
     libxext
     libxi
@@ -63,7 +63,7 @@ let
 
         src = pkgs.fetchurl {
           url = "https://github.com/team-spotube/spotube/releases/download/v${spotubeVersion}/spotube-linux-${spotubeVersion}-x86_64.tar.xz";
-          hash = "sha256-FN5agRORNwJ4xFmKCV/vCUy1S+0oseNKJfyD0cgbeZo=";
+          hash = "sha256-xu3WSps3t6FLcsO5bp3ViOxRcmcFI4vHevhLFoUw458=";
         };
 
         nativeBuildInputs = with pkgs; [
@@ -125,7 +125,7 @@ let
 
     W = 0xFFFFFFFF
     # The six role sets as millennium defines them (unchanged from Spotube
-    # 6.0.0 to 6.2.0).
+    # 6.0.0 to 6.3.0).
     STOCK = {
         ("Blue", "light"): [0xFFE4EDF3, 0xFFF4F8FB, W, 0xFFDCE6ED, 0xFF172C42, 0xFF4A6075, 0xFF98ADBF, W, 0xFF005CB9, 0xFF1675B8, 0xFF003B91, W, 0xFF257B51, 0xFFBC334A, 0x99101E30],
         ("Blue", "dark"): [0xFF09090B, 0xFF18181B, 0xFF27272A, 0xFF111113, 0xFFFAFAFA, 0xFFA1A1AA, 0xFF3F3F46, 0xFF71717A, 0xFF79CFFF, 0xFF1976B9, 0xFF002D74, W, 0xFF7AE2AE, 0xFFFF98A9, 0xBB030912],

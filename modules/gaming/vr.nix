@@ -1,4 +1,4 @@
-{ ... }:
+{ pkgs, ... }:
 
 {
   # ALVR streams SteamVR games (Beat Saber, VRChat, ...) from this PC to a
@@ -9,5 +9,16 @@
   programs.alvr = {
     enable = true;
     openFirewall = true;
+
+    # ALVR builds a copy of ffmpeg 6.0 for itself, which no longer compiles
+    # against the software AV1 encoder (SVT-AV1 4) in the nixpkgs of
+    # flake.lock (2026-12-16). Built without that encoder here, as nixpkgs
+    # itself does from two days later (its 68fb9b5). The same thing twice
+    # once flake.lock has that fix: delete it then.
+    package = pkgs.alvr.override {
+      ffmpeg-alvr = pkgs.alvr.ffmpeg-alvr.override {
+        ffmpeg_6 = pkgs.ffmpeg_6.override { withSvtav1 = false; };
+      };
+    };
   };
 }
