@@ -4,13 +4,13 @@ import qs.components
 import qs.components.controls
 import qs.services
 
-// The bar's count of commits not deployed here, plus wallpaper changes
-// waiting on Proton Drive: an icon with the number as a badge on its
+// The bar's count of commits not deployed here, plus the files a config
+// repo's sync has waiting: an icon with the number as a badge on its
 // corner. Up to date, the icon is dimmed and has no badge.
 // While the popout's Deploy button pulls and deploys them, the icon is
 // `sync` instead: a different glyph, not an animation, because a looping
 // animation redraws the bar every frame (11-14% of a core on a slow
-// laptop), and low-memory machines turn animations off anyway. A
+// machine), and low-memory machines turn animations off anyway. A
 // dot on the bottom left says the running system was built with
 // uncommitted changes.
 //

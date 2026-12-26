@@ -89,8 +89,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   # Every library the window names (the binary holds them as plain text,
   # "libdbus-1.so.3") has to be somewhere it looks. Catches the list above
-  # falling behind a new version, which nothing else would: 1.18.1 was
-  # first packaged here without D-Bus, and "+" silently did nothing.
+  # falling behind a new version, which nothing else would: without
+  # D-Bus, for one, "+" silently does nothing.
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck

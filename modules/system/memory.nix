@@ -1,19 +1,19 @@
 { config, lib, lowMemory, ... }:
 
 # Memory pressure handling: compressed swap in RAM ahead of the disk, and
-# staying responsive if something eats all the RAM anyway. Tuned on the
-# desktop's 60GB, but nothing here depends on that much.
+# staying responsive if something eats all the RAM anyway. Nothing here
+# depends on how much RAM there is, apart from the lowMemory cases.
 {
   # zram: compressed swap in RAM. The kernel prefers the swap device with
   # the higher priority, and zram's default (5) beats the disk swapfile's
   # (-2, from disko.nix), so zram is used first and the disk swapfile only
   # once zram is full — at the default 50% of RAM, that's a lot of headroom.
   #
-  # With little RAM (lowMemory), half of it fills up fast: on 3.5 GiB, zram
-  # was full and gigabytes had gone on to the disk swapfile, which is where
-  # the stalls come from. zstd packs this kind of memory about 2:1 (1.5 GiB
-  # into 767 MiB there), so zram as large as RAM itself takes about half of
-  # it when full, and keeps twice as much off the disk as the default.
+  # With little RAM (lowMemory), half of it fills up fast: with 4 GiB or
+  # so, zram fills and gigabytes go on to the disk swapfile, which is where
+  # the stalls come from. zstd packs this kind of memory about 2:1, so
+  # zram as large as RAM itself takes about half of it when full, and
+  # keeps twice as much off the disk as the default.
   zramSwap = {
     enable = true;
     algorithm = "zstd";
@@ -25,7 +25,7 @@
   # they're next needed, or it swaps out memory programs aren't using.
   # swappiness (0-200) says which it prefers; 100 means both cost the same.
   #
-  # With swap on a disk, low is right, and this used to be 10. But swap is
+  # With swap on a disk, low is right (10, say). But swap is
   # zram here: a swapped page stays in RAM, compressed, and comes back in
   # microseconds, far faster than a file comes back from even an NVMe. So
   # swapping is the cheap choice and the file cache the one worth keeping:
@@ -44,7 +44,7 @@
   # below a mark, and stops at a second, higher one. A program asking for
   # more than what's free at that moment has to free it itself, and waits
   # meanwhile: that wait is the stutter. The marks are 0.1% of RAM apart
-  # by default (10, in ten-thousandths), 3.5 MiB of a laptop's 3.5 GiB, which
+  # by default (10, in ten-thousandths), 4 MiB of 4 GiB, which
   # one browser tab uses up before kswapd has done anything. 125 puts them
   # 1.25% apart, so the background work starts earlier and stays ahead:
   # the usual value with zram, where freeing is compressing and cheap.
@@ -76,10 +76,10 @@
   # fine on a single-user desktop.
   #
   # With little RAM (lowMemory), 10% of the swap left is far too late. The
-  # swap is zram plus the 8 GiB swapfile (disko.nix): 11.5 GiB on 3.5 GiB
-  # of RAM, so 10% left means over 10 GiB swapped out, nearly 7 of them on
-  # the disk, and the machine was already stalling with 2.4 there. At 60%
-  # left, zram is full and about 1 GiB has gone on to the disk.
+  # swap is zram plus the 8 GiB swapfile (disko.nix): about 12 GiB with
+  # 4 GiB of RAM, so 10% left means over 10 GiB swapped out, most of it on
+  # the disk, long after the machine has started stalling. At 60% left,
+  # zram is full and about 1 GiB has gone on to the disk.
   services.earlyoom = {
     enable = true;
     freeMemThreshold = 5;
@@ -98,8 +98,8 @@
   # speech API) is started through its socket the first time anything
   # connects; Chromium-based apps such as VSCodium probe it when they
   # start, without speaking. Upstream's unit then keeps it, and the voice
-  # modules it starts, for good (`-t 0`): about 14 MiB plus 20 MiB in swap
-  # on a low-memory laptop, with nothing connected. With a timeout it exits a
+  # modules it starts, for good (`-t 0`): some 35 MiB between RAM and
+  # swap, with nothing connected. With a timeout it exits a
   # minute after its last client leaves, and the socket starts it again
   # when one comes back.
   systemd.user.services.speech-dispatcher.serviceConfig.ExecStart = lib.mkIf config.services.speechd.enable [

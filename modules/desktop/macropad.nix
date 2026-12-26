@@ -150,7 +150,7 @@ let
   #
   # Each profile holds down its own modifiers, and each control presses its
   # own key with them: F13-F24 for the keys, six keys of Japanese and Korean
-  # keyboards for the knobs. No real keyboard here has any of those keys,
+  # keyboards for the knobs. Hardly any keyboard has any of those keys,
   # and they do nothing when no bind catches them (another computer, a
   # broken Hyprland config).
   #

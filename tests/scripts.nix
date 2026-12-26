@@ -1,6 +1,6 @@
 # The scripts' own tests: fresh-install.sh's functions, and `deploy`,
 # `succubi-updates`, `succubi-pull`, `deploy-from-bar`, `steam-gamemode` and
-# `succubi-settings` as the desktop's system has them, run against stand-ins for everything
+# `succubi-settings` as the example machine's system has them, run against stand-ins for everything
 # they would change (tests/scripts/*.bats; helpers.bash says how). And
 # prepare-usb.sh writing to a folder, which changes nothing else, and
 # prepare-usb.ps1 as far as PowerShell runs it outside Windows.

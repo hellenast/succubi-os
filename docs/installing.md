@@ -15,7 +15,7 @@ So for a first install, all it takes is the stick. For installing a machine agai
    - `/home`: your files.
    - On a machine that already ran SuccubiOS: `~/.succubi-os` (its config, if it isn't pushed anywhere), `/var/lib/sops-nix/key.txt` (the age key, if the config has secrets: without it `secrets/secrets.yaml` can't be read again, [secrets.md](secrets.md)), `/var/lib/libvirt/images` (the Windows VM's disk, [virtualisation.md](virtualisation.md)) and `/var/lib/waydroid/data` (Waydroid's apps and accounts).
 
-   The nightly backup ([backups.md](backups.md)), where it's set up, holds the home folder's own files and the age key, but by design not games, downloads, the VM's disk or Waydroid: check what it leaves out before relying on it, and that its password is somewhere outside the machine.
+   SuccubiOS keeps no copy of your files off the machine by itself ([snapshots.md](snapshots.md)): a backup of your own is what holds them. Check what it leaves out before relying on it, and that its password is somewhere outside the machine.
 2. **Make the install stick** (below), from Linux or from Windows. For a virtual machine, two ISO files instead ([In a virtual machine](#in-a-virtual-machine)).
 3. Boot the machine from it, in UEFI mode.
 
@@ -40,7 +40,7 @@ or, from a clone of this repo, `sudo bash prepare-usb.sh`. It asks which USB dri
 
 The OS itself isn't on `NIXCFG`: it's in the ISO. After changing the config, `--config-only` refreshes just `NIXCFG`, with no new ISO. `--iso FILE` writes another ISO instead of building one. On a Linux that isn't NixOS, the script from a clone needs a few common tools (`sfdisk`, `mkfs.vfat`, `curl`) and names the package of any that's missing.
 
-A stick made when the machines' settings still lived inside the OS's repo holds a copy of that repo instead of a config. The installer doesn't install from it, and says so; making the stick again (or `--config-only`) takes the copy off. [migrating.md](migrating.md) has how such a machine gets its config repo.
+A copy of the OS itself on the stick isn't a config: the installer doesn't install from it, and says so; making the stick again (or `--config-only`) takes the copy off.
 
 ### From Windows: `prepare-usb.ps1`
 
@@ -62,7 +62,7 @@ It asks for administrator rights, lists the USB drives, and makes the same stick
 
 ### Only the ISO
 
-Someone who just wants the ISO file, for Ventoy, another ISO writer or a virtual machine, needs nothing else: it's on the [releases page](https://github.com/hellenast/succubi-os/releases). There is one release per version of the OS (`v0.0.1`, a pre-alpha), with notes on what to expect and on moving from an older build; the workflow that builds the ISO replaces its files and notes each time, and it's the one the scripts download too. A release holds it in parts (GitHub takes no file over 2 GiB), and next to them `Get-SuccubiOS-ISO.cmd`: saved into a folder with 12 GB free and double-clicked on Windows, it downloads the parts, checks each, joins them and checks the result, leaving `succubios-live-x86_64-linux.iso` there. It runs `prepare-usb.ps1 -IsoOnly`, which with the script at hand is also a command (`-Release` names a release other than this version's):
+Someone who just wants the ISO file, for Ventoy, another ISO writer or a virtual machine, needs nothing else: it's on the [releases page](https://github.com/hellenast/succubi-os/releases). There is one release per version of the OS (`v0.0.1`, a pre-alpha), with notes on what to expect; the workflow that builds the ISO replaces its files and notes each time, and it's the one the scripts download too. A release holds it in parts (GitHub takes no file over 2 GiB), and next to them `Get-SuccubiOS-ISO.cmd`: saved into a folder with 12 GB free and double-clicked on Windows, it downloads the parts, checks each, joins them and checks the result, leaving `succubios-live-x86_64-linux.iso` there. It runs `prepare-usb.ps1 -IsoOnly`, which with the script at hand is also a command (`-Release` names a release other than this version's):
 
 ```
 powershell -ExecutionPolicy Bypass -File prepare-usb.ps1 -IsoOnly C:\Users\me\Downloads
@@ -156,7 +156,7 @@ It offers to reboot at the end. `~/.succubi-os/README.md`, on a new machine, say
 
 The boot partition gets its own check, since a broken one is a machine that doesn't start. If its filesystem is damaged (the kernel says `FAT-fs ... error` and makes it read-only, and the boot loader's installation fails; or, after an install with no error, `fsck` finds something) the script makes the filesystem again and has `nixos-install` write it again. Nothing is lost, as the boot loader, kernels and initrds are all it ever holds, and nothing is rebuilt. The first time it does this without asking; the summary at the end says it happened. A healthy machine doesn't damage a filesystem minutes after it was made, so take it as a reason to test the memory: boot the stick again and pick **Memtest86+** in its menu, for a few hours.
 
-**A machine with little RAM.** Building the system means evaluating the configuration and compiling a few packages inside the live ISO, which keeps its own files in RAM too: with 4 GB that froze a machine for good, twice. Below 6 GB the script asks whether another machine should build it (or `--build-elsewhere` says so up front). Then it sets up the disk as usual and waits, showing its address; on another machine with Nix:
+**A machine with little RAM.** Building the system means evaluating the configuration and compiling a few packages inside the live ISO, which keeps its own files in RAM too: with 4 GB that can freeze the machine for good. Below 6 GB the script asks whether another machine should build it (or `--build-elsewhere` says so up front). Then it sets up the disk as usual and waits, showing its address; on another machine with Nix:
 
 ```
 nix run github:hellenast/succubi-os#build-for -- ADDRESS

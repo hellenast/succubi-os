@@ -18,7 +18,7 @@ let
     # Its own NAT network.
     network = "windows-net";
     # USB devices that are the VM's, as `lsusb` writes them after "ID":
-    # "3142:7301", vendor:product. Each is Windows's whenever the VM runs,
+    # "1234:abcd", vendor:product. Each is Windows's whenever the VM runs,
     # and never this system's (the udev rules below).
     usb = [ ];
     # RAM in GiB, virtual CPUs, and the size in GB of a disk image made
@@ -42,10 +42,10 @@ let
   winIsoPath = "/home/${username}/isos/Win10.iso";
 
   # Each USB device's vendor and product id, apart. libvirt's XML wants
-  # them as "0x3142", udev's ATTRS{idVendor} as a bare "3142".
+  # them as "0x1234", udev's ATTRS{idVendor} as a bare "1234".
   usbDevices = map (id: let parts = lib.splitString ":" id; in
     assert lib.assertMsg (builtins.length parts == 2)
-      "windowsVm.usb: \"${id}\" isn't vendor:product, as in \"3142:7301\"";
+      "windowsVm.usb: \"${id}\" isn't vendor:product, as in \"1234:abcd\"";
     { vendor = builtins.elemAt parts 0; product = builtins.elemAt parts 1; }
   ) vm.usb;
 
@@ -181,7 +181,7 @@ in
     # shutdown and restores it on the next boot. That snapshot records a
     # passed-through USB device's bus/device address, which can change
     # across a reboot, so the restore intermittently fails ("Unable to find
-    # device 006.003 in list of active USB devices") and the device stays
+    # device <bus>.<device> in list of active USB devices") and the device stays
     # broken. A clean guest shutdown means every boot is a cold start
     # instead.
     onShutdown = "shutdown";

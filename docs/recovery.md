@@ -1,6 +1,6 @@
 # When something breaks
 
-What to do when a deploy leaves the machine worse than it was, or it doesn't start at all. For files that were deleted or overwritten, and for a lost disk, see [backups.md](backups.md).
+What to do when a deploy leaves the machine worse than it was, or it doesn't start at all. For files that were deleted or overwritten, see [snapshots.md](snapshots.md).
 
 ## A deploy that fails
 
@@ -24,7 +24,7 @@ sudo nix-env -p /nix/var/nix/profiles/system --switch-generation 57
 sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch
 ```
 
-- The apps, the desktop's config and everything home-manager writes are part of the system, so they go back with it. Files in the home folder don't: those are what the snapshots are for ([backups.md](backups.md#the-last-few-days)).
+- The apps, the desktop's config and everything home-manager writes are part of the system, so they go back with it. Files in the home folder don't: those are what the snapshots are for ([snapshots.md](snapshots.md#the-last-few-days)).
 - Generations are kept for a week (`modules/system/nix.nix`'s garbage collection), so that's how far back this reaches.
 - The repo still has the change that broke things, and the bar's icon now counts it as not deployed. Before the next `deploy`: `git revert <commit>`, or fix it. For a flake input bump, `git checkout <commit before the bump> -- flake.lock` goes back to the old versions alone.
 
@@ -63,7 +63,7 @@ The last line writes the boot menu again, with that generation as the default, a
 
 The same shell is where a forgotten password is set again: `passwd <username>`.
 
-If the disk itself is gone, or won't open: [backups.md](backups.md#after-losing-the-disk).
+If the disk itself is gone, or won't open, what's left is whatever backup you keep of your own: SuccubiOS makes none by itself ([snapshots.md](snapshots.md)).
 
 ## Before anything breaks: the disk's header
 

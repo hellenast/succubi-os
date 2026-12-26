@@ -24,16 +24,14 @@
     ./system/scheduler.nix
     ./system/power.nix
     ./system/disk-health.nix
-    # Hourly snapshots of /home on the disk (docs/backups.md).
+    # Hourly snapshots of /home on the disk (docs/snapshots.md).
     ./system/snapshots.nix
-    # The desktop's SSH access to the other machines.
+    # An SSH server for the keys in sshAuthorizedKeys; none while that
+    # list is empty.
     ./system/ssh.nix
     # Needed by network/protonvpn.nix. fresh-install.sh leaves both out if
     # it can't find the age key (docs/installing.md).
     ./system/secrets.nix
-    # Nightly backups to Proton Drive (docs/backups.md). Does nothing on a
-    # machine until `proton-drive auth login` has been run on it once.
-    ./system/backup.nix
 
     # --- Desktop session ---
     ./desktop/session.nix

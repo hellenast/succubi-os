@@ -200,7 +200,7 @@ in
     eza
     # `cd` becomes zoxide's. With a path it's cd as always, and it
     # remembers every folder visited; with a word or two that aren't a path
-    # (`cd succubi`, `cd rag db`) it jumps to the most used folder whose path
+    # (`cd notes`, `cd web api`) it jumps to the most used folder whose path
     # matches them. `cdi` picks from the matches.
     zoxide
   ];

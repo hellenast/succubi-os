@@ -1,6 +1,6 @@
 # Getting started
 
-Installing SuccubiOS ([installing.md](installing.md)) leaves a machine with a small folder of its own, `~/.succubi-os`: its **config repo**. This page is about that folder: what's in it, how to change the machine through it, and what else it can hold. A machine set up before config repos existed moves to one with [migrating.md](migrating.md).
+Installing SuccubiOS ([installing.md](installing.md)) leaves a machine with a small folder of its own, `~/.succubi-os`: its **config repo**. This page is about that folder: what's in it, how to change the machine through it, and what else it can hold.
 
 ## What's in it
 
@@ -32,7 +32,7 @@ One config repo can hold all of your machines, a folder each in `hosts/`. Instal
 What all of them share goes at the top of the repo instead of in each machine's folder:
 
 - `user.json` — who uses the machines, for every machine without one of its own.
-- `variables.nix` — any other setting, over SuccubiOS's defaults (cursor theme, first wallpaper, the browser's spaces, extra folders to back up: this repo's `variables.nix` lists them all).
+- `variables.nix` — any other setting, over SuccubiOS's defaults (cursor theme, first wallpaper, the browser's spaces, the languages text is read in: this repo's `variables.nix` lists them all).
 
 ## Modules, secrets and inputs of your own
 
@@ -41,19 +41,21 @@ What all of them share goes at the top of the repo instead of in each machine's 
   - `succubios.macropad.profiles` — what the macro pad's keys and knobs do ([macropad.md](macropad.md#changing-what-a-control-does)).
   - `succubios.browser.extensions` and `succubios.browser.ublockLists` — more extensions and filter lists for Zen and Helium, from a home module ([theming.md](theming.md#browser-extensions-homeappsbrowser-extensionsnix)).
   - `succubios.vscodium.extensions`, `.settings` and `.removedExtensions` — VSCodium's, from a home module ([theming.md](theming.md#vscodium-homeappsvscodiumnix)).
+  - `succubios.sync.command` and `.source` — a program that brings files kept outside the repo (wallpapers on a cloud drive, say), and what to call where they come from. `deploy` runs it after every switch, and the bar counts what's waiting ([deploying.md](deploying.md#whats-not-deployed-yet)). Run with `--check`, it changes nothing and prints what it would do as JSON: `{"added": ["Wallpapers/a.jpg"], "changed": [], "removed": []}`.
+  - `succubios.health.checks` — more checks for the bar's health icon, each a program that prints lines of `name<TAB>level<TAB>text`, the level being `ok`, `warn`, `error` or `off` ([snapshots.md](snapshots.md#more-checks-and-a-backup)). A backup of your own belongs there.
 - **Secrets.** `secrets/secrets.yaml` and `.sops.yaml`, encrypted for an age key of yours ([secrets.md](secrets.md)). A new config has none, so `system/secrets.nix` and what needs it start out left out.
 - **Inputs and outputs.** `flake.nix` is yours: add inputs next to `succubi-os`, and merge more outputs into what `lib.mkFlake` returns (a server's configuration, packages).
 
 ## Your own wallpapers
 
-They come from a `Wallpapers` folder in your Proton Drive, which every deploy brings to `~/Pictures/Wallpapers`. None come with the OS: without that folder the picker starts empty ([theming.md](theming.md#wallpapers-proton-drive-drive-sync)).
+The wallpaper picker shows what's in `~/Pictures/Wallpapers`; a new install has SuccubiOS's own there and starts on it. Put yours in that folder, and name one in `defaultWallpaper` to have a machine start on it ([theming.md](theming.md#wallpapers)).
 
 ## Working on the OS itself
 
 Changing SuccubiOS (a module, the installer) is done in a clone of this repo, anywhere you like. To build your machine with that clone instead of the commit `flake.lock` pins, say where it is in your config repo's `variables.nix`:
 
 ```nix
-{ osCheckout = "~/succubi-os"; }
+{ osCheckout = "~/src/succubi-os"; }
 ```
 
 `deploy` then builds the OS as it is in that folder, uncommitted changes to tracked files included, and the bar counts the commits made there. Its Deploy button pulls that clone instead of moving `flake.lock`. [deploying.md](deploying.md#checking-a-change-to-the-os) has the checks to run before pushing.

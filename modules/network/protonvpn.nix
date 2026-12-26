@@ -7,7 +7,7 @@
 #
 # The tunnel is the namespace's only way out. An app in there can't reach
 # the internet around the VPN: with the tunnel down it has no network at
-# all, instead of quietly using my real address.
+# all, instead of quietly using the machine's real address.
 #
 # Needs system/secrets.nix for the WireGuard config. Setup, verification and
 # troubleshooting: docs/protonvpn.md.
@@ -46,15 +46,15 @@ let
   ];
 
   # --- protonvpn-run ---
-  # `protonvpn-run <command>` runs a command inside the namespace, as me,
-  # with the environment it was called from. Entering a namespace takes
+  # `protonvpn-run <command>` runs a command inside the namespace, as the
+  # user, with the environment it was called from. Entering a namespace takes
   # root, so it goes in three steps:
   #
-  #  1. protonvpnRun, as me: saves the environment to a file only I can
-  #     read, and calls step 2 through sudo.
+  #  1. protonvpnRun, as the user: saves the environment to a file only
+  #     the user can read, and calls step 2 through sudo.
   #  2. protonvpnEnter and protonvpnInside, as root: enter the namespace
-  #     and give root up again, before anything of mine runs.
-  #  3. protonvpnResume, as me again: puts the saved environment back and
+  #     and give root up again, before anything of the user's runs.
+  #  3. protonvpnResume, as the user again: puts the saved environment back and
   #     runs the command.
   #
   # The environment goes through a file because sudo clears it, and without
@@ -84,9 +84,9 @@ let
   #
   # Before giving root up it hides nscd's socket. Programs look names up
   # through nscd when it runs (on NixOS it always does), and nscd is one
-  # process outside every namespace: it asks the DNS server of my normal
-  # connection. So a VPN app's traffic went through the tunnel while the
-  # names of the sites it visits went to my internet provider. With the
+  # process outside every namespace: it asks the DNS server of the normal
+  # connection. So a VPN app's traffic would go through the tunnel while
+  # the names of the sites it visits go to the internet provider. With the
   # socket out of sight, each program does its own lookups, from the
   # resolv.conf below: ProtonVPN's DNS, through the tunnel. Only programs
   # started through here see the empty folder; nscd itself isn't touched.
@@ -122,8 +122,8 @@ let
       echo "Usage: protonvpn-run <command> [arguments]" >&2
       exit 2
     fi
-    # mktemp makes it readable by me alone. $XDG_RUNTIME_DIR is in memory
-    # and already mine alone; protonvpnResume deletes the file.
+    # mktemp makes it readable by the user alone. $XDG_RUNTIME_DIR is in
+    # memory and already the user's alone; protonvpnResume deletes the file.
     envFile=$(${pkgs.coreutils}/bin/mktemp "''${XDG_RUNTIME_DIR:-/tmp}/protonvpn-run.XXXXXX") || exit 1
     ${pkgs.coreutils}/bin/env -0 > "$envFile"
     exec sudo -n ${protonvpnEnter} "$envFile" "$@"
@@ -146,9 +146,9 @@ in
   ] ++ vpnDesktopItems;
 
   # Passwordless sudo for protonvpnEnter alone (see above for why that
-  # gives nothing away). Deliberately not for `ip netns exec ${netns} *`,
-  # which this used to be: that rule runs any command as root, and only
-  # protonvpn-run's good manners made it step down again.
+  # gives nothing away). Deliberately not for `ip netns exec ${netns} *`:
+  # that rule would run any command as root, with only protonvpn-run's
+  # good manners to make it step down again.
   security.sudo.extraRules = [
     {
       users = [ username ];

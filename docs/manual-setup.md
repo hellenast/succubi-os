@@ -10,7 +10,6 @@ Topic pages:
 - [VMs and containers](virtualisation.md) — the Windows VM, Waydroid
 - [Macro pad](macropad.md) — writing the layout to the pad, changing what its keys do
 - [Soundboard](soundpad.md) — the sound files, picking its virtual microphone in the apps
-- [Backups](backups.md) — signing in to Proton Drive, keeping a copy of the backup's password
 
 ## Every fresh install / new machine
 
@@ -46,5 +45,5 @@ Topic pages:
 
 ## Bottles (`home/default.nix`)
 
-- Each Windows app (Rave, etc.) needs its own bottle, created in the Bottles GUI, with the app's `.exe` run inside it to install.
+- Each Windows app needs its own bottle, created in the Bottles GUI, with the app's `.exe` run inside it to install.
 - Bottle data (prefixes, installed apps) lives in `~/.local/share/bottles` — covered by backing up `/home`.

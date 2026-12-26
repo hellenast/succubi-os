@@ -11,7 +11,7 @@
     # Bedrock Edition: bedrock-on-linux (flake input) runs the real Windows
     # (GDK) build under steam-run/Proton, with native Xbox sign-in. It ships
     # no game files; the first run downloads the game from Microsoft.
-    # mcpelauncher and Waydroid were both tried first and both crash —
+    # mcpelauncher and Waydroid both crash with it —
     # docs/gaming.md has the details, in case either gets fixed upstream.
     inputs.bedrock-on-linux.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];

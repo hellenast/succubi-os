@@ -1,6 +1,6 @@
 # Soundboard (`desktop/soundpad.nix`)
 
-[PipeWire Soundpad](https://github.com/arabianq/pipewire-soundpad) (PWSP) plays sound files into a virtual microphone of its own, **PWSP Virtual Mic**, and on the speakers at the same time. It runs on Linux itself and has nothing to do with the Windows VM's soundboard ([macropad.md](macropad.md), [virtualisation.md](virtualisation.md)): both can be used side by side.
+[PipeWire Soundpad](https://github.com/arabianq/pipewire-soundpad) (PWSP) plays sound files into a virtual microphone of its own, **PWSP Virtual Mic**, and on the speakers at the same time.
 
 It's three programs:
 

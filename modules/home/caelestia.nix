@@ -13,7 +13,7 @@ let
   # Initial ~/.config/caelestia/shell.json. Seeded once instead of managed —
   # see seedCaelestiaShellConfig below. Brightness (bar scrolling, the OSD)
   # and the battery icon are on only on laptops (isLaptop in the machine's
-  # hosts/<name>/variables.nix): the desktop has no backlight or battery.
+  # hosts/<name>/variables.nix): a desktop has no backlight or battery.
   caelestiaShellSettings = {
     bar.scrollActions.brightness = isLaptop;
     # Which status icons show in the bar. The schema's `statusIcons` list
@@ -297,7 +297,7 @@ in
           # quickshell never stops a Process's command when it exits, on
           # SIGTERM or SIGKILL, so every bar that ended (a deploy's restart,
           # a logout, `caelestia shell -k`) left its `nmcli monitor` running
-          # forever: 20 of them after an evening on one laptop. setpriv
+          # forever, twenty of them by the end of an evening. setpriv
           # has the kernel send it SIGTERM when its parent, the bar, dies.
           # It execs nmcli, so the bar still reads nmcli's own output. The
           # VPN one runs only while a VPN provider is selected.
@@ -610,7 +610,7 @@ in
           # Low memory: one render thread for all of the shell's windows
           # (about seven: the bar, the wallpaper, and invisible ones that
           # reserve the screen's edges) instead of one each, with its own
-          # GPU context. Measured on a 3.5 GiB laptop: 7 threads and about
+          # GPU context. That's 7 threads and about
           # 10 MB less. The usual cost, less smooth animations, doesn't
           # apply, since animations are off there (lowMemoryCaelestiaSettings
           # below). A default, so QSG_RENDER_LOOP in the environment still
@@ -731,9 +731,8 @@ in
     '';
 
     # The shell's GIFs (./caelestia-gifs/): linked into ~/.local/share/caelestia/gifs/
-    # and wired into shell.json on every activation (existing installs didn't have
-    # them in their seeded shell.json, or still point at the old ~/Pictures/GIFs path
-    # from when they lived on Proton Drive). Anything else chosen in the shell's
+    # and wired into shell.json on every activation, so they're there whatever a
+    # machine's shell.json already holds. Anything else chosen in the shell's
     # settings GUI stays untouched.
     xdg.dataFile = {
       "caelestia/gifs/session.gif".source = ./caelestia-gifs/session.gif;
@@ -784,8 +783,8 @@ in
     # - appearance.anim.durations.scale = 0: the shell's animations off.
     #   Every duration is multiplied by it, so panels and popouts appear at
     #   once, and looping ones (loading spinners) stop instead of redrawing
-    #   every frame: with the deploy icon's old pulse showing, the shell
-    #   went from 11% of a core to 0% on a slow laptop. Hyprland's
+    #   every frame: with a pulsing icon showing, the shell
+    #   goes from 11% of a core to 0% on a slow machine. Hyprland's
     #   own animations are already off (home/hyprland.nix).
     #
     # shell.json is only seeded once, so these keys are added to the

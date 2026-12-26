@@ -32,8 +32,8 @@
   # WantedBy multi-user.target is a cycle, and systemd breaks it by silently
   # dropping this service from the boot.
   #
-  # Not with lowMemory: on 3.5 GiB a download and install during the
-  # login competes with the desktop starting. The daily timer still runs,
+  # Not with lowMemory: with that little RAM, a download and install
+  # during the login competes with the desktop starting. The daily timer still runs,
   # and it's Persistent, so the first boot after a missed midnight
   # updates anyway; only an update published since that day's run waits
   # for the next one.

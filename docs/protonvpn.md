@@ -77,7 +77,7 @@ Magnet links and `.torrent` files open in "qBittorrent (VPN)" by themselves (`mo
 
 ## Changing server/country later
 
-Repeat step 1 with a different server, then steps 2-4 to re-encrypt and redeploy. Same process if Proton ever rotates keys on me.
+Repeat step 1 with a different server, then steps 2-4 to re-encrypt and redeploy. The same applies if Proton ever rotates the keys.
 
 ## Troubleshooting
 

@@ -152,8 +152,7 @@ nix_cmd() { as_user "$NIX" --extra-experimental-features "nix-command flakes" "$
 is_config() {
     [[ -f $1/flake.nix && -d $1/hosts && ! -f $1/fresh-install.sh ]] && grep -q 'succubi-os' "$1/flake.nix" 2>/dev/null
 }
-# is_os_copy DIR — DIR is a copy of the OS, as sticks held one when the
-# machines lived inside it.
+# is_os_copy DIR — DIR is a copy of the OS itself, not a config.
 is_os_copy() { [[ -f $1/flake.nix && -f $1/fresh-install.sh ]]; }
 
 # The config repo that goes along: the one given, or the one of whoever
@@ -322,10 +321,9 @@ download_iso() {
 ON_STICK=0 # DIR is the stick's NIXCFG, where nothing else lives
 fill_config() {
     local dest=$1 secrets=${2-$1/personal-secrets} entry old name
-    # A stick made while the machines lived inside the OS holds a copy of
-    # the OS, in succubi-os/ (or nixos/, its name before that). The ISO
-    # brings the OS now, and the installer would only say it found a copy it
-    # doesn't use: off the stick it goes. In a folder it could as well be
+    # A copy of the OS on the stick, in succubi-os/ or nixos/: the ISO
+    # brings the OS, and the installer would only say it found a copy it
+    # doesn't use, so off the stick it goes. In a folder it could as well be
     # someone's own checkout: it stays, and when it's where the config's
     # copy goes, it's theirs to move.
     for name in nixos succubi-os; do
@@ -333,7 +331,7 @@ fill_config() {
         is_os_copy "$old" || continue
         if ((ON_STICK)); then
             rm -rf "$old"
-            echo "    $name/ held a copy of the OS, from when the machines lived inside it: removed (the ISO brings the OS)."
+            echo "    $name/ held a copy of the OS: removed (the ISO brings the OS)."
         elif [[ $name == succubi-os && -n $CONFIG ]]; then
             die "$old, where the config's copy goes, is a copy of the OS: move it away, or pick another folder."
         fi

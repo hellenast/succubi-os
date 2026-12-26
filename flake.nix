@@ -240,7 +240,7 @@
           # uncommitted changes; `nixos-version --configuration-revision`
           # shows it): the config repo's. The bar's count of commits not
           # deployed yet starts from it (modules/system/nix.nix). Built
-          # from git, as `deploy` and deploy-laptops do; null from a plain
+          # from git, as `deploy` does; null from a plain
           # folder.
           { system.configurationRevision = configInputs.self.rev or configInputs.self.dirtyRev or null; }
           hardware
@@ -439,7 +439,7 @@
         } "jq . \"$lockPath\" > $out";
       in pkgs.writeShellApplication {
         name = "fresh-install";
-        # What the script may not find on an installer that isn't ours:
+        # What the script may not find on an installer that isn't SuccubiOS's:
         # git (the new machine's config is a git repo from the start), jq
         # (--describe and --answers, which the install window uses) and
         # age-keygen (to check an age key without downloading it).

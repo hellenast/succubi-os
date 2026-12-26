@@ -39,8 +39,6 @@
   # Whatever is connected, at its preferred mode (the dots' catch-all rule).
   monitors = [ ];
 
-  # live.nix puts it in ~/Pictures/Wallpapers.
-  defaultWallpaper = "succubios.png";
 
   disabledModules = [ ];
 }

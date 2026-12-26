@@ -99,7 +99,7 @@ in
                     # whatever the volume's options say.
                     "/swap" = {
                       mountpoint = "/.swapvol";
-                      swap.swapfile.size = "8G"; # matches the old dedicated swap partition
+                      swap.swapfile.size = "8G"; # behind zram (memory.nix), for what it can't hold
                     };
                   };
                 };

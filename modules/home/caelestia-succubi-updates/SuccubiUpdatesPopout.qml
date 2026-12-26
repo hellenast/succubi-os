@@ -6,9 +6,9 @@ import qs.components.controls
 import qs.services
 
 // Shown on hover over the bar's count: the newest commits not deployed here,
-// the wallpaper changes waiting on Proton Drive, or that there are none, and
+// the files a config repo's sync has waiting, or that there are none, and
 // buttons to check now and to pull and deploy them (enabled only when
-// there's something to deploy; with only Drive changes, Deploy just brings
+// there's something to deploy; with only files waiting, Deploy just brings
 // those down).
 ColumnLayout {
     spacing: Tokens.spacing.small
@@ -97,24 +97,9 @@ ColumnLayout {
         color: Colours.palette.m3onSurfaceVariant
     }
 
-    // Drive changes, a line per folder: "Wallpapers on Proton Drive: 2 new, 1 removed".
+    // Files waiting, a line per folder.
     Repeater {
-        model: {
-            const folders = {};
-            const count = (list, kind) => list.forEach(entry => {
-                const folder = entry.split("/")[0];
-                folders[folder] = folders[folder] ?? { new: 0, changed: 0, removed: 0 };
-                folders[folder][kind]++;
-            });
-            count(SuccubiUpdates.driveAdded, "new");
-            count(SuccubiUpdates.driveChanged, "changed");
-            count(SuccubiUpdates.driveRemoved, "removed");
-            return Object.keys(folders).map(folder => {
-                const n = folders[folder];
-                const parts = ["new", "changed", "removed"].filter(k => n[k] > 0).map(k => `${n[k]} ${k}`);
-                return `${folder} on Proton Drive: ${parts.join(", ")}`;
-            });
-        }
+        model: SuccubiUpdates.syncLines
 
         StyledText {
             required property string modelData

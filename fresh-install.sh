@@ -33,8 +33,8 @@
 #      in sshAuthorizedKeys may log in to it over SSH: kept for a machine
 #      already in hosts/, off by default for a new one; off empties its
 #      sshAuthorizedKeys, so it runs no SSH server.
-#   4. Switches the ISO's keyboard to the machine's keymap (the laptops'
-#      ABNT2), so passwords typed here are the ones it'll expect.
+#   4. Switches the ISO's keyboard to the machine's keymap (a non-US
+#      one, say), so passwords typed here are the ones it'll expect.
 #   5. Checks the age keys against the recipient in the config's
 #      secrets/secrets.yaml, if it has one. A match is installed to /var/lib/sops-nix/key.txt before nixos-install,
 #      so system/secrets.nix and network/protonvpn.nix work from the first
@@ -80,7 +80,7 @@
 # the stick holds: a few minutes, with no internet. The other modules
 # picked come with the machine's first deploy, which starts by itself
 # after the first login (installer/first-boot.nix). --full installs all
-# of it now instead, as this script always did before.
+# of it now instead.
 #
 # The live stick's install window asks the same questions in a window:
 # --describe prints what there is to choose from, as JSON, and
@@ -625,7 +625,7 @@ check_memory() {
 
 # Building the system here means evaluating it and compiling a few packages
 # (the caelestia shell, quickshell, Millennium) inside the live ISO, whose
-# own files are in RAM too. With 4 GB that froze the machine for good, twice.
+# own files are in RAM too. With 4 GB that can freeze the machine for good.
 # Another machine can do it instead: this one sets up the disk and waits,
 # installer/build-for.sh over there builds the system from this one's
 # patched config and copies it into the new disk's store, and nixos-install
@@ -759,7 +759,7 @@ connect_wifi() {
 # --- Finding the config repo and the age key ---
 
 CANDIDATES=()    # "dir<SEP>where": config repos found
-OLD_COPIES=()    # where: copies of the OS from when machines lived inside it
+OLD_COPIES=()    # where: copies of the OS itself, which aren't configs
 KEY_FILES=()     # "file<SEP>where": files holding an age private key
 PERSONAL_DIRS=() # personal-secrets/ folders (find_personal_secrets)
 SCAN_MOUNTS=() # mount points this script created
@@ -848,8 +848,8 @@ search_dir() {
         if is_config "$repo"; then
             add_candidate "$repo" "$(located "$repo" "$dir" "$where")"
         elif [[ -f $repo/fresh-install.sh && -f $repo/modules/default.nix && -d $repo/hosts ]]; then
-            # The OS with machines in its own hosts/, as it was installed
-            # from before: said, not used (find_repo).
+            # The OS itself, not a config repo: said, not used
+            # (find_repo).
             OLD_COPIES+=("$(located "$repo" "$dir" "$where")")
         fi
     done < <(find "$dir" -maxdepth 4 "${prune[@]}" -name flake.nix -type f -print0 2>/dev/null)
@@ -972,8 +972,7 @@ find_repo() {
         fi
     fi
     for where in "${OLD_COPIES[@]}"; do
-        info "Not used: $where is SuccubiOS as it was when machines lived inside it."
-        info "docs/migrating.md there or on GitHub says how to move its machines to a config repo."
+        info "Not used: $where is a copy of SuccubiOS itself, not a config repo."
     done
     if ((${#CANDIDATES[@]} == 0)); then
         NEW_CONFIG=1
@@ -1158,7 +1157,7 @@ copy_source() {
 # LOCK_PINNED: that lock names a commit GitHub has, and so is one a new
 # config repo can keep. Built from a tree with changes that were never
 # committed, it points at a copy in this system's store instead (the one
-# node of "type": "path" a lock of ours can have).
+# node of "type": "path" such a lock can have).
 LOCK_PINNED=0
 build_lock() {
     local lock=$CONFIG_DIR/flake.lock
@@ -2030,8 +2029,8 @@ check_hardware_config() {
         printf '%s\n' "$raw" | sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*networking\.\(useDHCP\|interfaces\.\)/d' | cat -s
     } >"$detected"
 
-    # A new machine, or one only ever set up with a placeholder (the
-    # laptops, before their first install): nothing to compare against.
+    # A new machine, or one only ever set up with a placeholder (one
+    # added by hand, before its first install): nothing to compare against.
     if [[ ! -f $current ]] || grep -q '^# Placeholder' "$current"; then
         cp "$detected" "$current"
         HW_STATUS='generated for this machine'
@@ -2570,7 +2569,7 @@ evaluate() {
         grep -v '^warning:' "$log" | tail -n 30 | sed 's/^/    /' >&2 || true
         return 1
     fi
-    info "Evaluating every module (on the desktop, about 15s once the inputs are here; slower machines take longer):"
+    info "Evaluating every module (about 15s on a fast machine once the inputs are here; slower ones take longer):"
     if with_progress "evaluating" "$log" \
         nix eval --no-eval-cache --raw "$CONFIG_DIR#nixosConfigurations.\"$HOST\".config.system.build.toplevel.drvPath"; then
         ok "It evaluates ($(duration "$ELAPSED"))."
@@ -2821,8 +2820,8 @@ rebuild_boot_partition() {
 # built is the machine's own small pieces. Their temporary files go to the
 # new disk, not the live system's RAM.
 #
-# Four settings make "taking it from the live system" true, and each was
-# found by an install that built a whole toolchain from source instead:
+# Four settings make "taking it from the live system" true; without any
+# one of them an install builds a whole toolchain from source instead:
 #   - always-allow-substitutes: the many small derivations marked as not
 #     worth fetching (units, generated files) are copied too. Left alone,
 #     Nix builds each one again, and to do that wants their build tools.
@@ -2896,7 +2895,7 @@ install_nixos() {
     fi
 
     # Each parallel compile wants RAM, and the live ISO has nothing else:
-    # below 16 GB, fewer at once (a 7.6 GB laptop gets one build of up to 4
+    # below 16 GB, fewer at once (a machine with 8 GB gets one build of up to 4
     # threads) instead of the default of one per CPU, which can push it into
     # swapping for hours. Their temporary files go to the new disk, not RAM
     # (nixos-install's own default too, unless TMPDIR is already set).

@@ -14,7 +14,7 @@ windowsVm = {
   cpus = 6;
   disk = 100;                 # GB, for a disk made from now on: one that's there keeps its size
   startAtBoot = true;         # started at boot and at every deploy
-  usb = [ "3142:7301" ];      # USB devices that are the VM's own
+  usb = [ "1234:abcd" ];      # USB devices that are the VM's own
   name = "windows";           # what libvirt and the disk image call it
   network = "windows-net";    # its own NAT network
 };
@@ -41,7 +41,7 @@ The images folder is marked "no copy-on-write" (`windows-vm.nix` explains why: o
 
 ## Waydroid (`waydroid.nix`)
 
-Not running anything specific right now (it was set up for Minecraft Bedrock, which doesn't work in it — [gaming.md](gaming.md#what-didnt-work)), but this applies to any Android app installed in it.
+This applies to any Android app installed in it. (Minecraft Bedrock doesn't work in it: [gaming.md](gaming.md#what-didnt-work).)
 
 ### Setup
 

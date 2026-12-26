@@ -8,6 +8,10 @@ let
   # Sets $repo, this repo's folder, and $where, as messages name it.
   repoDir = import ./repo-dir.nix;
 
+  # What a config repo brings onto the machine after every deploy, if
+  # anything (options.succubios.sync, below).
+  inherit (config.succubios) sync;
+
   # The checkout of the OS a config repo's machine builds it from, when
   # its variables say where one is (osCheckout, variables.nix), as the
   # scripts below name it. Empty nearly everywhere.
@@ -442,13 +446,13 @@ let
         ${restartShell}/bin/restart-shell-if-changed || true
       fi
 
-      # The wallpapers follow their Proton Drive folder: new and changed
-      # files come down, deleted ones go (drive-sync, system/backup.nix;
-      # not there on a machine that leaves backups out). It never fails
-      # the deploy. Before the count below, which counts files waiting on
-      # the Drive too.
-      if [ "$action" != boot ] && [ -x /run/current-system/sw/bin/drive-sync ]; then
-        bounded 15m /run/current-system/sw/bin/drive-sync || true
+      # Files that follow the machine without being in a repo, where a
+      # config repo brings some (succubios.sync, below): new and changed
+      # ones come down, deleted ones go. The new system's command, which
+      # is why it's run by its name there. It never fails the deploy.
+      # Before the count below, which counts the files waiting too.
+      if [ "$action" != boot ] && [ -x /run/current-system/sw/bin/succubi-sync ]; then
+        bounded 15m /run/current-system/sw/bin/succubi-sync || true
       fi
 
       # deploy is done once the bar's count follows the new system, not
@@ -457,8 +461,8 @@ let
       # back. deploy-from-bar counts itself, after releasing its lock.
       #
       # The switch is done by now, so nothing after it may hold deploy
-      # forever on a connection to GitHub or Proton that stalls: the Drive
-      # sync above gets 15 minutes, the count 3 (it takes care of its own
+      # forever on a connection that stalls: the file sync above gets 15
+      # minutes, the count 3 (it takes care of its own
       # steps too, and the service has the same limit).
       if [ -z "''${DEPLOY_FROM_BAR:-}" ]; then
         bounded 3m systemctl --user start succubi-updates.service 2> /dev/null || true
@@ -545,7 +549,7 @@ let
   # alike, since the commit the running system was built from (its
   # configurationRevision, see flake.nix). Writes the count and the newest
   # subjects to status.json, which the bar's icon shows, with the
-  # wallpaper changes waiting on Proton Drive. Run every two
+  # files succubios.sync has waiting. Run every two
   # hours by the user timer below, by `deploy` when it's done, and by the
   # popout's Check now.
   succubiUpdates = pkgs.writeShellApplication {
@@ -755,20 +759,19 @@ let
         | jq -R . | jq -cs --argjson count "$count" --argjson deploying "$deploying" --argjson dirty "$dirty" \
           '{count: $count, commits: ., deploying: $deploying, dirty: $dirty}')
 
-      # Wallpaper changes waiting on Proton Drive (drive-sync --check,
-      # system/backup.nix): the bar counts them with the commits, and its
-      # Deploy button brings them down even when there's no commit. An
-      # empty plan where the command doesn't exist or the Drive can't be
-      # reached.
-      drive='{"added": [], "changed": [], "removed": []}'
-      if [ -x /run/current-system/sw/bin/drive-sync ]; then
-        plan=$(timeout 60 /run/current-system/sw/bin/drive-sync --check 2> /dev/null || true)
+      # Files waiting where succubios.sync brings them from (its --check):
+      # the bar counts them with the commits, and its Deploy button brings
+      # them down even when there's no commit. An empty plan where there's
+      # no such command, or it can't say (offline, not signed in).
+      sync='{"added": [], "changed": [], "removed": []}'
+      if [ -x /run/current-system/sw/bin/succubi-sync ]; then
+        plan=$(timeout 60 /run/current-system/sw/bin/succubi-sync --check 2> /dev/null || true)
         if echo "$plan" | jq -e 'has("added")' > /dev/null 2>&1; then
-          drive=$plan
+          sync=$plan
         fi
       fi
-      status=$(echo "$status" | jq -c --argjson d "$drive" --argjson setup "$setup" --arg problem "$problem" \
-        '. + {drive: $d, setup: $setup} + (if $problem == "" then {} else {problem: $problem} end)')
+      status=$(echo "$status" | jq -c --argjson s "$sync" --arg source ${lib.escapeShellArg sync.source} --argjson setup "$setup" --arg problem "$problem" \
+        '. + {sync: ($s + {source: $source}), setup: $setup} + (if $problem == "" then {} else {problem: $problem} end)')
 
       # Written in place, and only when it changed: the bar watches the file.
       if [ "$(cat "$state/status.json" 2> /dev/null)" != "$status" ]; then
@@ -779,7 +782,7 @@ let
 
   # `deploy-from-bar`: what the bar popout's Deploy button runs, and, with
   # --rebuild, the settings window's (home/caelestia-settings). With only
-  # Drive changes (wallpapers) waiting, just drive-sync, unless it's
+  # files to sync waiting (succubios.sync), just that, unless it's
   # --rebuild. Otherwise `succubi-pull` (git pull, rewrites on GitHub
   # included), then
   # `deploy`, which asks for the password through polkit's dialog, since
@@ -845,36 +848,36 @@ let
 
       # The bar says "Deploying..." right away: just that one field in the
       # status file, not a full recount, which fetches from GitHub and
-      # lists the Proton Drive wallpapers (about 8 seconds). Written in
+      # asks succubios.sync what's waiting (some seconds). Written in
       # place, as succubi-updates does, since the bar watches the file. What
       # follows acts on the count the popout showed when Deploy was
       # clicked; the recount at the end (finish, above) brings it up to
       # date.
       mark true
 
-      # Only Drive files waiting (no commit to deploy): no rebuild and no
-      # password, just drive-sync. Not with --rebuild: the settings
+      # Only files to sync waiting (no commit to deploy): no rebuild and
+      # no password, just succubi-sync. Not with --rebuild: the settings
       # window's Deploy, after a change saved in ~/.succubi-os that no count
       # shows (succubi-settings, system/settings.nix).
       if [ "$rebuild" -eq 0 ] \
         && [ "$(jq -r '.count // 0' "$state/status.json" 2> /dev/null)" = 0 ] \
         && [ "$(jq -r '.dirty // false' "$state/status.json" 2> /dev/null)" = false ] \
-        && [ -x /run/current-system/sw/bin/drive-sync ]; then
+        && [ -x /run/current-system/sw/bin/succubi-sync ]; then
         rc=0
-        out=$(timeout 15m /run/current-system/sw/bin/drive-sync 2>&1) || rc=$?
+        out=$(timeout 15m /run/current-system/sw/bin/succubi-sync 2>&1) || rc=$?
         if [ "$rc" -eq 0 ]; then
           echo "$out"
           finish
-          notify-send -a SuccubiOS -i succubus "Synced from Proton Drive" "$out"
+          notify-send -a SuccubiOS -i succubus ${lib.escapeShellArg (if sync.source == "" then "Files synced" else "Synced from ${sync.source}")} "$out"
           exit 0
         fi
         # Out of time: it ends here, rather than going on to a rebuild
-        # and a password prompt for what was a wallpaper sync.
+        # and a password prompt for what was a file sync.
         if [ "$rc" -eq 124 ]; then
           echo "$out"
-          echo "drive-sync was stopped after 15 minutes."
+          echo "succubi-sync was stopped after 15 minutes."
           finish
-          notify-send -a SuccubiOS -i succubus -u critical "Proton Drive sync stopped" "It was still going after 15 minutes. Deploy again to carry on."
+          notify-send -a SuccubiOS -i succubus -u critical ${lib.escapeShellArg (if sync.source == "" then "File sync stopped" else "${sync.source} sync stopped")} "It was still going after 15 minutes. Deploy again to carry on."
           exit 1
         fi
       fi
@@ -955,105 +958,140 @@ let
   };
 in
 {
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
-
-  # The scripts above, for their tests to get at (tests/scripts.nix).
-  system.build.deployTools = { inherit deploy deploySystem succubiUpdates succubiPull deployFromBar; };
-  nixpkgs.config.allowUnfree = true;
-
-  # Room for 256 MiB of downloads waiting to be unpacked into the store,
-  # instead of the default 64: with a big flake update, fetching gets ahead
-  # of unpacking, and at 64 Nix pauses with "download buffer is full".
-  nix.settings.download-buffer-size = 256 * 1024 * 1024;
-
-  # Builds wait for everything else: the daemon and every compiler it
-  # starts get the CPU only when nothing else wants it, and the disk after
-  # everyone else. A deploy that rebuilds quickshell or a kernel module
-  # then takes a little longer instead of making games stutter and the
-  # desktop lag while it runs.
-  nix.daemonCPUSchedPolicy = "idle";
-  nix.daemonIOSchedClass = "idle";
-
-  # Builds unpack and compile in /nix/var/nix/builds, on the disk, rather
-  # than in /tmp: outside lowMemory /tmp is in RAM (base.nix), and a big
-  # build there would take gigabytes of it, or fail when the tmpfs fills
-  # up. Not /var/tmp: Nix refuses a world-writable build directory. This
-  # one is root's, and Nix creates it itself.
-  nix.settings.build-dir = "/nix/var/nix/builds";
-
-  # No nix-channel: everything here comes from the flake. `nixpkgs` in
-  # `nix shell nixpkgs#...` and `<nixpkgs>` in NIX_PATH both point at the
-  # flake's own nixpkgs (set by lib.nixosSystem), so leaving the channel
-  # out drops a second, unpinned nixpkgs nobody updates.
-  nix.channel.enable = false;
-  # What's left of channels from before that (or from the installer): with
-  # them still there, every deploy warns that they exist while channels are
-  # disabled (nixpkgs' no-nix-channel check), and Nix may still read them
-  # when NIX_PATH is unset (NixOS/nix#9574). Removed at boot and on each
-  # switch; the channel generations go with them, so the store can drop
-  # their nixpkgs.
-  systemd.tmpfiles.rules = [
-    "R /root/.nix-defexpr/channels"
-    "R /nix/var/nix/profiles/per-user/root/channels"
-    "R /nix/var/nix/profiles/per-user/root/channels-*-link"
-    "R /home/${username}/.nix-defexpr/channels"
-    "R /home/${username}/.nix-defexpr/channels_root"
-  ];
-
-  # Every system and home-manager generation keeps its whole closure in the
-  # store until something collects it, and frequent flake updates pile them
-  # up fast. A daily sweep keeps a week of generations — enough to roll back
-  # a bad rebuild from a few days ago.
-  nix.gc = {
-    automatic = true;
-    dates = "daily";
-    options = "--delete-older-than 7d";
-  };
-
-  # The store holds many identical files (the same library or licence text
-  # in package after package, every version of a package that barely
-  # changed). Once a week this replaces the duplicates with links to one
-  # copy, which typically gives back a quarter of the store's size and
-  # costs nothing afterwards. As a weekly pass rather than
-  # `auto-optimise-store`, which does the same after each build and makes
-  # every build a little slower for it.
-  nix.optimise = {
-    automatic = true;
-    dates = [ "weekly" ];
-  };
-
-  # Lets prebuilt, dynamically linked binaries (downloaded tools, npm
-  # packages with native bits, ...) find a loader and common libraries
-  # instead of failing with "No such file or directory".
-  programs.nix-ld.enable = true;
-
-  # deploy-system too: a machine that deploys this one over SSH (it
-  # builds the system and copies it here) runs the one in that system.
-  environment.systemPackages = [ deploy deploySystem succubiUpdates succubiPull deployFromBar deployPolkitAction restartShell ];
-
-  # pkexec is how `deploy` becomes root without a terminal (above), and
-  # NixOS only makes it setuid when asked. Nothing here did: it was there
-  # on the machines with gaming/steam.nix, whose GameMode asks for it, and
-  # on no other. A new machine's first deploy, which runs on the core
-  # system (installer/first-boot.nix), stopped at "pkexec: No such file".
-  security.polkit.enable = true;
-  security.polkit.enablePkexecWrapper = true;
-
-  systemd.user.services.succubi-updates = {
-    description = "Count the ~/.succubi-os commits not deployed on this machine";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${succubiUpdates}/bin/succubi-updates";
-      # A oneshot has no start limit by default, and deploy waits for
-      # this one.
-      TimeoutStartSec = "3min";
+  # --- What a config repo adds ---
+  # Files that belong on the machine without being in a repo: wallpapers
+  # kept on a cloud drive, say. A config repo's module that brings them
+  # names its program here, and then `deploy` and the bar's Deploy button
+  # run it after every deploy, and the bar counts what's waiting with the
+  # commits (succubi-updates, above). Nothing by default.
+  options.succubios.sync = {
+    command = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = lib.literalExpression ''"''${wallpaperSync}/bin/wallpaper-sync"'';
+      description = ''
+        The program that brings the files. Run without arguments, it
+        downloads what's new or changed, removes what it brought before
+        and is gone at the source, and says what it did. With --check it
+        changes nothing and prints what it would do as JSON, each file as
+        "Folder/name": {"added": [...], "changed": [...], "removed": [...]}
+        (and nothing, or anything else, when it can't say).
+        It runs as the user, and is given 15 minutes.
+      '';
+    };
+    source = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      example = "Nextcloud";
+      description = "Where the files come from, as the bar and the notifications name it.";
     };
   };
-  systemd.user.timers.succubi-updates = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnStartupSec = "1min";
-      OnUnitActiveSec = "2h";
+
+  config = {
+    nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+    # The scripts above, for their tests to get at (tests/scripts.nix).
+    system.build.deployTools = { inherit deploy deploySystem succubiUpdates succubiPull deployFromBar; };
+    nixpkgs.config.allowUnfree = true;
+
+    # Room for 256 MiB of downloads waiting to be unpacked into the store,
+    # instead of the default 64: with a big flake update, fetching gets ahead
+    # of unpacking, and at 64 Nix pauses with "download buffer is full".
+    nix.settings.download-buffer-size = 256 * 1024 * 1024;
+
+    # Builds wait for everything else: the daemon and every compiler it
+    # starts get the CPU only when nothing else wants it, and the disk after
+    # everyone else. A deploy that rebuilds quickshell or a kernel module
+    # then takes a little longer instead of making games stutter and the
+    # desktop lag while it runs.
+    nix.daemonCPUSchedPolicy = "idle";
+    nix.daemonIOSchedClass = "idle";
+
+    # Builds unpack and compile in /nix/var/nix/builds, on the disk, rather
+    # than in /tmp: outside lowMemory /tmp is in RAM (base.nix), and a big
+    # build there would take gigabytes of it, or fail when the tmpfs fills
+    # up. Not /var/tmp: Nix refuses a world-writable build directory. This
+    # one is root's, and Nix creates it itself.
+    nix.settings.build-dir = "/nix/var/nix/builds";
+
+    # No nix-channel: everything here comes from the flake. `nixpkgs` in
+    # `nix shell nixpkgs#...` and `<nixpkgs>` in NIX_PATH both point at the
+    # flake's own nixpkgs (set by lib.nixosSystem), so leaving the channel
+    # out drops a second, unpinned nixpkgs nobody updates.
+    nix.channel.enable = false;
+    # What's left of channels from before that (or from the installer): with
+    # them still there, every deploy warns that they exist while channels are
+    # disabled (nixpkgs' no-nix-channel check), and Nix may still read them
+    # when NIX_PATH is unset (NixOS/nix#9574). Removed at boot and on each
+    # switch; the channel generations go with them, so the store can drop
+    # their nixpkgs.
+    systemd.tmpfiles.rules = [
+      "R /root/.nix-defexpr/channels"
+      "R /nix/var/nix/profiles/per-user/root/channels"
+      "R /nix/var/nix/profiles/per-user/root/channels-*-link"
+      "R /home/${username}/.nix-defexpr/channels"
+      "R /home/${username}/.nix-defexpr/channels_root"
+    ];
+
+    # Every system and home-manager generation keeps its whole closure in the
+    # store until something collects it, and frequent flake updates pile them
+    # up fast. A daily sweep keeps a week of generations — enough to roll back
+    # a bad rebuild from a few days ago.
+    nix.gc = {
+      automatic = true;
+      dates = "daily";
+      options = "--delete-older-than 7d";
+    };
+
+    # The store holds many identical files (the same library or licence text
+    # in package after package, every version of a package that barely
+    # changed). Once a week this replaces the duplicates with links to one
+    # copy, which typically gives back a quarter of the store's size and
+    # costs nothing afterwards. As a weekly pass rather than
+    # `auto-optimise-store`, which does the same after each build and makes
+    # every build a little slower for it.
+    nix.optimise = {
+      automatic = true;
+      dates = [ "weekly" ];
+    };
+
+    # Lets prebuilt, dynamically linked binaries (downloaded tools, npm
+    # packages with native bits, ...) find a loader and common libraries
+    # instead of failing with "No such file or directory".
+    programs.nix-ld.enable = true;
+
+    # deploy-system too: a machine that deploys this one over SSH (it
+    # builds the system and copies it here) runs the one in that system.
+    environment.systemPackages = [ deploy deploySystem succubiUpdates succubiPull deployFromBar deployPolkitAction restartShell ]
+      # succubios.sync's program under one name, which is how the scripts
+      # above find it: `deploy` runs the new system's, not the one it was
+      # built with.
+      ++ lib.optional (sync.command != null) (pkgs.writeShellScriptBin "succubi-sync" ''exec ${sync.command} "$@"'');
+
+    # pkexec is how `deploy` becomes root without a terminal (above), and
+    # NixOS only makes it setuid when asked. Nothing here did: it was there
+    # on the machines with gaming/steam.nix, whose GameMode asks for it, and
+    # on no other. A new machine's first deploy, which runs on the core
+    # system (installer/first-boot.nix), stopped at "pkexec: No such file".
+    security.polkit.enable = true;
+    security.polkit.enablePkexecWrapper = true;
+
+    systemd.user.services.succubi-updates = {
+      description = "Count the ~/.succubi-os commits not deployed on this machine";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${succubiUpdates}/bin/succubi-updates";
+        # A oneshot has no start limit by default, and deploy waits for
+        # this one.
+        TimeoutStartSec = "3min";
+      };
+    };
+    systemd.user.timers.succubi-updates = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnStartupSec = "1min";
+        OnUnitActiveSec = "2h";
+      };
     };
   };
 }

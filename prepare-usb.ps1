@@ -142,8 +142,7 @@ function Test-Config([string]$Dir) {
     if (Test-Path -PathType Leaf (Join-Path $Dir 'fresh-install.sh')) { return $false }
     return [bool](Select-String -Quiet -SimpleMatch -Pattern 'succubi-os' -Path $flake)
 }
-# Test-OsCopy DIR: DIR is a copy of the OS, as sticks held one when the
-# machines lived inside it.
+# Test-OsCopy DIR: DIR is a copy of the OS itself, not a config.
 function Test-OsCopy([string]$Dir) {
     return (Test-Path -PathType Leaf (Join-Path $Dir 'flake.nix')) -and (Test-Path -PathType Leaf (Join-Path $Dir 'fresh-install.sh'))
 }
@@ -759,10 +758,9 @@ function Get-AgeKey {
     return (Resolve-Path $path).Path
 }
 
-# Remove-OsCopies DEST [-OnStick]: a stick made while the machines lived
-# inside the OS holds a copy of the OS, in succubi-os (or nixos, its name
-# before that). The ISO brings the OS now, and the installer would only say
-# it found a copy it doesn't use: off the stick it goes. In a folder it
+# Remove-OsCopies DEST [-OnStick]: a copy of the OS on the stick, in
+# succubi-os or nixos. The ISO brings the OS, and the installer would only
+# say it found a copy it doesn't use, so off the stick it goes. In a folder it
 # could as well be someone's own clone: it stays, and when it's where the
 # config's copy goes, it's theirs to move.
 function Remove-OsCopies([string]$Dest, [switch]$OnStick) {
@@ -771,7 +769,7 @@ function Remove-OsCopies([string]$Dest, [switch]$OnStick) {
         if (-not (Test-OsCopy $old)) { continue }
         if ($OnStick) {
             Remove-Item -Recurse -Force -LiteralPath $old
-            Write-Host "    $name held a copy of the OS, from when the machines lived inside it: removed (the ISO brings the OS)."
+            Write-Host "    $name held a copy of the OS: removed (the ISO brings the OS)."
         } elseif ($name -eq 'succubi-os' -and $Config) {
             Die "$old, where the config's copy goes, is a copy of the OS: move it away, or pick another folder."
         }
@@ -1116,7 +1114,7 @@ if ((Split-Path -Leaf $isoPath) -like 'succubios-live*') {
     # it searches the sticks and finds NIXCFG by itself.
     Write-Host 'Done. Boot the machine from the stick (UEFI). Online (a network cable, or nmtui'
     Write-Host 'for Wi-Fi), run the installer; Nix fetches it, and it finds this stick by itself:'
-    Write-Host '  sudo loadkeys br-abnt2    (first, only on an ABNT2 keyboard: the console starts in US)'
+    Write-Host '  sudo loadkeys <keymap>    (first, only on a non-US keyboard: the console starts in US)'
     Write-Host "  $RunInstaller"
 }
 Write-Host '(docs/installing.md has the rest.) Eject the stick before unplugging it.'

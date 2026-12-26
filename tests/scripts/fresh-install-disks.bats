@@ -448,15 +448,14 @@ origin() {
     [ "${lines[-1]}" = 'NEW=1 DIR=[] DESC=[a new config] DISK=[]' ]
 }
 
-@test "find_repo: the OS with machines inside it, as it used to be installed from, is said and not used" {
+@test "find_repo: a copy of the OS itself is said and not used" {
     os_repo "$T/devices/sdb1/succubi-os"
-    mkdir -p "$T/devices/sdb1/succubi-os/hosts/old-machine"
+    mkdir -p "$T/devices/sdb1/succubi-os/hosts/a-machine"
     disk /dev/sdb disk '' 8G 1 '' usb 1 1 '' '' '' ''
     disk /dev/sdb1 part /dev/sdb 8G 1 '' '' '' '' vfat NIXCFG '' ''
     sys 'SCAN_ROOT=$T/scan; find_repo; echo "NEW=$NEW_CONFIG"'
     [ "$status" -eq 0 ]
-    [[ $output == *'Not used: /dev/sdb1 "NIXCFG" → /succubi-os is SuccubiOS as it was when machines lived inside it.'* ]]
-    [[ $output == *"docs/migrating.md"* ]]
+    [[ $output == *'Not used: /dev/sdb1 "NIXCFG" → /succubi-os is a copy of SuccubiOS itself, not a config repo.'* ]]
     [ "${lines[-1]}" = 'NEW=1' ]
 }
 

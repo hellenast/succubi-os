@@ -7,8 +7,7 @@
 # key reports alone, and the daemon only reads them (for the Ripple effect)
 # without grabbing them.
 #
-# A device this OpenRazer version doesn't know (3.12.4 has the Viper V3 Pro
-# but not the Viper V3 Pro SE, USB 1532:00df, for one) gets no driver, and
+# A device this OpenRazer version doesn't know yet gets no driver, and
 # neither app shows it. See docs/gaming.md.
 {
   # The razerkbd/razermouse/... kernel modules, their udev rules, the

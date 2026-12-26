@@ -38,11 +38,19 @@
   cursorTheme = "Bibata-Modern-Ice";
   cursorSize = 24;
   # The wallpaper a fresh install starts with, so it has a colour scheme
-  # from the first login: a file in the Proton Drive wallpapers folder,
-  # which every deploy brings into ~/Pictures/Wallpapers (drive-sync,
-  # modules/system/backup.nix). Once a wallpaper has been chosen in the
-  # shell, this changes nothing.
-  defaultWallpaper = "W2.jpg";
+  # from the first login: a file in ~/Pictures/Wallpapers. This one is
+  # SuccubiOS's own, the logo on a dark gradient, which home/hyprland.nix
+  # puts there. A config repo with wallpapers of its own names one of them
+  # instead, and brings it there itself. Once a wallpaper has been chosen
+  # in the shell, this changes nothing.
+  defaultWallpaper = "succubios.png";
+
+  # --- Text from the screen ---
+  # The languages Super+Shift+T reads (home/hyprland.nix), as tesseract
+  # names them, joined with "+": "deu+eng". `tesseract --list-langs` lists
+  # them. One written with accents goes before English, which otherwise
+  # wins every word and drops them.
+  ocrLanguages = "eng";
 
   # --- Low memory ---
   # For a machine with little RAM (4 GiB or so): a bigger zram
@@ -57,21 +65,9 @@
   # (flake.nix's machinesOf): `deploy` builds the OS from it, with what's
   # committed there and what isn't, instead of the commit the config
   # repo's flake.lock pins, and the bar counts what isn't deployed in it
-  # (system/nix.nix). "~/succubi-os", say. "" on a machine nobody works on
+  # (system/nix.nix). "~/src/succubi-os", say. "" on a machine nobody works on
   # the OS from, which is nearly all of them.
   osCheckout = "";
-
-  # --- Backups ---
-  # More folders for the nightly backup (system/backup.nix, docs/backups.md)
-  # besides the home folder and the age key: a service's data in /var/lib,
-  # say. Ones that don't exist on a machine are skipped.
-  backupPaths = [ ];
-
-  # More of the home folder to leave out of it, besides caches, downloads
-  # and what games download: a game that isn't from Steam or Heroic, a
-  # folder a build fills. restic's patterns; "~/" is the home folder.
-  #   backupExcludes = [ "~/Games/some-game" "~/projects/*/dist" ];
-  backupExcludes = [ ];
 
   # --- Browser ---
   # The spaces Zen is given, in sidebar order: none, so a new install's
@@ -82,11 +78,11 @@
   #
   #   zenSpaces = [
   #     {
-  #       name = "Personal";
-  #       icon = "🤓";
-  #       id = "882023e4-51d8-4b14-9efe-db286bd2bee8";
-  #       container = { color = "yellow"; icon = "fingerprint"; };
-  #       essentials = [ "https://mail.proton.me/" ];
+  #       name = "Work";
+  #       icon = "💼";
+  #       id = "00000000-0000-4000-8000-000000000001";
+  #       container = { color = "blue"; icon = "briefcase"; };
+  #       essentials = [ "https://mail.example.org/" ];
   #     }
   #   ];
   #
@@ -94,12 +90,18 @@
   # `id` is for: `uuidgen` gives a new one.
   zenSpaces = [ ];
 
+  # --- Roblox ---
+  # The frame rate cap while Roblox's own "Maximum Frame Rate" setting is
+  # on Default, on a machine with gaming/roblox.nix: the highest that
+  # setting offers. The main monitor's refresh rate is the usual choice.
+  robloxFpsCap = 240;
+
   # --- Windows VM ---
   # virtualisation/windows-vm.nix's VM, on a machine that has that module:
   # what's set here goes over the module's own values, which it lists and
   # explains. For example, a bigger VM that starts at boot and owns a USB
-  # microphone (its `lsusb` ID):
-  #   windowsVm = { memory = 12; startAtBoot = true; usb = [ "3142:7301" ]; };
+  # device (its `lsusb` ID):
+  #   windowsVm = { memory = 12; startAtBoot = true; usb = [ "1234:abcd" ]; };
   windowsVm = { };
 
   # --- Environments ---
@@ -110,6 +112,6 @@
   # the ones in use; outside, none of them are. See docs/environments.md.
   # None by default: a machine that has one sets it in its own
   # variables.nix, for example
-  #   environments.company-a.folders = [ "projects/company-a" ];
+  #   environments.work.folders = [ "projects/work" ];
   environments = { };
 }

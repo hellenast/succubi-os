@@ -213,7 +213,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$(calls '^reboot')" = 'reboot ' ]
 }
 
-@test "--answers: full: true installs everything now, as before there was a core" {
+@test "--answers: full: true installs everything now, with no core first" {
     answers '{ "full": true }'
     unattended --answers "$T/answers.json"
     [ "$status" -eq 0 ]

@@ -116,8 +116,7 @@ jobs:
           tag=v$version
           name=$(basename live-iso/iso/*.iso)
           # The notes are installer/release-notes.md with this ISO's own
-          # figures in: what to expect, how to get and join the parts, and
-          # how a machine on an older build moves to this one.
+          # figures in: what to expect, and how to get and join the parts.
           bytes=$(stat -Lc %s live-iso/iso/*.iso)
           size=$(awk -v b="$bytes" 'BEGIN { printf "%.1f GiB (%.1f GB)", b / 1024 / 1024 / 1024, b / 1000 / 1000 / 1000 }')
           parts=$(find /nix/release -name "$name.part*" | wc -l)

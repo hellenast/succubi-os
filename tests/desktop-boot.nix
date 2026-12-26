@@ -25,7 +25,7 @@ pkgs.testers.runNixOSTest {
   # The desktop's modules set nixpkgs options of their own (unfree
   # packages, overlays). By default a test hands every machine one shared,
   # read-only nixpkgs, which would refuse them; this gives the VM its own,
-  # set up by its config as on the real machine.
+  # set up by its config as on a real machine.
   node.pkgsReadOnly = false;
 
   nodes.machine = { config, lib, ... }: {
@@ -54,15 +54,22 @@ pkgs.testers.runNixOSTest {
     # what's up on the internet that day.
     virtualisation.restrictNetwork = true;
 
-    # /home is snapshotted hourly on the real machine (system/snapshots.nix),
+    # /home is snapshotted hourly on a real machine (system/snapshots.nix),
     # where it's a btrfs subvolume. The VM's isn't, so a snapshot or the
     # cleanup would fail, and only in a run that crosses the hour or lasts
     # past ten minutes: a test that fails now and then for nothing.
     systemd.timers.snapper-timeline.enable = false;
     systemd.timers.snapper-cleanup.enable = false;
 
+    # A check a config repo adds to the health icon (succubios.health.checks,
+    # system/disk-health.nix): no machine in this repo has one, and the
+    # script that runs them is only written, and linted, where there is one.
+    succubios.health.checks = [
+      "${pkgs.writeShellScript "example-check" "printf 'Example\\tok\\tAll fine here\\n'"}"
+    ];
+
     # --- Disk ---
-    # disko describes the real disk: LUKS on the NVMe, btrfs subvolumes, a
+    # disko describes a real machine's disk: LUKS, btrfs subvolumes, a
     # swapfile (system/disko.nix). None of it exists in the VM, which
     # mounts its own image and the host's store instead. This drops
     # everything disko adds to the config (fileSystems, swap, the LUKS
@@ -230,6 +237,13 @@ pkgs.testers.runNixOSTest {
             # And back with game mode off: the setting was left alone.
             machine.succeed(as_user("caelestia shell gameMode disable"))
             wait_for_bar_pixel(opaque, same=False)
+
+        with subtest("a config repo's check is one of the health icon's"):
+            machine.succeed("systemctl start system-health.service")
+            machine.succeed(
+                "${pkgs.jq}/bin/jq -e '.items[] | select(.name == \"Example\" and .level == \"ok\" and .text == \"All fine here\")' "
+                "/run/system-health/status.json"
+            )
 
         with subtest("a gvfs started outside the session can't mount on ~/.gvfs"):
             # A program run with a cleared environment gets a private D-Bus

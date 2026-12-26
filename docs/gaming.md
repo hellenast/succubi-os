@@ -40,7 +40,7 @@ An overlay over the game with the frame rate, the frame times and their graph, t
 - The shell doesn't remember it: after a deploy that restarts the bar, or a new login, it's off.
 - On a machine with `lowMemory` all of this is on all the time ([machines.md](machines.md)): game mode is on from the start and can't be turned off. Its toggle isn't in the utilities panel, and `caelestia shell gameMode disable` or `toggle` leaves it on.
 
-## The NVIDIA laptop (`system/gpu.nix`)
+## NVIDIA (`system/gpu.nix`)
 
 - Where NVIDIA is the only GPU, everything already runs on it: nothing to set per game. On a machine with NVIDIA next to integrated graphics, games run on the integrated GPU unless offloaded: set a Steam game's launch options to `nvidia-offload %command%` (GameMode comes by itself, above), and start anything else with `nvidia-offload <command>`. See [machines.md](machines.md#nvidia).
 
@@ -50,7 +50,7 @@ Heroic Games Launcher: the Epic Games, GOG and Amazon Prime Gaming libraries, an
 
 - The module installs the launcher only. Signing in to each store (**Log in**, in the sidebar) and installing games happen inside it.
 - Windows games need a Wine or Proton build, and Heroic fetches its own: with none around, its first start downloads one by itself (the latest Proton-CachyOS, as of Heroic 2.22), and **Wine Manager** in the sidebar has the others, GE-Proton among them. They go in `~/.config/heroic/tools`, where ProtonPlus (below) puts Heroic's too. It also offers the builds in Steam's `compatibilitytools.d`; Valve's own Proton only with **Allow using Valve Proton builds to run games** on, in **Settings → Advanced**.
-- Games go in `~/Games/Heroic`, and each one's Wine prefix, with its saves, under `~/Games/Heroic/Prefixes`. The backup keeps the prefixes and Heroic's settings and sign-ins (`~/.config/heroic`), and leaves out the games and the Wine/Proton builds ([backups.md](backups.md)).
+- Games go in `~/Games/Heroic`, and each one's Wine prefix, with its saves, under `~/Games/Heroic/Prefixes`. Heroic's settings and sign-ins are in `~/.config/heroic`.
 - GameMode isn't on by itself here: `steam-gamemode` only knows the games Steam starts. Turn on **Use GameMode** once, in **Settings → Game Defaults → Other**, and every game installed after that gets it; a game already installed has the same switch in its own settings (the game's page).
 - MangoHud is a switch in the same place (**Enable MangoHud**). It reads the same settings as in Steam's games, so the overlay starts hidden and **Super+H** shows it.
 - Gamescope has its own tab in a game's settings.
@@ -64,7 +64,6 @@ The Proton and Wine builds from outside Valve (GE-Proton, Proton-CachyOS and oth
 - Steam's go in `~/.local/share/Steam/compatibilitytools.d`. Steam only reads that folder when it starts: restart it, then choose the build for a game (its **Properties → Compatibility**) or for every game (**Settings → Compatibility**).
 - Heroic's go in `~/.config/heroic/tools`, the folder its own Wine Manager uses, so each shows what the other installed. Heroic lists the ones installed for Steam as well.
 - None of them is part of the system: `deploy` and the weekly input bump don't update one, and a new GE-Proton is a download in ProtonPlus. Each version is a folder of its own, and a game set to one stays on it.
-- The backup leaves them out ([backups.md](backups.md)): they download again.
 
 ## Minecraft Java Edition (`minecraft.nix`)
 
@@ -85,17 +84,17 @@ The Proton and Wine builds from outside Valve (GE-Proton, Proton-CachyOS and oth
 
 ### What didn't work
 
-Two options tried and dropped first, in case either is fixed upstream:
+Two other ways that don't work, in case either is fixed upstream:
 - **mcpelauncher-ui-qt** (reimplements Android's dynamic linker to run Bedrock's native libraries on Linux): every Bedrock version tested segfaulted. Its custom symbol resolver lacks libc symbols current Bedrock builds call (`pthread_sigmask` — present in glibc itself per `nm`/`readelf`, so the gap is in mcpelauncher's shim).
-- **Waydroid** ([virtualisation.md](virtualisation.md#waydroid-waydroidnix)): the container runs fine, but Bedrock crashes instantly with SIGSEGV in `libpairipcore.so`, Mojang's anti-tamper library, which appears to refuse to run in Waydroid's userdebug/test-keys LineageOS build. Confirmed on a from-scratch reinstall (new UID, new package path, same crash). Matches the open upstream report [waydroid/waydroid#2143](https://github.com/waydroid/waydroid/issues/2143), on unrelated Intel hardware, so it isn't specific to this machine's AMD GPU.
+- **Waydroid** ([virtualisation.md](virtualisation.md#waydroid-waydroidnix)): the container runs fine, but Bedrock crashes instantly with SIGSEGV in `libpairipcore.so`, Mojang's anti-tamper library, which appears to refuse to run in Waydroid's userdebug/test-keys LineageOS build. The same on a from-scratch reinstall (new UID, new package path, same crash). Matches the open upstream report [waydroid/waydroid#2143](https://github.com/waydroid/waydroid/issues/2143), so it isn't specific to one GPU vendor.
 
 ## Roblox (`roblox.nix`)
 
 - Sober installs from Flathub and updates daily and on every boot. Sign into Roblox inside Sober on first launch.
-- Sober gets the PipeWire socket and `SDL_AUDIO_DRIVER=pipewire,alsa`, so its audio talks to PipeWire directly. Without them, the voice-chat mic chopped and cut out for other players while the same mic was clean in Discord. Override changes only apply to a freshly started Sober, so quit it completely and reopen it after a deploy. To check which path it uses, look for Sober in `wpctl status` or `pw-top` while voice chat is unmuted: a node named `sober` (or similar) is the PipeWire path, `ALSA plug-in [sober]` is the old ALSA/PulseAudio path.
-- **The frame rate cap is 165 FPS** instead of Roblox's 60, as long as "Maximum Frame Rate" in Roblox's settings is on Default. Picking a rate there (60, 120, 144 or 240) still works and is kept; going back to Default gives 165 again. Shift+F5 in a game shows the FPS counter.
-  - The number is `fpsCap` at the top of `modules/gaming/roblox.nix`.
-  - Roblox only reads the cap when it starts, so a change to `fpsCap`, or going back to Default in the menu, shows after closing Roblox and opening it again. On a fresh install that means the second launch: the first one creates Roblox's settings file.
+- Sober gets the PipeWire socket and `SDL_AUDIO_DRIVER=pipewire,alsa`, so its audio talks to PipeWire directly. Without them, voice chat's microphone can chop and cut out for other players while the same microphone is clean in other apps. Override changes only apply to a freshly started Sober, so quit it completely and reopen it after a deploy. To check which path it uses, look for Sober in `wpctl status` or `pw-top` while voice chat is unmuted: a node named `sober` (or similar) is the PipeWire path, `ALSA plug-in [sober]` is the old ALSA/PulseAudio path.
+- **The frame rate cap is 240 FPS** instead of Roblox's 60, as long as "Maximum Frame Rate" in Roblox's settings is on Default. Picking a rate there (60, 120, 144 or 240) still works and is kept; going back to Default gives 240 again. Shift+F5 in a game shows the FPS counter.
+  - The number is `robloxFpsCap`, which a config repo's `variables.nix` can set to a screen's own refresh rate ([machines.md](machines.md#the-machines-variables)).
+  - Roblox only reads the cap when it starts, so a change to `robloxFpsCap`, or going back to Default in the menu, shows after closing Roblox and opening it again. On a fresh install that means the second launch: the first one creates Roblox's settings file.
   - It works by rewriting `FramerateCap` in `~/.var/app/org.vinegarhq.Sober/data/sober/appData/GlobalBasicSettings_13.xml` whenever Roblox saves it with the default (`-1`): the `roblox-fps-cap` user path unit and service. `journalctl --user -u roblox-fps-cap` shows its runs. If the cap is back at 60 after a Roblox update, check that file still has a `FramerateCap` line.
 
 ## CrossMacro and Roblox anti-AFK (`crossmacro.nix`)
@@ -128,7 +127,7 @@ Only on a machine with Roblox (`roblox.nix`). Roblox disconnects players after 2
 - One preset per device is active at a time. Switch presets in the app.
 - Keys without a mapping keep doing what they did while a preset is on.
 - Mapped keys still go through the keyboard layout. On US international, a key mapped to `'`, `` ` ``, `"`, `~` or `^` is a dead key, the same as typing it on the keyboard.
-- Presets live in `~/.config/input-remapper-2` and are this machine's own: nothing here writes them, and they're in the nightly backup. A config repo can keep presets and copy them into place for new installs with a module of its own; the step that makes the first `config.json` there is named `inputRemapperConfig`, so that module's step can run after it.
+- Presets live in `~/.config/input-remapper-2` and are this machine's own: nothing here writes them. A config repo can keep presets and copy them into place for new installs with a module of its own; the step that makes the first `config.json` there is named `inputRemapperConfig`, so that module's step can run after it.
 - If a preset stops applying, for example after a rebuild that restarted the daemon, run "input-remapper-autoload" from the launcher. Logs: `journalctl -u input-remapper` for the daemon, `journalctl --user -u input-remapper-autoload` for the login step.
 
 ## Razer lighting / Polychromatic (`openrazer.nix`)

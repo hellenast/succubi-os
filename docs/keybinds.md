@@ -15,7 +15,7 @@ To change one: `hl.unbind("SUPER + W")` and a new `hl.bind(...)` in `hypr-user.l
 | Super+L | Lock the screen |
 | Super+Alt+L | Bring the lock screen back, if the shell died while locked |
 | Ctrl+Alt+Delete | The session menu: log out, reboot, shut down |
-| Super+Shift+L | Sleep. A laptop suspends; the desktop never sleeps ([machines.md](machines.md#laptops)), so there it does nothing |
+| Super+Shift+L | Sleep. A laptop suspends; a desktop never sleeps ([machines.md](machines.md#laptops)), so there it does nothing |
 | Ctrl+Super+Shift+R | Stop the shell |
 | Ctrl+Super+Alt+R | Restart the shell |
 
@@ -78,7 +78,7 @@ To change one: `hl.unbind("SUPER + W")` and a new `hl.bind(...)` in `hypr-user.l
 |---|---|
 | Print | Freeze the screen, pick a region, annotate it in Drawing; saved to `~/Pictures/Screenshots` and copied **(here)** |
 | Shift+Print | The whole screen, saved and copied at once **(here)** |
-| Super+Shift+T | Text out of a region of the screen (OCR, Portuguese and English), to the clipboard **(here)** |
+| Super+Shift+T | Text out of a region of the screen (OCR, in the languages `ocrLanguages` names: English unless set), to the clipboard **(here)** |
 | Ctrl+Alt+R | Record the screen; again to stop |
 | Super+Alt+R | Record the screen with sound |
 | Super+Shift+Alt+R | Record a region |

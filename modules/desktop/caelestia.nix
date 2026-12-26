@@ -23,7 +23,7 @@
   #   runs as root, and papirus-folders then works out the icon theme's
   #   owner from `id -nu` — root — unless USER_HOME is set. home/hyprland.nix
   #   sets USER_HOME in the session; env_keep passes it through sudo.
-  #   (Restricting the rule to run as my own user doesn't work: without
+  #   (Restricting the rule to run as the user doesn't work: without
   #   `-u` in the call, sudo won't match it at all.)
   #
   # - Matching the exact path. sudo matches the command against the path it

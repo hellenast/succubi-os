@@ -21,8 +21,7 @@ name: Update flake inputs
 
 on:
   schedule:
-    # Mondays at 06:00 UTC (03:00 in São Paulo): ready to look at by the
-    # morning. GitHub turns scheduled workflows off after 60 days without a
+    # Mondays at 06:00 UTC. GitHub turns scheduled workflows off after 60 days without a
     # commit to the repo; "Enable workflow" on its Actions page turns this
     # one back on.
     - cron: "0 6 * * 1"

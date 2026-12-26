@@ -30,7 +30,7 @@ in
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # The live system keeps everything in RAM and has no swap, while
-  # evaluating the configuration takes about 2 GB more: on a laptop with
+  # evaluating the configuration takes about 2 GB more: on a machine with
   # little RAM that crawls for hours instead of failing. Compressed swap in
   # RAM gives it room (fresh-install.sh adds the same on stock ISOs).
   zramSwap.enable = true;

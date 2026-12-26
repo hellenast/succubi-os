@@ -2,8 +2,8 @@
 
 # Waydroid: a real Android system in an LXC container (GPU-accelerated, not
 # an emulator or a reimplementation), for Android apps with no Linux build.
-# Not tied to any one app right now. It was set up for Minecraft Bedrock,
-# which crashes in it (docs/gaming.md), but it's kept for other apps.
+# Not tied to any one app. (Minecraft Bedrock crashes in it:
+# docs/gaming.md.)
 #
 # This only provides the container runtime. Initialising Android, signing
 # into Google, and the fixed-resolution workaround for the window not

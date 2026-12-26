@@ -6,9 +6,9 @@
 #
 # What ends it is a switch to the whole system, which no longer has the
 # step: systemd stops the step's service there, and whatever that service
-# started along with it. Started from inside it, the deploy was killed at
+# started along with it. Started from inside it, the deploy is killed at
 # that point every time, the switch half done and the bar left saying
-# "deploying" — found on the first machine installed this way. So the step
+# "deploying". So the step
 # hands the deploy to a unit of its own, and this checks that it outlives
 # the step's.
 #

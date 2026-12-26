@@ -4,7 +4,7 @@ let
   dots = inputs.caelestia-dots-src;
 
   # The dots' "Open Terminal Here" custom action, with `foot` swapped for
-  # `kitty` (the terminal this setup uses).
+  # `kitty` (the terminal SuccubiOS comes with).
   thunarUcaKitty = pkgs.writeText "uca.xml" ''
     <?xml version="1.0" encoding="UTF-8"?>
     <actions>

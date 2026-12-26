@@ -32,12 +32,11 @@ config_repo() {
 # prepare ARGS...: the script, writing to $out.
 prepare() { run bash "$repo/prepare-usb.sh" --folder "$out" "$@"; }
 
-# os_copy DIR: a copy of the OS as a stick made before has it, with the
-# machines inside.
+# os_copy DIR: a copy of the OS itself.
 os_copy() {
     mkdir -p "$1/hosts/box"
-    echo '{ description = "the OS, older"; }' >"$1/flake.nix"
-    echo 'echo installing, as it used to' >"$1/fresh-install.sh"
+    echo '{ description = "the OS"; }' >"$1/flake.nix"
+    echo 'echo installing' >"$1/fresh-install.sh"
 }
 
 @test "--folder: the ISO, the config repo in succubi-os/ and personal-secrets/, and what to do with them" {
@@ -142,7 +141,7 @@ personal-secrets" ]
     prepare --iso "$T/installer.iso" --no-key
     [ "$status" -eq 1 ]
     [[ $output == *"$out/succubi-os, where the config's copy goes, is a copy of the OS: move it away, or pick another folder."* ]]
-    [ "$(cat "$out/succubi-os/fresh-install.sh")" = 'echo installing, as it used to' ]
+    [ "$(cat "$out/succubi-os/fresh-install.sh")" = 'echo installing' ]
 
     # With no config to copy, nothing goes there: both stay.
     prepare --iso "$T/installer.iso" --no-config
@@ -166,7 +165,7 @@ personal-secrets" ]
     [ -L "$T/mine/succubi-os/result" ]
 }
 
-@test "the stick: a copy of the OS from before, under either name, goes; a config stays without one to copy" {
+@test "the stick: a copy of the OS, under either name, goes; a config stays without one to copy" {
     # What copy_config does on the mounted partition, which takes root:
     # fill_config with ON_STICK set, from the script's own text.
     stick=$T/stick
@@ -182,7 +181,7 @@ personal-secrets" ]
     }
     fill "$config"
     [ "$status" -eq 0 ]
-    [[ $output == *"    succubi-os/ held a copy of the OS, from when the machines lived inside it: removed (the ISO brings the OS)."* ]]
+    [[ $output == *"    succubi-os/ held a copy of the OS: removed (the ISO brings the OS)."* ]]
     [[ $output == *"    nixos/ held a copy of the OS"* ]]
     [ ! -e "$stick/nixos" ]
     [ ! -e "$stick/succubi-os/fresh-install.sh" ]

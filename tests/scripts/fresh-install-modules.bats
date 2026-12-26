@@ -221,7 +221,7 @@ machine() {
 # --- apply_modules ---------------------------------------------------
 
 @test "apply_modules: an entry back on goes with the comments above it; the rest stays" {
-    machine $'    # Not here: no Razer keypad.\n    # (It stays with the desktop.)\n    "gaming/openrazer.nix"\n    # A note about nothing in particular.\n\n    "gaming/vr.nix"  # no GPU for it\n    "some/other-file.nix"  # not a module the picker knows\n'
+    machine $'    # Not here: nothing from Razer.\n    # (A second line.)\n    "gaming/openrazer.nix"\n    # A note about nothing in particular.\n\n    "gaming/vr.nix"  # no GPU for it\n    "some/other-file.nix"  # not a module the picker knows\n'
     mod test 'switch_module gaming/openrazer.nix 1; switch_module apps/ai.nix 0; apply_modules
               sed -n "/disabledModules = \[/,/\];/p" "$(host_file)"'
     [ "$status" -eq 0 ]

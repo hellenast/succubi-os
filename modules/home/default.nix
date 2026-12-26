@@ -114,7 +114,7 @@ in
     noto-fonts-cjk-sans
 
     # Wine prefix manager, for Windows apps and games without a Linux build
-    # (Rave, ...). Each app gets its own isolated prefix. The
+    # Each app gets its own isolated prefix. The
     # 32-bit graphics and audio support Wine needs is already on for Steam
     # (system/hardware.nix, desktop/audio.nix).
     #

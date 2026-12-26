@@ -20,7 +20,7 @@ field() { jq -r "$1" "$status_file"; }
 @test "succubi-updates: nothing to deploy" {
     run "$updates"
     [ "$status" -eq 0 ]
-    [ "$(cat "$status_file")" = '{"count":0,"commits":[],"deploying":false,"dirty":false,"drive":{"added":[],"changed":[],"removed":[]},"setup":0}' ]
+    [ "$(cat "$status_file")" = '{"count":0,"commits":[],"deploying":false,"dirty":false,"sync":{"added":[],"changed":[],"removed":[],"source":""},"setup":0}' ]
 }
 
 @test "succubi-updates: a machine running its core only says how many modules are still to come" {
@@ -169,18 +169,19 @@ github_is_origin() { git config --global url."$T/origin".insteadOf https://githu
     [ "$(field .deploying)" = false ]
 }
 
-@test "succubi-updates: the wallpapers waiting on Proton Drive" {
-    stub drive-sync 'echo "{\"added\": [\"a/b.png\"], \"changed\": [], \"removed\": [\"c.png\"]}"' "$SYS"
+@test "succubi-updates: the files a config repo's sync has waiting" {
+    stub succubi-sync 'echo "{\"added\": [\"a/b.png\"], \"changed\": [], \"removed\": [\"c.png\"]}"' "$SYS"
     run "$updates"
-    [ "$(field '.drive.added[0]')" = a/b.png ]
-    [ "$(field '.drive.removed[0]')" = c.png ]
+    [ "$(field '.sync.added[0]')" = a/b.png ]
+    [ "$(field '.sync.removed[0]')" = c.png ]
+    [ "$(field .sync.source)" = "" ]
 }
 
-@test "succubi-updates: a Drive that can't be reached counts as nothing waiting" {
-    stub drive-sync 'echo "error: no network"; exit 1' "$SYS"
+@test "succubi-updates: a sync that can't say counts as nothing waiting" {
+    stub succubi-sync 'echo "error: no network"; exit 1' "$SYS"
     run "$updates"
     [ "$status" -eq 0 ]
-    [ "$(field '.drive.added | length')" = 0 ]
+    [ "$(field '.sync.added | length')" = 0 ]
 }
 
 @test "succubi-updates: the status file is only written when it changed" {
@@ -228,7 +229,7 @@ os_commit() { commit "$os" "$1"; git -C "$os" push --quiet 2>/dev/null; }
     config_setup
     run "$updates"
     [ "$status" -eq 0 ]
-    [ "$(cat "$status_file")" = '{"count":0,"commits":[],"deploying":false,"dirty":false,"drive":{"added":[],"changed":[],"removed":[]},"setup":0}' ]
+    [ "$(cat "$status_file")" = '{"count":0,"commits":[],"deploying":false,"dirty":false,"sync":{"added":[],"changed":[],"removed":[],"source":""},"setup":0}' ]
 }
 
 @test "succubi-updates: a config repo: SuccubiOS's commits since the one the system was built with" {

@@ -1,11 +1,23 @@
-{ lib, pkgs, inputs, isLaptop, lowMemory, keyboardLayout, keyboardVariant, keyboardModel, monitors, cursorTheme, cursorSize, defaultWallpaper, ... }:
+{ lib, pkgs, inputs, isLaptop, lowMemory, keyboardLayout, keyboardVariant, keyboardModel, monitors, cursorTheme, cursorSize, defaultWallpaper, ocrLanguages, ... }:
 
-# Hyprland's user config: the caelestia dots' config as the base, my
-# overrides on top (hypr-user.lua), and the screenshot scripts bound there.
+# Hyprland's user config: the caelestia dots' config as the base,
+# SuccubiOS's overrides on top (hypr-user.lua), and the screenshot scripts bound there.
 # Hyprland itself and the login flow are system-level, in
 # desktop/session.nix.
 let
   dots = inputs.caelestia-dots-src;
+
+  # SuccubiOS's own wallpaper: the logo (system/branding.nix) on a dark
+  # gradient. What a new install starts on, and so what its first colour
+  # scheme is made from, unless its config repo names a wallpaper of its
+  # own (defaultWallpaper, variables.nix).
+  ownWallpaper = "succubios.png";
+  wallpaper = pkgs.runCommand "succubios-wallpaper.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+    sed 's/"#000"/"#b4c7ed"/g' ${../system/branding/succubus.svg} > logo.svg
+    magick -size 3840x2160 radial-gradient:'#1a2440'-'#04060b' \
+      \( -background none -density 1800 logo.svg -resize 1100x1100 \) \
+      -gravity center -composite -depth 8 $out
+  '';
 
   # The dots' Hyprland config, with two patches.
   #
@@ -93,7 +105,7 @@ in
   # caelestia-shell itself (daemons/IdleMonitors.qml, and its session
   # manager listening to logind), and nothing in the dots runs hypridle.
 
-  # My overrides. caelestia's Hyprland config loads this file last, for
+  # The overrides. caelestia's Hyprland config loads this file last, for
   # exactly this purpose, and `caelestia update` never overwrites it.
   #
   # This is the Lua config format (Hyprland 0.55+). If the dots ever go back
@@ -136,7 +148,7 @@ in
     hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/Pictures/Wallpapers")
 
     -- Read by papirus-folders when caelestia runs it through sudo as root
-    -- to recolour folders, so it finds my icon theme instead of root's.
+    -- to recolour folders, so it finds the user's icon theme instead of root's.
     -- The sudo side (env_keep) is in desktop/caelestia.nix.
     hl.env("USER_HOME", os.getenv("HOME"))
 
@@ -163,9 +175,9 @@ in
       -- the first start picks defaultWallpaper (variables.nix), and
       -- `caelestia wallpaper` makes the scheme from it and themes
       -- everything. Once there is a choice, it's left alone. Nothing
-      -- happens while the file isn't there yet: the wallpapers come from
-      -- Proton Drive with the first deploy after signing in, and that
-      -- deploy picks it then (drive-sync, system/backup.nix).
+      -- happens while the file isn't there: a config repo that names a
+      -- wallpaper of its own also has to bring it, and whatever brings
+      -- it picks it then.
       hl.exec_cmd("wall=\"$HOME/Pictures/Wallpapers/${defaultWallpaper}\"; "
         .. "[ -e \"''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt\" ] "
         .. "|| [ ! -e \"$wall\" ] || caelestia wallpaper -f \"$wall\"")
@@ -245,7 +257,7 @@ in
   #
   # Laptops: the dots' sleep bind (Super+Shift+L) and four-finger swipe down
   # run `systemctl suspend-then-hibernate`, which fails without hibernation
-  # (system/power.nix) — plain suspend instead. (On the desktop, which never
+  # (system/power.nix) — plain suspend instead. (On a desktop, which never
   # sleeps, the dots' default stays.)
   #
   # Low memory: what the shell's game mode turns off (see hypr-user.lua
@@ -276,6 +288,9 @@ in
 
   # --- Screenshot scripts (bound above) ---
 
+  # The wallpaper the first start picks, above, where it's SuccubiOS's own.
+  home.file."Pictures/Wallpapers/${ownWallpaper}" = lib.mkIf (defaultWallpaper == ownWallpaper) { source = wallpaper; };
+
   home.packages = [
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
@@ -294,11 +309,12 @@ in
     '';
   };
 
-  # Bound to Super+Shift+T above. tesseract reads Portuguese and English
-  # (-l por+eng; `tesseract --list-langs` lists the rest it has).
-  # Portuguese first: the other way round, English wins every word they
-  # share letters for and the accents are dropped (ç as g, ã as a), while
-  # English text comes out the same either way. Screen
+  # Bound to Super+Shift+T above. tesseract reads the languages in
+  # ocrLanguages (variables.nix; `tesseract --list-langs` lists the ones it
+  # has). With more than one, the language with accents goes first: the
+  # other way round, English wins every word they share letters for and the
+  # accents are dropped (ç as g, ã as a), while English text comes out the
+  # same either way. Screen
   # text is small for OCR, which is tuned for scans at about 300 dpi, so
   # the region is enlarged to three times its size first: that's the
   # difference between most words coming out right and most coming out
@@ -314,7 +330,7 @@ in
       grimblast --freeze save area "$img" >/dev/null
 
       text=$(${pkgs.imagemagick}/bin/magick "$img" -resize 300% png:- \
-        | ${pkgs.tesseract}/bin/tesseract stdin stdout -l por+eng 2>/dev/null \
+        | ${pkgs.tesseract}/bin/tesseract stdin stdout -l ${lib.escapeShellArg ocrLanguages} 2>/dev/null \
         | sed -e 's/[[:space:]]*$//')
 
       if [ -z "''${text//[[:space:]]/}" ]; then

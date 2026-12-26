@@ -6,7 +6,7 @@
 # anything (installer/live.nix).
 #
 # Everything else a machine has (games, development tools, virtual machines,
-# the other apps, backups, ...) is downloaded after the first login, by a
+# the other apps, ...) is downloaded after the first login, by a
 # `deploy` that starts by itself (installer/first-boot.nix). A machine's
 # disabledModules still apply: a core module it leaves out stays out.
 #

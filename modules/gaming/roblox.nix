@@ -1,4 +1,4 @@
-{ pkgs, username, ... }:
+{ pkgs, username, robloxFpsCap, ... }:
 
 # Roblox through Sober, which runs the Android build of Roblox natively on
 # Linux. Installed through desktop/flatpak.nix; Sober is also why Flatpaks
@@ -7,8 +7,8 @@ let
   # --- Frame rate cap ---
   # Roblox caps at 60 FPS unless told otherwise, and its own "Maximum Frame
   # Rate" setting only offers 60, 120, 144 and 240. This is the cap used
-  # while that setting is on Default: the main monitor's refresh rate.
-  fpsCap = 165;
+  # while that setting is on Default (robloxFpsCap, variables.nix).
+  fpsCap = robloxFpsCap;
 
   # Where Roblox saves its in-game settings, relative to the home folder.
   # The cap is FramerateCap in there, -1 meaning Default. (The FPS fast flag,
@@ -44,9 +44,9 @@ in
         # PipeWire and ALSA backends) talks to PipeWire directly. Flathub's
         # Sober only gets the PulseAudio socket, so SDL fell back to ALSA,
         # which inside the Flatpak goes through ALSA's PulseAudio plugin and
-        # then pipewire-pulse. Over that path the voice-chat mic chopped and
-        # cut out for other players, while the same microphone was clean in
-        # Discord (Sober issue #1703 is the same symptom and fix).
+        # then pipewire-pulse. Over that path the voice-chat microphone chops
+        # and cuts out for other players (Sober issue #1703 is the same
+        # symptom and fix).
         filesystems = [ "xdg-run/pipewire-0" ];
       };
       Environment = {

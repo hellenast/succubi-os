@@ -121,8 +121,8 @@ in
   # on this machine only, not on every network it's connected to. Docker
   # forwards published ports to the container before the NixOS firewall
   # sees them, so without this the firewall doesn't protect them: a dev
-  # server or database in a container was reachable from a café's Wi-Fi,
-  # and over a VPN's network. To show one to another device on purpose,
+  # server or database in a container is reachable from every network
+  # the machine joins (a café's Wi-Fi, a VPN's). To show one to another device on purpose,
   # publish it on all addresses explicitly: `-p 0.0.0.0:3000:3000`.
   virtualisation.docker.daemon.settings.ip = "127.0.0.1";
 
@@ -206,17 +206,12 @@ in
   ];
 
   # nixpkgs marks Cypress insecure: it bundles an Electron that's past
-  # its end of life (15.19.0: Electron 37, EOL since October 2025, with
-  # known CVEs; 16.2.1: Electron 41, EOL since August 2026). Accepted for
-  # a test runner pointed at my own apps. Pinned to the exact version on
+  # its end of life (16.2.1: Electron 41, EOL since August 2026). Accepted for
+  # a test runner that only loads the apps being developed. Pinned to the exact version on
   # purpose: when nixpkgs bumps Cypress the exception stops matching, and
   # if the new one is still flagged the build fails again, so the call
   # gets made again.
-  #
-  # Two versions while the flake input bump that brings 16.2.1 is open:
-  # main has to build both with the nixpkgs it has and with the bump's.
-  # Once that's merged, 15.19.0 can go.
-  nixpkgs.config.permittedInsecurePackages = [ "cypress-15.19.0" "cypress-16.2.1" ];
+  nixpkgs.config.permittedInsecurePackages = [ "cypress-16.2.1" ];
 
   # --- Browsers and runtimes that npm and friends download ---
   # Two of them look at /etc/os-release, see "nixos", and give up before

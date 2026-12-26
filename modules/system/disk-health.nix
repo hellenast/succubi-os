@@ -1,4 +1,4 @@
-{ config, pkgs, username, hostname, ... }:
+{ config, lib, pkgs, username, ... }:
 
 # Finding out early that the disk is going bad, instead of when a file
 # won't open: a monthly check of everything stored on it, and a watch on
@@ -6,10 +6,11 @@
 # btrfs can); neither touches the layout, which is system/disko.nix.
 #
 # Also the bar's health icon, which sums those up together with the
-# backups (system/backup.nix) and the hourly snapshots
-# (system/snapshots.nix): see systemHealth below.
+# hourly snapshots (system/snapshots.nix) and whatever a config repo has
+# it check besides (succubios.health.checks, its backup say): see
+# systemHealth below.
 let
-  home = "/home/${username}";
+  inherit (config.succubios.health) checks;
 
   # `system-health`: checks what would otherwise only be noticed by going
   # to look, and writes the result to /run/system-health/status.json for
@@ -19,9 +20,8 @@ let
   # warn (worth knowing), error (needs doing something) and off (not set
   # up here, which isn't a problem in itself). The icon shows the worst.
   #
-  # - Backup: when the last nightly backup finished, and how the last run
-  #   ended (backup.nix records both). More than 36 hours ago is an
-  #   error: a night was missed and the next one didn't catch up.
+  # - What a config repo adds (succubios.health.checks, below): how its
+  #   backup went, say.
   # - Snapshots: when snapper last took one of /home. Hourly, so more than
   #   two hours (once the machine has been up that long) means its timer
   #   stopped.
@@ -52,55 +52,38 @@ let
       }
       uptime=$(cut -d. -f1 /proc/uptime)
 
-      # Backups and snapshots are checked only on machines that have them
-      # (the module isn't in disabledModules). Asked of the system as it
-      # runs: the configuration can't look at its own list of services
-      # while it's still adding to it.
+      # A config repo's backup, where there is one: a service named
+      # backup.service. The icon shows it running, and the popout's Back
+      # up now starts it; how it went is for its own check to say (below),
+      # as "Backup". Asked of the system as it runs: the configuration
+      # can't look at its own list of services while it's still adding to
+      # it.
       backingUp=false
       hasBackup=false
       if [ -e /etc/systemd/system/backup.service ]; then
         hasBackup=true
-        # --- Backup ---
-        state="${home}/.local/state/backup"
         if [ "$(systemctl show -p ActiveState --value backup.service)" = activating ]; then
           backingUp=true
         fi
-        if [ ! -f "${home}/.local/share/proton-drive/password-store/ch.proton.drive/drive-sdk-cli/auth-session.gpg" ]; then
-          add Backup off "Not set up on this machine (proton-drive auth login)"
-        else
-          last=$(stat -c %Y "$state/last-success-restic-${hostname}" 2> /dev/null || echo 0)
-          # Backups from before backup.nix recorded this: the newest
-          # snapshot in the repository.
-          if [ "$last" -eq 0 ]; then
-            # No repository yet (signed in, the first backup still to
-            # come): find fails, which mustn't end the script.
-            last=$({ find "$state/restic-${hostname}/snapshots" -type f -printf '%T@\n' 2> /dev/null || true; } \
-              | sort -n | tail -1 | cut -d. -f1)
-            last=''${last:-0}
-          fi
-          rc=$(cat "$state/last-result-restic-${hostname}" 2> /dev/null || echo 0)
-          if [ "$backingUp" = true ]; then
-            if [ "$last" -gt 0 ]; then
-              add Backup ok "Backing up now; the last one finished $(ago "$last")"
-            else
-              add Backup ok "Backing up now"
-            fi
-          elif [ "$rc" = 4 ]; then
-            add Backup error "The monthly check found damage in the repository (docs/backups.md)"
-          elif [ "$last" -eq 0 ]; then
-            add Backup warn "No backup has finished yet; the first runs tonight at 4:00"
-          elif [ $(( now - last )) -gt $(( 36 * 3600 )) ]; then
-            add Backup error "The last backup finished $(ago "$last")"
-          elif [ "$rc" != 0 ] && [ "$rc" != 3 ]; then
-            add Backup error "The last run failed (journalctl -u backup); the last backup is from $(ago "$last")"
-          elif [ "$rc" = 3 ]; then
-            add Backup warn "Last backup $(ago "$last"), but some files couldn't be read (journalctl -u backup)"
-          else
-            add Backup ok "Last backup $(ago "$last")"
-          fi
-        fi
       fi
+      ${lib.optionalString (checks != [ ]) ''
 
+        # --- What a config repo adds ---
+        # A line from each program for each thing it checked: its name,
+        # the level and what to say, with tabs between. A program that
+        # fails adds nothing.
+        checks=(${lib.escapeShellArgs checks})
+        for check in "''${checks[@]}"; do
+          while IFS=$'\t' read -r name level text; do
+            case "$level" in
+              ok | warn | error | off) add "$name" "$level" "$text" ;;
+            esac
+          done < <("$check" 2> /dev/null || true)
+        done
+      ''}
+
+      # Snapshots are checked only on machines that have them (the module
+      # isn't in disabledModules), asked of the running system as well.
       if [ -e /etc/snapper/configs/home ]; then
         # --- Snapshots ---
         latest=$(snapper --jsonout -c home list --disable-used-space 2> /dev/null \
@@ -164,7 +147,7 @@ let
       # --- Battery ---
       # How much a full charge holds now against what it held new: the
       # battery's own figures, as energy (µWh) or charge (µAh) depending on
-      # the battery. Laptops only; the desktop has none. Below 60% it's
+      # the battery. Laptops only; a desktop has none. Below 60% it's
       # worth knowing (runtime is well down, a replacement is worth
       # thinking about), but never an error: nothing is at risk.
       for bat in /sys/class/power_supply/BAT*; do
@@ -207,76 +190,98 @@ let
   };
 in
 {
-  # --- btrfs scrub ---
-  # btrfs keeps a checksum of every block. A scrub reads the whole volume
-  # and compares, which is the only way to notice a block that went bad
-  # without anything reading it. Metadata is stored twice on a single disk,
-  # so a bad copy is repaired from the good one; a damaged file is named in
-  # the log (`journalctl -u 'btrfs-scrub@*'`, `sudo btrfs scrub status /`)
-  # and comes back from the backup (system/backup.nix).
-  #
-  # Every subvolume (root, home, nix, log, ...) is the same volume, so "/"
-  # covers all of them. It runs at idle I/O priority, and a month the
-  # machine was off for is caught up at the next boot.
-  services.btrfs.autoScrub = {
-    enable = true;
-    interval = "monthly";
-    fileSystems = [ "/" ];
+  # --- What a config repo adds ---
+  # More for the health icon to check, next to the snapshots and the
+  # drives: a config repo's module with something worth watching (a
+  # backup, a server it depends on) names a program here.
+  options.succubios.health.checks = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = lib.literalExpression ''[ "''${backupHealth}/bin/backup-health" ]'';
+    description = ''
+      Programs system-health runs with its own checks, as root, every
+      half hour. Each prints a line for each thing it checked: a name,
+      a level (ok, warn, error, or off for "not set up here") and what
+      to say, separated by tabs. The icon shows the worst level.
+
+      The one named Backup belongs to a service named backup.service:
+      the icon shows a cloud while that runs, and the popout's Back up
+      now starts it, unless the check's level is off.
+    '';
   };
 
-  # --- SMART ---
-  # Drives count their own errors, worn-out spare blocks and temperature.
-  # smartd reads that every half hour and says so when a value turns bad
-  # or a self-check fails: a desktop notification (through
-  # systembus-notify, as earlyoom's do in system/memory.nix), a line on
-  # every open terminal, and `journalctl -u smartd`. A warning here usually
-  # comes weeks before the drive fails, which is the time to check the
-  # backup and order a new one. It finds the drives by itself.
-  services.smartd = {
-    enable = true;
-    notifications.systembus-notify.enable = true;
-  };
+  config = {
+    # --- btrfs scrub ---
+    # btrfs keeps a checksum of every block. A scrub reads the whole volume
+    # and compares, which is the only way to notice a block that went bad
+    # without anything reading it. Metadata is stored twice on a single disk,
+    # so a bad copy is repaired from the good one; a damaged file is named in
+    # the log (`journalctl -u 'btrfs-scrub@*'`, `sudo btrfs scrub status /`)
+    # and comes back from a backup, where there is one.
+    #
+    # Every subvolume (root, home, nix, log, ...) is the same volume, so "/"
+    # covers all of them. It runs at idle I/O priority, and a month the
+    # machine was off for is caught up at the next boot.
+    services.btrfs.autoScrub = {
+      enable = true;
+      interval = "monthly";
+      fileSystems = [ "/" ];
+    };
 
-  # --- The bar's health icon ---
-  # system-health (above) every half hour, two minutes after boot, and when
-  # a backup starts or ends (system/backup.nix starts it), so the icon says
-  # "Backing up now" and then how it went. /run/system-health stays after
-  # each run (Preserve), readable by everyone, so the bar can read it.
-  environment.systemPackages = [ systemHealth ];
-  systemd.services.system-health = {
-    description = "Check backups, snapshots and drives for the bar";
-    # Also at boot and whenever a deploy changes it: the icon stays hidden
-    # until there's a first result, which the timer alone would leave up
-    # to half an hour away after a deploy.
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${systemHealth}/bin/system-health";
-      RuntimeDirectory = "system-health";
-      RuntimeDirectoryMode = "0755";
-      RuntimeDirectoryPreserve = "yes";
-      Nice = 10;
-      IOSchedulingClass = "idle";
+    # --- SMART ---
+    # Drives count their own errors, worn-out spare blocks and temperature.
+    # smartd reads that every half hour and says so when a value turns bad
+    # or a self-check fails: a desktop notification (through
+    # systembus-notify, as earlyoom's do in system/memory.nix), a line on
+    # every open terminal, and `journalctl -u smartd`. A warning here usually
+    # comes weeks before the drive fails, which is the time to check the
+    # backup and order a new one. It finds the drives by itself.
+    services.smartd = {
+      enable = true;
+      notifications.systembus-notify.enable = true;
     };
-  };
-  systemd.timers.system-health = {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "2min";
-      OnUnitActiveSec = "30min";
+
+    # --- The bar's health icon ---
+    # system-health (above) every half hour, two minutes after boot, and when
+    # a config repo's backup starts or ends (its backup.service starts it),
+    # so the icon says "Backing up now" and then how it went. /run/system-health stays after
+    # each run (Preserve), readable by everyone, so the bar can read it.
+    environment.systemPackages = [ systemHealth ];
+    systemd.services.system-health = {
+      description = "Check snapshots and drives for the bar";
+      # Also at boot and whenever a deploy changes it: the icon stays hidden
+      # until there's a first result, which the timer alone would leave up
+      # to half an hour away after a deploy.
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${systemHealth}/bin/system-health";
+        RuntimeDirectory = "system-health";
+        RuntimeDirectoryMode = "0755";
+        RuntimeDirectoryPreserve = "yes";
+        Nice = 10;
+        IOSchedulingClass = "idle";
+      };
     };
+    systemd.timers.system-health = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "2min";
+        OnUnitActiveSec = "30min";
+      };
+    };
+    # The popout's Check now and Back up now buttons start these two units
+    # without asking for the password (the second where a config repo has a
+    # backup.service). Both only do what their timers do anyway.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units"
+            && subject.user == "${username}"
+            && action.lookup("verb") == "start"
+            && ["system-health.service", "backup.service"].indexOf(action.lookup("unit")) >= 0) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
   };
-  # The popout's Check now and Back up now buttons start these two units
-  # without asking for the password. Both only do what their timers do
-  # anyway.
-  security.polkit.extraConfig = ''
-    polkit.addRule(function (action, subject) {
-      if (action.id == "org.freedesktop.systemd1.manage-units"
-          && subject.user == "${username}"
-          && action.lookup("verb") == "start"
-          && ["system-health.service", "backup.service"].indexOf(action.lookup("unit")) >= 0) {
-        return polkit.Result.YES;
-      }
-    });
-  '';
 }

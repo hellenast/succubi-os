@@ -50,15 +50,15 @@ config_fns() {
     '
 }
 
-# config_repo DIR / os_copy DIR: a config repo, and a copy of the OS as a
-# stick made before has it, with the machines inside.
+# config_repo DIR / os_copy DIR: a config repo, and a copy of the OS
+# itself.
 config_repo() {
     mkdir -p "$1/hosts/box"
     echo '{ inputs.succubi-os.url = "github:hellenast/succubi-os"; }' >"$1/flake.nix"
 }
 os_copy() {
     mkdir -p "$1/hosts/box"
-    echo '{ description = "succubi-os, older"; }' >"$1/flake.nix"
+    echo '{ description = "succubi-os"; }' >"$1/flake.nix"
     echo 'echo installing' >"$1/fresh-install.sh"
 }
 
@@ -92,15 +92,15 @@ nowhere: False" ]
     [ ! -e "$T/out" ]
 }
 
-@test "the stick: a copy of the OS from before, under either name, goes, and nothing else does" {
+@test "the stick: a copy of the OS, under either name, goes, and nothing else does" {
     os_copy "$T/stick/succubi-os"
     os_copy "$T/stick/nixos"
     config_repo "$T/stick/mine"
     mkdir -p "$T/stick/personal-secrets" && echo token >"$T/stick/personal-secrets/env"
     DEST=$T/stick CONFIG='' config_fns 'Remove-OsCopies $env:DEST -OnStick'
     [ "$status" -eq 0 ]
-    [ "$output" = "    nixos held a copy of the OS, from when the machines lived inside it: removed (the ISO brings the OS).
-    succubi-os held a copy of the OS, from when the machines lived inside it: removed (the ISO brings the OS)." ]
+    [ "$output" = "    nixos held a copy of the OS: removed (the ISO brings the OS).
+    succubi-os held a copy of the OS: removed (the ISO brings the OS)." ]
     [ "$(LC_ALL=C ls "$T/stick")" = "mine
 personal-secrets" ]
     [ "$(cat "$T/stick/personal-secrets/env")" = token ]

@@ -19,7 +19,7 @@
     config = {
       default_sched = "scx_lavd";
       # LAVD's autopilot: it picks its own power mode from how busy the
-      # machine is, saving power when idle (the laptops' batteries) and
+      # machine is, saving power when idle (a laptop's battery) and
       # going for performance under load.
       default_mode = "Auto";
     };

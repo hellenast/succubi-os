@@ -53,7 +53,6 @@
   # picker writes this; docs/modules.md says what each one is.
   disabledModules = [
     "system/secrets.nix"                # secrets encrypted for an age key of your own (docs/secrets.md)
-    "system/backup.nix"                 # nightly backups to a Proton Drive account
     "network/protonvpn.nix"             # needs a ProtonVPN account, kept in those secrets
     "network/tor.nix"                   # a Tor daemon, for one launcher
     "desktop/macropad.nix"              # for one model of macro pad

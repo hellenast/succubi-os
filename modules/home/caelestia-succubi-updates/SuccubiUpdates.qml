@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // The commits in ~/.succubi-os this machine hasn't deployed yet, as counted by the
 // succubi-updates user service (modules/system/nix.nix in SuccubiOS), the
-// wallpaper changes waiting on Proton Drive (drive-sync --check), and
+// files a config repo's sync has waiting (succubios.sync, there), and
 // whether deploy-from-bar is deploying them right now. check() counts
 // again now, fetching from GitHub, instead of waiting for the timer.
 Singleton {
@@ -28,17 +28,37 @@ Singleton {
     // (~/succubi-os isn't a git checkout, and GitHub couldn't be reached to
     // make it one), "offline" (counted against the last fetch), or "".
     property string problem: ""
-    // Files new, changed and deleted on Proton Drive (Wallpapers), not here
-    // yet, as "folder/name".
-    property list<string> driveAdded: []
-    property list<string> driveChanged: []
-    property list<string> driveRemoved: []
-    readonly property int driveChanges: driveAdded.length + driveChanged.length + driveRemoved.length
+    // Files new, changed and deleted where a config repo's sync brings
+    // them from, not here yet, as "folder/name"; and what that place is
+    // called ("" when it has no name).
+    property string syncSource: ""
+    property list<string> syncAdded: []
+    property list<string> syncChanged: []
+    property list<string> syncRemoved: []
+    readonly property int syncChanges: syncAdded.length + syncChanged.length + syncRemoved.length
+    // The same as lines, one per folder: "Wallpapers on the NAS: 2
+    // new, 1 removed", or "Wallpapers: 2 new" where the place has no name.
+    readonly property list<string> syncLines: {
+        const folders = {};
+        const count = (list, kind) => list.forEach(entry => {
+            const folder = entry.split("/")[0];
+            folders[folder] = folders[folder] ?? { new: 0, changed: 0, removed: 0 };
+            folders[folder][kind]++;
+        });
+        count(syncAdded, "new");
+        count(syncChanged, "changed");
+        count(syncRemoved, "removed");
+        return Object.keys(folders).map(folder => {
+            const n = folders[folder];
+            const parts = ["new", "changed", "removed"].filter(k => n[k] > 0).map(k => `${n[k]} ${k}`);
+            return `${folder}${syncSource ? ` on ${syncSource}` : ""}: ${parts.join(", ")}`;
+        });
+    }
     // A machine just installed: the modules its first deploy still has to
     // bring (installer/first-boot.nix in SuccubiOS). 0 ever after.
     property int setup: 0
     // Anything for the Deploy button to do.
-    readonly property int pending: count + driveChanges + (setup > 0 ? 1 : 0)
+    readonly property int pending: count + syncChanges + (setup > 0 ? 1 : 0)
     readonly property bool checking: checkProc.running
     // How far the deploy that's running has got, as `deploy` writes it
     // when the bar started it (progress.json, next to status.json): its
@@ -136,9 +156,10 @@ Singleton {
                     root.requested = false;
                 root.dirty = data.dirty ?? false;
                 root.problem = data.problem ?? "";
-                root.driveAdded = data.drive?.added ?? [];
-                root.driveChanged = data.drive?.changed ?? [];
-                root.driveRemoved = data.drive?.removed ?? [];
+                root.syncAdded = data.sync?.added ?? [];
+                root.syncChanged = data.sync?.changed ?? [];
+                root.syncRemoved = data.sync?.removed ?? [];
+                root.syncSource = data.sync?.source ?? "";
                 root.setup = data.setup ?? 0;
             } catch (e) {
                 // Caught mid-write: the next change reloads it.
@@ -153,9 +174,10 @@ Singleton {
             root.deployingFile = false;
             root.dirty = false;
             root.problem = "";
-            root.driveAdded = [];
-            root.driveChanged = [];
-            root.driveRemoved = [];
+            root.syncAdded = [];
+            root.syncChanged = [];
+            root.syncRemoved = [];
+            root.syncSource = "";
             root.setup = 0;
         }
     }

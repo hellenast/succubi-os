@@ -1,6 +1,6 @@
 # SuccubiOS
 
-<img width="2560" height="1440" alt="Screenshot_2026-08-17_14-31-32" src="https://github.com/user-attachments/assets/b71220f4-7a07-47f7-8b13-44e40ff8364f" />
+<img width="2560" height="1440" alt="The SuccubiOS desktop" src="docs/images/desktop.png" />
 
 [NixOS](https://nixos.org) + [Hyprland](https://hypr.land) + [caelestia-shell](https://github.com/caelestia-dots/shell) + mods.
 
@@ -38,7 +38,7 @@ fresh-install.sh     from-scratch install, run from that stick: by its install w
 installer/           the stick's ISOs: the live desktop with its install window (nix build .#installer-iso), and a minimal text one
 modules/
   default.nix        the list of system modules
-  system/            disk, boot, name and logo, GPU, hardware, users, nix (+ the deploy command), the settings command, memory, CPU scheduler, power, disk health, snapshots, SSH, secrets, backups
+  system/            disk, boot, name and logo, GPU, hardware, users, nix (+ the deploy command), the settings command, memory, CPU scheduler, power, disk health, snapshots, SSH, secrets
   desktop/           Hyprland session, audio, caelestia (system side), Thunar, GNOME Disks, Mission Center, Flatpak, macro pad, soundboard
   apps/              dev tooling, Claude Code
   gaming/            Steam (+ Millennium theme), Heroic (+ caelestia theme), ProtonPlus, Minecraft, Roblox (+ anti-AFK), CrossMacro, Input Remapper, OpenRazer, trainers, VR, VRChat avatar tools
@@ -57,10 +57,9 @@ docs/
 - [Machines](docs/machines.md) — every setting a machine has, laptops, NVIDIA
 - [Modules](docs/modules.md) — what every module does
 - [Deploying and updating](docs/deploying.md) — the `deploy` command and the bar's Deploy button, and, for work on the OS, the checks on GitHub and the weekly input bump
-- [Backups](docs/backups.md) — nightly, encrypted, to Proton Drive; restoring
 - [When something breaks](docs/recovery.md) — going back to an earlier system, from the desktop, the boot menu or the install stick
+- [Snapshots and the health icon](docs/snapshots.md) — getting a file back from the last few days, and what the bar's shield watches
 - [Keyboard shortcuts](docs/keybinds.md) — every shortcut of the desktop, and which ones SuccubiOS changes
-- [Moving a machine to a config repo](docs/migrating.md) — for a machine installed when its settings still lived in this repo
 - [Manual setup](docs/manual-setup.md) — everything a rebuild can't do for you
   - [Secrets](docs/secrets.md) — sops-nix and the age key
   - [Environments](docs/environments.md) — a job's tokens, Claude account and cloud sign-ins, kept to its own folders

@@ -1,4 +1,4 @@
-{ config, lib, pkgs, modulesPath, username, defaultWallpaper, offlineContents, offlineSystems, ... }:
+{ config, lib, pkgs, modulesPath, username, offlineContents, offlineSystems, ... }:
 
 # The install stick's ISO (`nix build .#installer-iso`, which prepare-usb.sh
 # writes): this config's own desktop, running from the stick, to look around
@@ -11,17 +11,6 @@
 # already here: every machine's core system and what the rest is built
 # with (offlineContents, worked out in default.nix).
 let
-  # The live session's wallpaper, and so its colour scheme: the logo
-  # (system/branding.nix) on a dark gradient. The machines' own wallpapers
-  # come from Proton Drive (system/backup.nix), which a stick can't sign in
-  # to.
-  wallpaper = pkgs.runCommand "succubios-wallpaper.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-    sed 's/"#000"/"#b4c7ed"/g' ${../modules/system/branding/succubus.svg} > logo.svg
-    magick -size 3840x2160 radial-gradient:'#1a2440'-'#04060b' \
-      \( -background none -density 1800 logo.svg -resize 1100x1100 \) \
-      -gravity center -composite -depth 8 $out
-  '';
-
   # The install window. Built on the very shell package the session runs
   # (the one home/caelestia.nix patches), whose components it uses.
   wizard = pkgs.callPackage ./wizard {
@@ -105,9 +94,6 @@ in
 
   # --- The session ---
   home-manager.users.${username} = { lib, ... }: {
-    # The wallpaper the first start picks (home/hyprland.nix).
-    home.file."Pictures/Wallpapers/${defaultWallpaper}".source = wallpaper;
-
     # The install window, at every start of the session. It's in the
     # launcher too ("Install SuccubiOS"), for after it's been closed.
     xdg.configFile."caelestia/hypr-user.lua".text = lib.mkAfter ''

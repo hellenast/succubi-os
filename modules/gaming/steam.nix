@@ -26,7 +26,7 @@ let
   # frame time with their graph, which is what stutter shows up in, then
   # load and temperature for the GPU and CPU, and how much video memory
   # and RAM are in use. Video memory is the one to watch on a card with
-  # 4 GiB of it: full, a game starts moving textures to RAM and hitches.
+  # little of it: full, a game starts moving textures to RAM and hitches.
   #
   # MangoHud's own shortcuts are all turned off (an empty value: no
   # keys). It doesn't take the keys it watches, the game gets them too,
@@ -70,10 +70,9 @@ let
   # game follows within a moment. Written in place, never replaced: what
   # MangoHud watches is the file itself, not its name.
   #
-  # Not through MangoHud's `control` socket, which was the first try: a
-  # game can make several Vulkan instances (Far Far West makes three),
-  # the socket goes to whichever is first, and only the one that draws
-  # ever reads it.
+  # Not through MangoHud's `control` socket: a game can make several
+  # Vulkan instances, the socket goes to whichever is first, and only the
+  # one that draws ever reads it.
   #
   # With no game using MangoHud, nothing is changed: a stray Super+H
   # would otherwise leave the overlay on for the next game.
@@ -167,9 +166,9 @@ in
     # Remote Play's ports (for streaming games from this machine) and the
     # ones for hosting game servers: on a desktop only. A laptop joins
     # any network, a café's included, and would offer them there too.
-    # Joining a server or streaming from a desktop connects outward. What
-    # a laptop lacks is the local discovery port (UDP 27036), which finds
-    # the desktop for Remote Play: a module of the config repo's own can
+    # Joining a server or streaming from another computer connects
+    # outward. What a laptop lacks is the local discovery port (UDP
+    # 27036), which finds that computer for Remote Play: a module of the config repo's own can
     # open it on the networks it trusts.
     remotePlay.openFirewall = !isLaptop;
     dedicatedServer.openFirewall = !isLaptop;

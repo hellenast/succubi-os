@@ -1,8 +1,8 @@
 """The key-binding records of the pad's firmware (the "884x" dialect).
 
 USB 514c:8850 is sold with at least two incompatible firmwares. The
-configurator's author has the one that stores a binding as 3-byte groups
-after a `03 FD` header. This pad has the older layout, the same one
+configurator is written for the one that stores a binding as 3-byte groups
+after a `03 FD` header. This is the older layout, the same one
 ch57x-keyboard-tool calls 884x:
 
     offset 0   1   2     3      4     5-9   10     11...
@@ -25,11 +25,10 @@ set to can't be read. Written in the other firmware's layout, a record is stored
 garbage and the key goes dead, with no error from the pad. `looks_right`
 is the check that a pad really speaks this dialect.
 
-Checked on this pad on 2026-11-29: its factory records (keys, lone
+Checked against an 884x pad on 2026-11-29: its factory records (keys, lone
 modifiers, media keys, the wheel) come out of the functions below byte for
 byte, and key combinations written with them read back as written.
-`click_record` follows ch57x-keyboard-tool's 884x driver and hasn't been
-tried here.
+`click_record` follows ch57x-keyboard-tool's 884x driver and is untested.
 
 Tables of key names live in configurador-gui.py; this file only deals in
 numbers, so that it can be imported from there.

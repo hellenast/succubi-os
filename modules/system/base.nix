@@ -11,8 +11,8 @@
   # mDNS (Avahi): every machine answers to <its hostname>.local on the
   # network it's on, and can look those names up (IPv4 only: nss-mdns4).
   # Their addresses come from DHCP and nothing else on the network knows
-  # their names: this is how one person's machines find each other at
-  # home (for SSH, system/ssh.nix, or a server one of them runs).
+  # their names: this is how machines on the same network find each
+  # other (for SSH, system/ssh.nix, or a server one of them runs).
   services.avahi = {
     enable = true;
     nssmdns4 = true;
@@ -36,8 +36,8 @@
   # --- /tmp ---
   # /tmp in RAM (a tmpfs, at most half of it) instead of on the encrypted
   # SSD: what programs drop there is fast, never written to the disk, and
-  # gone at every boot. Not with lowMemory: on 3.5 GiB, anything kept there
-  # would take RAM it can't spare. Nix builds go to /nix/var/nix/builds instead
+  # gone at every boot. Not with lowMemory: anything kept there would take
+  # RAM the machine can't spare. Nix builds go to /nix/var/nix/builds instead
   # (nix.nix), so a big one can't fill it.
   boot.tmp.useTmpfs = !lowMemory;
 
@@ -58,7 +58,7 @@
 
   # The LUKS passphrase is typed in the initrd, before that keymap normally
   # loads, so the kernel's built-in US layout reads it. With a non-US
-  # keyboard (a Brazilian ABNT2, say), the keymap is loaded there too, so the
+  # keyboard (ABNT2, say), the keymap is loaded there too, so the
   # passphrase is typed the way the keys say; fresh-install.sh switches the
   # live ISO to the same keymap before disko asks for it. US-based keymaps
   # (us-acentos, for one) are left out: the built-in US map types the

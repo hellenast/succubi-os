@@ -2,8 +2,8 @@
 
 # The Tor daemon (client only, SOCKS proxy on 127.0.0.1:9050) and a
 # "Vesktop (Tor)" launcher that sends Vesktop through it. Same purpose as
-# the VPN launcher in protonvpn.nix — getting around Discord's regional
-# block on video sharing — but through Tor instead.
+# the VPN launcher in protonvpn.nix: reaching what a network or a region
+# blocks in Discord, but through Tor instead.
 
 let
   # Uses Chromium's own --proxy-server flag (Vesktop is Electron), which

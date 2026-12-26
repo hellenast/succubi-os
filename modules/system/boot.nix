@@ -5,7 +5,7 @@ let
   # (~/.local/state/caelestia/scheme.json -> background/primary). The assets
   # (lock icon, password dots, keyboard/capslock indicators, spinner) are
   # catppuccin-plymouth's mocha set, driven by Plymouth's built-in `two-step`
-  # plugin; only the .plymouth ini with my colours is new.
+  # plugin; only the .plymouth ini with SuccubiOS's colours is new.
   #
   # A static snapshot, not derived from the live scheme: if caelestia's
   # scheme changes, update the hex values below by hand.

@@ -11,8 +11,8 @@ import qs.modules.nexus.common
 
 // The settings window's "Updates" page, in place of the shell's "under
 // construction": what the bar's count and its popout say (the
-// SuccubiUpdates service: the commits not deployed here, the wallpaper
-// changes waiting on Proton Drive, a new machine's install still to
+// SuccubiUpdates service: the commits not deployed here, the files a
+// config repo's sync has waiting, a new machine's install still to
 // finish), with the popout's two buttons, Check now and Deploy, and with
 // room for the whole list and for what this computer runs now.
 PageBase {
@@ -29,24 +29,9 @@ PageBase {
     property string generation
     property var deployedAt: null
 
-    readonly property bool waiting: SuccubiUpdates.count > 0 || driveLines.length > 0
-    // "Wallpapers on Proton Drive: 2 new, 1 removed", a line per folder.
-    readonly property list<string> driveLines: {
-        const folders = {};
-        const count = (list, kind) => list.forEach(entry => {
-            const folder = entry.split("/")[0];
-            folders[folder] = folders[folder] ?? { new: 0, changed: 0, removed: 0 };
-            folders[folder][kind]++;
-        });
-        count(SuccubiUpdates.driveAdded, "new");
-        count(SuccubiUpdates.driveChanged, "changed");
-        count(SuccubiUpdates.driveRemoved, "removed");
-        return Object.keys(folders).map(folder => {
-            const n = folders[folder];
-            const parts = ["new", "changed", "removed"].filter(k => n[k] > 0).map(k => `${n[k]} ${k}`);
-            return `${folder} on Proton Drive: ${parts.join(", ")}`;
-        });
-    }
+    readonly property bool waiting: SuccubiUpdates.count > 0 || syncLines.length > 0
+    // The files waiting, a line per folder.
+    readonly property list<string> syncLines: SuccubiUpdates.syncLines
     // The commits in the list, and how many more there are than it holds.
     readonly property int more: Math.max(0, SuccubiUpdates.count - SuccubiUpdates.commits.length)
 
@@ -58,7 +43,7 @@ PageBase {
         if (SuccubiUpdates.pending === 0)
             return SuccubiUpdates.problem === "no-repo" ? "Can't check for updates" : SuccubiUpdates.problem === "offline" ? "Couldn't reach GitHub" : "Up to date";
         if (SuccubiUpdates.count === 0)
-            return "Wallpapers to bring down";
+            return "Files to bring down";
         return SuccubiUpdates.count === 1 ? "1 commit not deployed here" : `${SuccubiUpdates.count} commits not deployed here`;
     }
     readonly property string detail: {
@@ -264,7 +249,7 @@ PageBase {
         }
 
         // What Deploy would bring: the commits, newest first, then the
-        // wallpapers.
+        // files.
         SectionHeader {
             visible: root.waiting
             text: "Not on this computer yet"
@@ -278,7 +263,7 @@ PageBase {
                 required property int index
 
                 first: index === 0
-                last: index === SuccubiUpdates.commits.length - 1 && root.more === 0 && root.driveLines.length === 0
+                last: index === SuccubiUpdates.commits.length - 1 && root.more === 0 && root.syncLines.length === 0
                 icon: "commit"
                 // "3a9cf1c fix: the shell's pickers ..."
                 label: modelData.replace(/^\S+\s+/, "")
@@ -288,21 +273,21 @@ PageBase {
 
         InfoRow {
             visible: root.more > 0
-            last: root.driveLines.length === 0
+            last: root.syncLines.length === 0
             icon: "more_horiz"
             label: root.more === 1 ? "and 1 more commit" : `and ${root.more} more commits`
         }
 
         Repeater {
-            model: root.driveLines
+            model: root.syncLines
 
             InfoRow {
                 required property string modelData
                 required property int index
 
                 first: index === 0 && SuccubiUpdates.count === 0
-                last: index === root.driveLines.length - 1
-                icon: "wallpaper"
+                last: index === root.syncLines.length - 1
+                icon: "cloud_download"
                 label: modelData
             }
         }
@@ -317,8 +302,8 @@ PageBase {
             icon: "deployed_code"
             label: "SuccubiOS"
             subtext: (root.osRev || root.configRev).endsWith("-dirty") ? "Built with changes that weren't committed" : "The commit it was built from"
-            // A machine from before config repos has the one repo, the
-            // OS's, with its own settings in it.
+            // Without an OS commit of its own on record, the config
+            // repo's stands in.
             value: root.short(root.osRev || root.configRev) || "Not recorded"
         }
 

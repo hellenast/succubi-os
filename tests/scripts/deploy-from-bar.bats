@@ -130,24 +130,24 @@ notify -a SuccubiOS -i succubus The install is finished Everything this machine 
     [ "$(jq -r .deploying "$state/status.json")" = false ]
 }
 
-# --- only wallpapers waiting -----------------------------------------
+# --- only files to sync waiting ---------------------------------------
 
-drive_only() {
-    echo '{"count":0,"commits":[],"deploying":false,"dirty":false,"drive":{"added":["a.png"],"changed":[],"removed":[]}}' >"$state/status.json"
-    stub drive-sync 'echo "drive-sync" >>"$LOG/order"; echo "1 file synced"; exit "${DRIVE_RC:-0}"' "$SYS"
+sync_only() {
+    echo '{"count":0,"commits":[],"deploying":false,"dirty":false,"sync":{"added":["a.png"],"changed":[],"removed":[]}}' >"$state/status.json"
+    stub succubi-sync 'echo "succubi-sync" >>"$LOG/order"; echo "1 file synced"; exit "${SYNC_RC:-0}"' "$SYS"
 }
 
-@test "deploy-from-bar: only wallpapers waiting: synced, with no rebuild and no password" {
-    drive_only
+@test "deploy-from-bar: only files to sync waiting: synced, with no rebuild and no password" {
+    sync_only
     run "$bar"
     [ "$status" -eq 0 ]
-    [ "$(order)" = "drive-sync
+    [ "$(order)" = "succubi-sync
 recount lock=free
-notify -a SuccubiOS -i succubus Synced from Proton Drive 1 file synced" ]
+notify -a SuccubiOS -i succubus Files synced 1 file synced" ]
 }
 
 @test "deploy-from-bar: --rebuild deploys though no commit is waiting" {
-    drive_only
+    sync_only
     run "$bar" --rebuild
     [ "$status" -eq 0 ]
     [ "$(order)" = "pull $repo
@@ -156,27 +156,27 @@ recount lock=free
 notify -a SuccubiOS -i succubus Deployed This machine runs the latest ~/succubi-os." ]
 }
 
-@test "deploy-from-bar: a wallpaper sync out of time ends there" {
-    drive_only
-    DRIVE_RC=124 run "$bar"
+@test "deploy-from-bar: a file sync out of time ends there" {
+    sync_only
+    SYNC_RC=124 run "$bar"
     [ "$status" -eq 1 ]
-    [[ $(order) == *"notify -a SuccubiOS -i succubus -u critical Proton Drive sync stopped"* ]]
+    [[ $(order) == *"notify -a SuccubiOS -i succubus -u critical File sync stopped"* ]]
     [[ $(order) != *"deploy switch"* ]]
 }
 
-@test "deploy-from-bar: a wallpaper sync that fails goes on to a full deploy" {
-    drive_only
-    DRIVE_RC=1 run "$bar"
+@test "deploy-from-bar: a file sync that fails goes on to a full deploy" {
+    sync_only
+    SYNC_RC=1 run "$bar"
     [ "$status" -eq 0 ]
     [[ $(order) == *"deploy switch"* ]]
 }
 
 @test "deploy-from-bar: a system built with uncommitted changes is redeployed, not just synced" {
-    drive_only
+    sync_only
     jq -c '.dirty = true' "$state/status.json" >"$T/s" && cp "$T/s" "$state/status.json"
     run "$bar"
     [ "$status" -eq 0 ]
-    [[ $(order) != drive-sync* ]]
+    [[ $(order) != succubi-sync* ]]
     [[ $(order) == *"deploy switch"* ]]
 }
 

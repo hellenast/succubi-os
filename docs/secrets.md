@@ -8,9 +8,8 @@ Two kinds: the machines' secrets, below, which live in the machine's config repo
 |---|---|---|
 | Tokens you create and use yourself: private npm registries, GitHub, SonarCloud/SonarQube, Azure DevOps, API keys | Your own secrets (`home/secrets.nix`): a job's in its environment's section, the rest in the main entries | Long-lived and personal: encrypted for a key only you hold, decrypted only while you're logged in. A job's are in use only inside its folders ([environments.md](environments.md)). |
 | ProtonVPN WireGuard config | `secrets/secrets.yaml` (`system/secrets.nix`) | Read by a root service at boot, before anyone logs in, and the same on every machine: the shared machine key. |
-| The backup repository's password | pass (`system/backup.nix`) | Made per machine on the first backup and read by the nightly run at 04:00, usually with nobody logged in. |
 | Docker registry logins | pass, through `docker-credential-pass` (`apps/dev.nix`) | Docker only stores logins through a credential helper program; pass is one, and already encrypted. |
-| Sign-in sessions the tools keep themselves: `az`, kubelogin, Tilt, Claude Code, Proton Drive | Each tool's own files | Rewritten by the tool on every refresh, and they expire. The full-disk encryption covers them; there's no long-lived token to move. |
+| Sign-in sessions the tools keep themselves: `az`, kubelogin, Tilt, Claude Code | Each tool's own files | Rewritten by the tool on every refresh, and they expire. The full-disk encryption covers them; there's no long-lived token to move. |
 
 Not covered by any of these: a project's own `.env` files, which stay plain text in the project's folder. Keep long-lived secrets out of them where the project allows (an `NPM_TOKEN`-style variable from your own secrets' `env` instead), and leave them out of git.
 
@@ -73,7 +72,7 @@ Tokens that belong to a person rather than to the machines — a private npm reg
 **Setting it up**, once per user:
 
 1. `secrets init` makes the key (`~/.config/sops/age/keys.txt`) and the encrypted file (`~/.config/sops/secrets.yaml`). If there's an `~/.npmrc` already, it becomes the file's `npmrc` entry, and the plain file is removed once the encrypted copy has been read back and matches it.
-2. `secrets key` prints the key. Keep a copy outside this machine (Bitwarden): without it, the file can't be read again. The nightly backup ([backups.md](backups.md)) also holds both, inside its encrypted repository.
+2. `secrets key` prints the key. Keep a copy outside this machine (Bitwarden): without it, the file can't be read again.
 3. `secrets edit` opens the file decrypted in `$EDITOR` (nano if unset) and re-encrypts it on save. It has two entries:
    - **`env`**: `KEY=value` lines, exported in every fish shell. For example `GH_TOKEN` (used by `gh`, and by git over HTTPS to GitHub through gh), `SONAR_TOKEN` (sonar-scanner), `NPM_TOKEN`, `AZURE_DEVOPS_EXT_PAT`.
    - **`npmrc`**: the whole of `~/.npmrc`, registries and tokens included. It's linked to `~/.npmrc`, so npm finds it where it always does.

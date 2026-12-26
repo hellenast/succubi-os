@@ -31,11 +31,11 @@ let
     hash = "sha256-DHLkITD83thWrQ0VQfd1FJ+DLxi3xO+1h/f95hNTYBU=";
   };
 
-  # The profile directory Zen created on its first launch. Declaring the
-  # profile below makes home-manager own ~/.config/zen/profiles.ini, so this
-  # must match the existing directory exactly, or Zen opens a new, empty
-  # profile (the old one stays on disk, unused). On a fresh install
-  # home-manager creates this same name, so it isn't tied to this machine.
+  # The profile's directory, in the form Zen names one itself. Declaring the
+  # profile below makes home-manager own ~/.config/zen/profiles.ini, and it
+  # creates this directory on a fresh install. The name is the same on every
+  # machine and must not change: under another one Zen would open a new,
+  # empty profile, the old one left on disk unused.
   zenProfilePath = "kn7ftk1l.Default Profile";
   zenProfileDir = "${config.xdg.configHome}/zen/${zenProfilePath}";
 
@@ -48,8 +48,8 @@ let
   # uninstall it; it only becomes removable again.
   #
   # Only which extensions: their own settings and data (Violentmonkey's
-  # scripts, a sign-in, ...) stay in the profile, and the nightly backup
-  # has them. But for uBlock Origin's filter lists, below.
+  # scripts, a sign-in, ...) stay in the profile. But for uBlock Origin's filter
+  # lists, below.
   extensions = lib.mapAttrs' (_: extension: lib.nameValuePair extension.firefox.id extension.firefox.slug)
     (lib.filterAttrs (_: extension: extension.firefox != null) config.succubios.browser.extensions);
   ublock = "uBlock0@raymondhill.net";
@@ -78,8 +78,7 @@ let
   # on that machine. An essential taken off this list stays too, until it's
   # removed in Zen; one still on the list comes back.
   #
-  # Only addresses, not logins: those stay in the profile, and the nightly
-  # backup has them.
+  # Only addresses, not logins: those stay in the profile.
   spaces = zenSpaces;
 
   # Not the zen-browser flake's `spaces` and `pins` options: whenever one is
@@ -213,7 +212,7 @@ in
   # Zen is usually open during a rebuild, and the activation then leaves its
   # spaces alone. So they're also written whenever Zen is started: this
   # `zen-beta` goes in front of the browser's own on the PATH, which is how
-  # its launcher entry, links from other apps and the macro pad start it.
+  # its launcher entry, links from other apps and a macro pad's key start it.
   # With Zen already running, or nothing to change, it only passes on to
   # the browser. With no spaces listed, `zen-beta` is the browser's own.
   home.packages = lib.optionals (spaces != [ ]) [

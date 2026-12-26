@@ -1,8 +1,7 @@
 { username, ... }:
 
 # Hourly snapshots of /home on the disk itself (snapper), for getting back a
-# file deleted or overwritten a few hours ago without going to the nightly
-# backup (system/backup.nix). See docs/backups.md, "The last few days".
+# file deleted or overwritten a few hours ago. See docs/snapshots.md.
 #
 # btrfs snapshots share every block with the live files, so one costs only
 # what changed since: a snapshot is free until files change, and a deleted
@@ -23,8 +22,8 @@
     # One an hour, kept for a day, plus one a day kept for a week. Kept
     # short on purpose: something big deleted from /home (a game, a VM
     # disk) only frees its space once the week is over, unless its
-    # snapshots are deleted by hand (docs/backups.md says how). Older
-    # history is the nightly backup's job.
+    # snapshots are deleted by hand (docs/snapshots.md says how). Older
+    # history is a backup's job, where the config repo has one.
     TIMELINE_CREATE = true;
     TIMELINE_CLEANUP = true;
     TIMELINE_LIMIT_HOURLY = 24;
@@ -39,7 +38,7 @@
   # snapshots, and doesn't make it itself. "v" makes it a subvolume (not a
   # plain folder) on btrfs; on an installed machine it appears at the next
   # deploy. Being a subvolume of its own, it isn't inside the snapshots of
-  # /home either. The nightly backup reads /home/<user>, so it never sees
-  # it.
+  # /home either, nor in /home/<user>, which is what a backup of the home
+  # folder reads.
   systemd.tmpfiles.rules = [ "v /home/.snapshots 0750 root root -" ];
 }

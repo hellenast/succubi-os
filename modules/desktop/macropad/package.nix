@@ -26,10 +26,10 @@
 # was read in full. Its interface is in Spanish.
 #
 # It was written against a pad with the same USB id but another firmware,
-# which stores key bindings in a different layout. Written to this pad,
-# upstream's records leave every key dead (ch57x-keyboard-tool does the
-# same, its issue #194). So the patch below swaps in this pad's layout
-# (k884x.py), and `macropad` refuses to write to a pad whose own records
+# which stores key bindings in a different layout. Written to a pad with
+# the 884x firmware, upstream's records leave every key dead
+# (ch57x-keyboard-tool does the same, its issue #194). So the patch below
+# swaps in that firmware's layout (k884x.py), and `macropad` refuses to write to a pad whose own records
 # aren't in it.
 let
   # pygobject for the window, tkinter because the protocol code shares a
@@ -50,8 +50,8 @@ stdenv.mkDerivation {
 
   # - Key bindings are written and read in this pad's record layout
   #   (k884x.py) instead of upstream's. Lighting is switched off: upstream's
-  #   lighting records are for the other firmware too, and this pad's
-  #   haven't been worked out.
+  #   lighting records are for the other firmware too, and the 884x
+  #   ones haven't been worked out.
   # - The pad's knobs are shown as the pad reports them. Upstream's pad
   #   can't report them, so it always showed its own saved copy.
   # - The window polled /tmp for JavaScript to run and for a request to

@@ -6,19 +6,14 @@ How the integrations plug in (`modules/home/caelestia.nix`):
 - **User templates** — files in `~/.config/caelestia/templates` with `{{ colour.hex }}`-style placeholders, rendered into `~/.local/state/caelestia/theme/` on every scheme change *and* on every home-manager activation (so a fresh deploy has colours without waiting for a wallpaper change).
 - **`caelestia.postHooks`** — commands run in the background after every scheme change.
 
-## Wallpapers (Proton Drive, `drive-sync`)
+## Wallpapers
 
-The wallpapers are large media files, so they aren't in the repo. They live in the `Wallpapers` folder on Proton Drive (`/my-files/Wallpapers`), are kept with the backups, and come down to `~/Pictures/Wallpapers` on every machine on each deploy.
+The shell's wallpaper picker shows what's in `~/Pictures/Wallpapers`, images and videos alike, and the colour scheme is made from the one picked.
 
-> **Nothing in the repo provides wallpapers.** Make a `Wallpapers` folder in your own Proton Drive and put your images (or videos) in it — name one after `defaultWallpaper` (`W2.jpg`, unless your config repo's `variables.nix` says otherwise) to have a fresh install start on it. Without the folder everything still works and the wallpaper picker starts empty.
-
-How it works:
-
-- Every `deploy` ends with `drive-sync`, which brings `~/Pictures/Wallpapers` in line with `/my-files/Wallpapers`: files new or changed on the Drive are downloaded (compared by SHA-1, so an unchanged folder costs one listing), and files deleted from the Drive are deleted here. `drive-sync` also runs by hand, and `drive-sync --check` shows what it would do. Files copied into `~/Pictures/Wallpapers` by hand stay on that machine only; the sync never touches them.
-- The bar's update icon counts files waiting on the Drive along with the commits (checked every two hours and on Check now), and its Deploy button brings them down even when there's no commit to deploy ([deploying.md](deploying.md#whats-not-deployed-yet)).
-- To add or change a wallpaper for every machine, upload it to `/my-files/Wallpapers` (Proton's web or desktop app, or `proton-drive filesystem upload <file> /my-files/Wallpapers`) and deploy, or click Deploy in the bar.
-- It uses the backups' Proton sign-in (`proton-drive auth login`, [backups.md](backups.md#setting-it-up)). A machine that isn't signed in, or is offline, skips it with a note, and the deploy carries on. A folder that doesn't exist on the Drive counts as empty.
-- A fresh install starts on `defaultWallpaper`, so it has a colour scheme from the first login after the wallpapers arrive: the first deploy after signing in picks it, or else the next login. Once a wallpaper has been chosen, that's left alone.
+- **A new install starts on SuccubiOS's own**, `succubios.png`: the logo on a dark gradient, put in that folder by `home/hyprland.nix`. So it has a wallpaper and a colour scheme from the first login.
+- **Your own** go in `~/Pictures/Wallpapers`, by hand or any way you like. Nothing else is needed for the picker to show them.
+- **`defaultWallpaper`**, in the config repo's `variables.nix`, names the file in that folder a machine starts on. Naming one of yours takes the OS's own out of the folder; the first login that finds your file there picks it. Once a wallpaper has been chosen, that's left alone.
+- **The same wallpapers on every machine** is what `succubios.sync` is for: a module in the config repo names a program that brings the folder from wherever it's kept (a cloud drive, a NAS), and then every `deploy` runs it, the bar's update icon counts the files waiting along with the commits, and its Deploy button brings them down even with no commit to deploy ([getting-started.md](getting-started.md#modules-secrets-and-inputs-of-your-own), [deploying.md](deploying.md#whats-not-deployed-yet)). The OS brings no such program of its own.
 
 ## Shell GIFs (`home/caelestia.nix`)
 
@@ -88,7 +83,7 @@ Zen and Helium start with the same extensions: uBlock Origin, Violentmonkey, Vid
 - **Zen** installs the missing ones from addons.mozilla.org on its next start after a deploy, and updates them itself from then on. In `about:addons` they can be switched off but not removed while they're on the list.
 - **Helium** installs them from the Chrome Web Store, and only once its first-run screen has been answered with its services left on: Helium fetches extensions through its own proxy, which that screen switches on, and without it nothing is installed. The first ones are there within a minute or two of that start, the rest by the next. In `helium://extensions` they can be switched off but not removed while they're on the list. uBlock Origin isn't installed there: Helium comes with it built in.
 - **uBlock Origin's filter lists** are set in both: its own defaults, plus AdGuard's ad, tracking, social, cookie-notice and annoyance lists, EasyList's annoyance lists, and the phishing and malware ones. The selection is put back at every start of the browser, so a list switched on or off in uBlock's dashboard is as it was after a restart. Filters of your own ("My filters") are kept.
-- Only the extensions are declared, not their settings or sign-ins. Those are in the profile (`~/.config/zen`, `~/.config/net.imput.helium`), which the nightly backup has.
+- Only the extensions are declared, not their settings or sign-ins. Those are in the profile (`~/.config/zen`, `~/.config/net.imput.helium`).
 
 To add an extension or a list on every machine, a home module in the config repo ([getting-started.md](getting-started.md#modules-secrets-and-inputs-of-your-own)) adds to the two settings. An extension has an entry per browser it's for; one alone is fine:
 
@@ -140,7 +135,7 @@ To take one of the OS's away on your machines: `succubios.browser.extensions.aug
 - Millennium hooks in by symlinking `~/.local/share/Steam/steamrt64/libXtst.so.6` (and `ubuntu12_64/libXtst.so.6`, for Steam's older client) on every Steam launch. If it's ever removed from `gaming/steam.nix`, delete those two symlinks by hand, or Steam keeps trying to load a library that's gone.
 - Millennium and the theme are pinned (the `millennium-package` input's URL in `flake.nix`; rev + hash in `gaming/steam.nix`) with their in-app update checks off — bump them there. Millennium (v3.8.0) is built from nixpkgs' recipe at a fixed nixpkgs commit, against this system's nixpkgs.
 - Steam updates itself, whatever is pinned here, and a Steam update can leave Millennium behind: Steam then looks stock in its main window (the store and community pages may still be themed), and `~/.local/share/Steam/logs/webhelper_js.txt` has a `SteamUI: ERROR` right after "Loading Millennium Software Development Kit". The fix is a newer Millennium: put the nixpkgs commit that has it in the `millennium-package` URL, `nix flake update millennium-package`, deploy, restart Steam. Steam's update of 20 December 2026 did this to Millennium 3.6.3.
-- Steam renamed its client's CSS classes in its update of 20 December 2026. The theme uses the old names and Millennium translates them from its own table, which misses some: that part of Steam then stays stock while the rest is themed (the library's right-hand side kept Steam's blue-grey background). The missing ones go in `steamClassRenames` in `gaming/steam.nix`, old name to new, with how to find a new name.
+- A Steam update can rename its client's CSS classes. The theme uses the old names and Millennium translates them from its own table, which misses some: that part of Steam then stays stock while the rest is themed. The missing ones go in `steamClassRenames` in `gaming/steam.nix`, old name to new, with how to find a new name.
 - The store's header bar (Browse, Recommendations, ..., search) is recoloured by a few extra rules appended to the theme's `store.css` in `gaming/steam.nix` — the theme leaves it Steam-blue. They target Steam's hashed class names, which change when Steam rebuilds its store: if the bar turns blue again, those names need refreshing (the header renders into `[data-featuretarget="store-menu-v7"]`).
 
 ## Heroic (`gaming/heroic.nix`)

@@ -230,20 +230,20 @@ noisy_nix() {
     [ -z "$(find "$T" "$HOME" -name 'progress*.json')" ]
 }
 
-@test "deploy: the wallpapers are synced after a switch, not after 'boot'" {
+@test "deploy: a config repo's files are synced after a switch, not after 'boot'" {
     in_git
-    stub drive-sync 'echo "drive-sync $*" >>"$LOG/calls"' "$SYS"
+    stub succubi-sync 'echo "succubi-sync $*" >>"$LOG/calls"' "$SYS"
     run "$deploy" boot </dev/null
     [ "$status" -eq 0 ]
-    ! grep -q -e drive-sync -e restart-shell "$LOG/calls"
+    ! grep -q -e succubi-sync -e restart-shell "$LOG/calls"
     run "$deploy" switch </dev/null
     [ "$status" -eq 0 ]
-    grep -q "^drive-sync" "$LOG/calls"
+    grep -q "^succubi-sync" "$LOG/calls"
 }
 
-@test "deploy: a failing wallpaper sync doesn't fail the deploy" {
+@test "deploy: a failing file sync doesn't fail the deploy" {
     in_git
-    stub drive-sync 'exit 1' "$SYS"
+    stub succubi-sync 'exit 1' "$SYS"
     run "$deploy" switch </dev/null
     [ "$status" -eq 0 ]
     grep -q "succubi-updates.service" "$LOG/calls"

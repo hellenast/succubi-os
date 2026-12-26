@@ -64,8 +64,7 @@ in
     # Dynamic Boost (nvidia-powerd) moves power between the CPU and the GPU
     # within a laptop's shared budget, toward whichever is busy — more GPU
     # headroom in games, more CPU in builds. Only on laptops where NVIDIA is
-    # the only GPU (an RTX 2050 supports it, for one); not every laptop GPU
-    # does.
+    # the only GPU; not every laptop GPU supports it.
     dynamicBoost.enable = isLaptop && nvidiaOnly;
 
     prime = lib.mkIf hybrid {

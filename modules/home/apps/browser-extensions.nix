@@ -15,7 +15,7 @@
 #   succubios.browser.ublockLists = [ "spa-1" ];
 let
   # Sober's Flatpak (gaming/roblox.nix) among the machine's: Roblox is
-  # played here, so its site gets its extension.
+  # played on it, so its site gets its extension.
   soberInstalled = lib.any (package: (package.appId or package) == "org.vinegarhq.Sober")
     (((osConfig.services or { }).flatpak or { }).packages or [ ]);
 in
