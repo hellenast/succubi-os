@@ -14,9 +14,9 @@
 # Expressive app and follows caelestia's light/dark mode; both can be
 # switched off in the mod's Sine settings.
 #
-# Also the extensions every install starts with (`extensions` below), and
-# the spaces a config repo lists for its machines (zenSpaces in
-# variables.nix: none unless it does).
+# Also the extensions every install starts with and uBlock Origin's filter
+# lists (browser-extensions.nix), and the spaces a config repo lists for
+# its machines (zenSpaces in variables.nix: none unless it does).
 let
   dots = inputs.caelestia-dots-src;
 
@@ -39,35 +39,20 @@ let
   zenProfilePath = "kn7ftk1l.Default Profile";
   zenProfileDir = "${config.xdg.configHome}/zen/${zenProfilePath}";
 
-  # Extensions every install starts with: each one's ID (about:support
-  # lists them, under Add-ons) and its name in its addons.mozilla.org
-  # address. Zen installs the ones that are missing on its next start, from
+  # The extensions Zen starts with (browser-extensions.nix, next to this
+  # file, which Helium shares): the ones with a Firefox add-on, by its ID.
+  # Zen installs the ones that are missing on its next start, from
   # Mozilla's site, and keeps them updated from there like any other: no
   # version is pinned here. They can be switched off in about:addons, but
-  # not removed while they're listed. Taking one off this list doesn't
+  # not removed while they're listed. Taking one off the list doesn't
   # uninstall it; it only becomes removable again.
   #
-  # Only which extensions: their own settings and data (uBlock's filters,
-  # Violentmonkey's scripts, the Bitwarden login, ...) stay in the profile,
-  # and the nightly backup has them.
-  extensions = {
-    "uBlock0@raymondhill.net" = "ublock-origin";                           # ad and tracker blocker
-    "{446900e4-71c2-419f-a6a7-df9c091e268b}" = "bitwarden-password-manager";
-    "vpn@proton.ch" = "proton-vpn-firefox-extension";                      # VPN for the browser alone
-    "addon@darkreader.org" = "darkreader";                                 # dark mode for every site
-    "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" = "violentmonkey";            # userscripts
-    "user-agent-switcher@ninetailed.ninja" = "uaswitcher";                 # for sites that turn a browser away by name
-    "{b9db16a4-6edc-47ec-a1f4-b86292ed211d}" = "video-downloadhelper";     # saves videos from pages
-
-    # YouTube
-    "enhancerforyoutube@maximerf.addons.mozilla.org" = "enhancer-for-youtube";
-    "{3c6bf0cc-3ae2-42fb-9993-0d33104fdcaf}" = "youtube-addon";            # Improve YouTube!
-    "{762f9885-5a13-4abd-9c77-433dcd38b8fd}" = "return-youtube-dislikes";
-
-    # Games' sites
-    "{1be309c5-3e4f-4b99-927d-bb500eb4fa88}" = "augmented-steam";          # prices, history and more on the Steam store
-    "btroblox@nrmu.eu" = "rebtroblox";                                     # the same for roblox.com
-  };
+  # Only which extensions: their own settings and data (Violentmonkey's
+  # scripts, a sign-in, ...) stay in the profile, and the nightly backup
+  # has them. But for uBlock Origin's filter lists, below.
+  extensions = lib.mapAttrs' (_: extension: lib.nameValuePair extension.firefox.id extension.firefox.slug)
+    (lib.filterAttrs (_: extension: extension.firefox != null) config.succubios.browser.extensions);
+  ublock = "uBlock0@raymondhill.net";
 
   # The spaces a config repo lists for its machines (zenSpaces, which
   # variables.nix describes), in sidebar order, and the essentials of each.
@@ -113,7 +98,7 @@ let
   ];
 in
 {
-  imports = [ inputs.zen-browser.homeModules.beta ];
+  imports = [ inputs.zen-browser.homeModules.beta ./browser-extensions.nix ];
 
   programs.zen-browser = {
     enable = true;
@@ -126,6 +111,14 @@ in
       install_url = "https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi";
       installation_mode = "normal_installed";
     }) extensions;
+
+    # uBlock Origin's filter lists, which it reads from here at every
+    # start, in place of what it had: a list switched on by hand in its
+    # dashboard is off again the next time Zen starts, unless it's added
+    # to the list (browser-extensions.nix).
+    policies."3rdparty".Extensions = lib.optionalAttrs (extensions ? ${ublock}) {
+      ${ublock}.toOverwrite.filterLists = config.succubios.browser.ublockLists;
+    };
 
     profiles.default = {
       id = 0;

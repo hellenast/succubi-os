@@ -127,14 +127,11 @@ REQUIRED_MODULES=(
 # "# needs: B" after the module's line (parse_imports).
 declare -gA MODULE_NEEDS=(
     [network/protonvpn.nix]="system/secrets.nix"  # reads config.sops.secrets
-    [apps/amazfit.nix]="desktop/flatpak.nix"      # a Flatpak app
     [gaming/roblox.nix]="desktop/flatpak.nix"     # a Flatpak app
     [desktop/flatpak-store.nix]="desktop/flatpak.nix" # a store for Flathub
     [gaming/vr.nix]="gaming/steam.nix"            # ALVR streams SteamVR
     [gaming/trainers.nix]="gaming/steam.nix"      # trainers run inside Steam's Proton games
     [desktop/soundpad.nix]="desktop/audio.nix"    # its daemon plays through PipeWire
-    [virtualisation/windows-vm.nix]="virtualisation/audio-routing.nix"
-    [virtualisation/audio-routing.nix]="virtualisation/windows-vm.nix desktop/audio.nix"
     [network/tor.nix]="home/apps/vesktop.nix"     # its launcher is "Vesktop (Tor)"
 )
 

@@ -1,44 +1,71 @@
-{ pkgs, lib, inputs, username, ... }:
+{ pkgs, lib, inputs, username, windowsVm, ... }:
 
-# A Windows 10 VM (KVM/QEMU via libvirt), declared with NixVirt. It exists
-# for one Windows-only app, the "Dubbing AI" voice changer, which needs real
-# kernel-mode drivers that Wine can't provide. The USB mic is passed
-# straight through to the guest; the processed voice comes back to the host
-# through the virtual mic in audio-routing.nix. Manual steps (ISO, guest
-# tools, routing): docs/virtualisation.md.
+# A Windows 10 VM (KVM/QEMU via libvirt), declared with NixVirt: for the
+# Windows-only programs Wine can't run, the ones with kernel-mode drivers
+# among them. Its screen and sound come through SPICE, in virt-manager;
+# USB devices can be given to it for good (`usb`, below). Manual steps (ISO,
+# guest tools): docs/virtualisation.md.
 
 let
-  # --- Machine-specific values ---
+  # --- The machine's own values ---
+  # What `windowsVm` in a variables.nix can set (docs/machines.md), over
+  # these:
+  vm = {
+    # What libvirt calls the VM, and its disk image. Changed on a machine
+    # that already has the VM, it's another VM with an empty disk: the old
+    # one's image stays in /var/lib/libvirt/images.
+    name = "windows";
+    # Its own NAT network.
+    network = "windows-net";
+    # USB devices that are the VM's, as `lsusb` writes them after "ID":
+    # "3142:7301", vendor:product. Each is Windows's whenever the VM runs,
+    # and never this system's (the udev rules below).
+    usb = [ ];
+    # RAM in GiB, virtual CPUs, and the size in GB of a disk image made
+    # here (one that's already there keeps its size).
+    memory = 8;
+    cpus = 4;
+    disk = 60;
+    # Started at boot and at every deploy. Off: started from virt-manager
+    # when it's wanted.
+    startAtBoot = false;
+  } // windowsVm;
 
   # The VM's disk: the actual Windows install, real state that Nix can't
   # rebuild. After a host reformat, either restore it from a backup, or let
   # the activation script at the bottom create an empty one and reinstall
   # Windows (the ISO is already first in the boot order).
-  vmDiskPath = "/var/lib/libvirt/images/dubbingai-win10.qcow2";
-  vmDiskSizeGB = 60;
+  vmDiskPath = "/var/lib/libvirt/images/${vm.name}.qcow2";
 
   # Windows 10 install ISO. Only needed to (re)install Windows: once it's
   # installed the ISO can go, and the VM boots with an empty CD drive.
   winIsoPath = "/home/${username}/isos/Win10.iso";
 
-  # The FIFINE USB mic's vendor/product id, from `lsusb`:
-  #   Bus 006 Device 003: ID 3142:7301 fifinemicrophone.com FIFINE Microphone
-  # The two hex groups after "ID" are vendorId:productId. Re-check them if
-  # the mic is ever swapped.
-  micVendorId = "0x3142";   # FIFINE Microphone (fifinemicrophone.com)
-  micProductId = "0x7301";
+  # Each USB device's vendor and product id, apart. libvirt's XML wants
+  # them as "0x3142", udev's ATTRS{idVendor} as a bare "3142".
+  usbDevices = map (id: let parts = lib.splitString ":" id; in
+    assert lib.assertMsg (builtins.length parts == 2)
+      "windowsVm.usb: \"${id}\" isn't vendor:product, as in \"3142:7301\"";
+    { vendor = builtins.elemAt parts 0; product = builtins.elemAt parts 1; }
+  ) vm.usb;
 
-  # The same ids without the "0x" prefix: libvirt's XML wants "0x3142",
-  # udev's ATTRS{idVendor} matching wants bare "3142".
-  micVendorIdRaw = lib.removePrefix "0x" micVendorId;
-  micProductIdRaw = lib.removePrefix "0x" micProductId;
+  # Each one as libvirt is told about it, one under the other as deep as the
+  # VM's other devices are written below.
+  usbXml = lib.concatMapStringsSep "\n    " (device: lib.concatStringsSep "\n    " [
+    "<hostdev mode='subsystem' type='usb' managed='yes'>"
+    "  <source>"
+    "    <vendor id='0x${device.vendor}'/>"
+    "    <product id='0x${device.product}'/>"
+    "  </source>"
+    "</hostdev>"
+  ]) usbDevices;
 
   vmUuid = "6c4f6b8c-9f1a-4e3a-8b7d-2a1e6f9c0d21";  # stable, don't regenerate
   netUuid = "9b6a2f1e-4c3d-4a8b-9e2f-1a7c6d5b8e40"; # stable, don't regenerate
 
-  networkXml = pkgs.writeText "dubbingai-net.xml" ''
+  networkXml = pkgs.writeText "${vm.network}.xml" ''
     <network>
-      <name>dubbingai-net</name>
+      <name>${vm.network}</name>
       <uuid>${netUuid}</uuid>
       <forward mode='nat'/>
       <bridge name='virbr1' stp='on' delay='0'/>
@@ -50,13 +77,13 @@ let
     </network>
   '';
 
-  domainXml = pkgs.writeText "dubbingai-win10.xml" ''
+  domainXml = pkgs.writeText "${vm.name}.xml" ''
     <domain type='kvm'>
-      <name>dubbingai-win10</name>
+      <name>${vm.name}</name>
       <uuid>${vmUuid}</uuid>
-      <memory unit='GiB'>8</memory>
-      <currentMemory unit='GiB'>8</currentMemory>
-      <vcpu placement='static'>4</vcpu>
+      <memory unit='GiB'>${toString vm.memory}</memory>
+      <currentMemory unit='GiB'>${toString vm.memory}</currentMemory>
+      <vcpu placement='static'>${toString vm.cpus}</vcpu>
       <os firmware='efi'>
         <type arch='x86_64' machine='q35'>hvm</type>
         <boot dev='cdrom'/>
@@ -95,18 +122,18 @@ let
         </disk>
 
         <interface type='network'>
-          <source network='dubbingai-net'/>
+          <source network='${vm.network}'/>
           <model type='e1000e'/>
         </interface>
 
         <input type='tablet' bus='usb'/>
         <input type='keyboard' bus='usb'/>
         <!-- piix3-uhci (USB 1.1), not qemu-xhci: Windows guests routinely
-             fail to enumerate full/low-speed USB-audio devices (like the
-             FIFINE mic, 12 Mb/s) through an emulated xHCI root hub — QEMU
+             fail to enumerate full/low-speed USB-audio devices (a USB
+             microphone, 12 Mb/s) through an emulated xHCI root hub — QEMU
              shows the device attached, but Windows never sees a connect
-             event and Device Manager shows nothing. UHCI matches the mic's
-             native speed and reliably fixes this. -->
+             event and Device Manager shows nothing. UHCI matches such a
+             device's native speed and reliably fixes this. -->
         <controller type='usb' model='piix3-uhci'/>
 
         <graphics type='spice' autoport='yes'/>
@@ -126,17 +153,11 @@ let
           <target type='virtio' name='org.qemu.guest_agent.0'/>
         </channel>
 
-        <!-- My physical mic, passed straight into the VM by USB ID, so
-             Windows (and Dubbing AI, and Discord, all running inside it)
-             can use it directly. While the VM is running, this device is
-             NOT visible on the Linux host — expected, it's exclusively
-             claimed by the guest. -->
-        <hostdev mode='subsystem' type='usb' managed='yes'>
-          <source>
-            <vendor id='${micVendorId}'/>
-            <product id='${micProductId}'/>
-          </source>
-        </hostdev>
+        <!-- The USB devices of the VM's own (`usb`), passed straight into
+             it by their USB IDs, so Windows uses them directly. While the
+             VM is running they are NOT visible on the Linux host —
+             expected, they're exclusively claimed by the guest. -->
+        ${usbXml}
       </devices>
     </domain>
   '';
@@ -148,8 +169,8 @@ in
   users.users.${username}.extraGroups = [ "libvirtd" ];
 
   # KVM/QEMU + libvirt. SPICE carries display and audio, which is plenty for
-  # a voice changer — no GPU passthrough (VFIO) needed. virt-manager is the
-  # GUI for poking at the VM by hand.
+  # desktop programs — no GPU passthrough (VFIO), so not for games.
+  # virt-manager is the GUI for the VM's screen and for poking at it by hand.
   virtualisation.libvirtd = {
     enable = true;
     qemu = {
@@ -157,47 +178,49 @@ in
       runAsRoot = true;
     };
     # The default, "suspend", saves the running VM's memory on host
-    # shutdown and restores it on the next boot. That snapshot records the
-    # mic's USB bus/device address, which can change across a reboot, so
-    # the restore intermittently fails ("Unable to find device 006.003 in
-    # list of active USB devices") and the mic stays broken. A clean guest
-    # shutdown means every boot is a cold start instead.
+    # shutdown and restores it on the next boot. That snapshot records a
+    # passed-through USB device's bus/device address, which can change
+    # across a reboot, so the restore intermittently fails ("Unable to find
+    # device 006.003 in list of active USB devices") and the device stays
+    # broken. A clean guest shutdown means every boot is a cold start
+    # instead.
     onShutdown = "shutdown";
-    # NixVirt starts the VM at boot (`active = true`, below), after it has
-    # started dubbingai-net. With the default, "start", libvirt-guests also
-    # restarts whatever was running at shutdown, but it runs before NixVirt
-    # brings the network up, so it fails ("network 'dubbingai-net' is not
-    # active") and the unit shows as failed on every boot that follows a
-    # shutdown with the VM running.
+    # NixVirt starts the VM at boot where it's set to (`startAtBoot`),
+    # after it has started the VM's network. With the default, "start",
+    # libvirt-guests also restarts whatever was running at shutdown, but it
+    # runs before NixVirt brings the network up, so it fails ("network
+    # '${vm.network}' is not active") and the unit shows as failed on every
+    # boot that follows a shutdown with the VM running.
     onBoot = "ignore";
   };
   programs.virt-manager.enable = true;
 
-  # At boot, the udev rule below (unbinding the host's drivers from the mic)
-  # and libvirtd autostarting the VM happen at about the same time. If QEMU
-  # claims the mic before the unbind finishes, the claim silently half-fails:
-  # QEMU reports it attached, but never owns the audio interfaces, and the
-  # mic doesn't appear in Windows until it's detached/reattached. Waiting
-  # for udev to settle before libvirtd starts guarantees the unbind is done.
+  # At boot, the udev rules below (unbinding the host's drivers from the
+  # VM's USB devices) and libvirtd starting the VM happen at about the same
+  # time. If QEMU claims a device before the unbind finishes, the claim
+  # silently half-fails: QEMU reports it attached, but never owns its
+  # interfaces, and it doesn't appear in Windows until it's
+  # detached/reattached. Waiting for udev to settle before libvirtd starts
+  # guarantees the unbind is done.
   systemd.services.libvirtd.preStart = ''
     ${pkgs.systemd}/bin/udevadm settle --timeout=30
   '';
 
   # Lets virt-manager/SPICE clients hand other USB devices to the VM on the
-  # fly (the mic itself is passed through permanently, above).
+  # fly (the ones in `usb` are passed through permanently, above).
   virtualisation.spiceUSBRedirection.enable = true;
 
-  # The mic belongs to the VM, so the host's snd-usb-audio/usbhid drivers
-  # are unbound from it whenever they bind. QEMU takes the device from the
-  # host on VM start anyway, but if the mic re-enumerates while the VM is
-  # running (hub power blip, device reset), the kernel rebinds the host
-  # drivers and nothing makes QEMU take it back — the mic silently vanishes
-  # from Windows until a full VM restart. With this rule the host never
-  # holds on to it.
-  services.udev.extraRules = ''
-    ACTION=="bind", SUBSYSTEM=="usb", DRIVER=="snd-usb-audio", ATTRS{idVendor}=="${micVendorIdRaw}", ATTRS{idProduct}=="${micProductIdRaw}", RUN+="${pkgs.bash}/bin/sh -c 'echo -n $kernel > /sys/bus/usb/drivers/snd-usb-audio/unbind'"
-    ACTION=="bind", SUBSYSTEM=="usb", DRIVER=="usbhid", ATTRS{idVendor}=="${micVendorIdRaw}", ATTRS{idProduct}=="${micProductIdRaw}", RUN+="${pkgs.bash}/bin/sh -c 'echo -n $kernel > /sys/bus/usb/drivers/usbhid/unbind'"
-  '';
+  # A device in `usb` belongs to the VM, so the host's snd-usb-audio/usbhid
+  # drivers (a microphone's, a headset's) are unbound from it whenever they
+  # bind. QEMU takes the device from the host on VM start anyway, but if it
+  # re-enumerates while the VM is running (hub power blip, device reset),
+  # the kernel rebinds the host drivers and nothing makes QEMU take it
+  # back — it silently vanishes from Windows until a full VM restart. With
+  # these rules the host never holds on to it.
+  services.udev.extraRules = lib.concatMapStrings (device: ''
+    ACTION=="bind", SUBSYSTEM=="usb", DRIVER=="snd-usb-audio", ATTRS{idVendor}=="${device.vendor}", ATTRS{idProduct}=="${device.product}", RUN+="${pkgs.bash}/bin/sh -c 'echo -n $kernel > /sys/bus/usb/drivers/snd-usb-audio/unbind'"
+    ACTION=="bind", SUBSYSTEM=="usb", DRIVER=="usbhid", ATTRS{idVendor}=="${device.vendor}", ATTRS{idProduct}=="${device.product}", RUN+="${pkgs.bash}/bin/sh -c 'echo -n $kernel > /sys/bus/usb/drivers/usbhid/unbind'"
+  '') usbDevices;
 
   # No polkit password prompt for routine libvirt actions (start/stop/create
   # VM) for members of the "libvirtd" group (added at the top).
@@ -224,7 +247,9 @@ in
     domains = [
       {
         definition = domainXml;
-        active = true; # NixVirt starts it (at boot and on rebuild) if it isn't running
+        # true: NixVirt starts it (at boot and on rebuild) if it isn't
+        # running. null: left as it is, running or not.
+        active = if vm.startAtBoot then true else null;
         # By default NixVirt applies a changed definition right away by
         # destroying the running VM (a hard power-off, no Windows shutdown)
         # and starting it again. Off: a rebuild only updates the saved
@@ -252,11 +277,11 @@ in
   # A file only gets the mark when it's created, from its folder. An image
   # made before this was here has to be copied once to pick it up:
   # docs/virtualisation.md has the steps.
-  system.activationScripts.dubbingaiVmDisk = lib.stringAfter [ "var" ] ''
+  system.activationScripts.windowsVmDisk = lib.stringAfter [ "var" ] ''
     mkdir -p "$(dirname ${vmDiskPath})"
     ${pkgs.e2fsprogs}/bin/chattr +C "$(dirname ${vmDiskPath})" 2> /dev/null || true
     if [ ! -f "${vmDiskPath}" ]; then
-      ${pkgs.qemu_kvm}/bin/qemu-img create -f qcow2 "${vmDiskPath}" ${toString vmDiskSizeGB}G
+      ${pkgs.qemu_kvm}/bin/qemu-img create -f qcow2 "${vmDiskPath}" ${toString vm.disk}G
     fi
   '';
 }

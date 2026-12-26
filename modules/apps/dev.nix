@@ -122,8 +122,8 @@ in
   # forwards published ports to the container before the NixOS firewall
   # sees them, so without this the firewall doesn't protect them: a dev
   # server or database in a container was reachable from a café's Wi-Fi,
-  # and over Tailscale. To show one to another device on purpose, publish
-  # it on all addresses explicitly: `-p 0.0.0.0:3000:3000`.
+  # and over a VPN's network. To show one to another device on purpose,
+  # publish it on all addresses explicitly: `-p 0.0.0.0:3000:3000`.
   virtualisation.docker.daemon.settings.ip = "127.0.0.1";
 
   # --- Rancher server (web GUI) ---

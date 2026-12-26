@@ -51,9 +51,7 @@
     "system/secrets.nix"                # secrets encrypted for an age key of your own (docs/secrets.md)
     "system/backup.nix"                 # nightly backups to a Proton Drive account
     "network/protonvpn.nix"             # needs a ProtonVPN account, kept in those secrets
-    "network/tailscale.nix"             # needs a Tailscale network to join
     "network/tor.nix"                   # a Tor daemon, for one launcher
-    "apps/amazfit.nix"                  # for an Amazfit watch
     "desktop/macropad.nix"              # for one model of macro pad
     "desktop/soundpad.nix"              # a soundboard and its daemon
     "gaming/heroic.nix"                 # the Epic, GOG and Amazon libraries
@@ -65,9 +63,7 @@
     "gaming/trainers.nix"               # game trainers
     "gaming/vr.nix"                     # ALVR needs a GPU that can render VR
     "gaming/vrchat-avatars.nix"         # Unity Hub, Blender, ALCOM
-    "gaming/niflheim.nix"
-    "virtualisation/windows-vm.nix"     # a Windows VM that starts at boot
-    "virtualisation/audio-routing.nix"  # that VM's virtual mic
+    "virtualisation/windows-vm.nix"     # a Windows 10 VM, with 8 GiB of RAM while it runs
     "virtualisation/waydroid.nix"       # Android apps: wants 8 GiB of RAM or more
   ];
 }

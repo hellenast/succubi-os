@@ -67,6 +67,12 @@
   # say. Ones that don't exist on a machine are skipped.
   backupPaths = [ ];
 
+  # More of the home folder to leave out of it, besides caches, downloads
+  # and what games download: a game that isn't from Steam or Heroic, a
+  # folder a build fills. restic's patterns; "~/" is the home folder.
+  #   backupExcludes = [ "~/Games/some-game" "~/projects/*/dist" ];
+  backupExcludes = [ ];
+
   # --- Browser ---
   # The spaces Zen is given, in sidebar order: none, so a new install's
   # browser is as Zen ships it, with nothing pinned. A config repo's
@@ -87,6 +93,14 @@
   # home/apps/zen.nix has how they're written into the profile, and what
   # `id` is for: `uuidgen` gives a new one.
   zenSpaces = [ ];
+
+  # --- Windows VM ---
+  # virtualisation/windows-vm.nix's VM, on a machine that has that module:
+  # what's set here goes over the module's own values, which it lists and
+  # explains. For example, a bigger VM that starts at boot and owns a USB
+  # microphone (its `lsusb` ID):
+  #   windowsVm = { memory = 12; startAtBoot = true; usb = [ "3142:7301" ]; };
+  windowsVm = { };
 
   # --- Environments ---
   # Work kept apart from everything else: each name is an environment, with

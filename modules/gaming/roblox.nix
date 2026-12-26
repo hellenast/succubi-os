@@ -45,8 +45,8 @@ in
         # Sober only gets the PulseAudio socket, so SDL fell back to ALSA,
         # which inside the Flatpak goes through ALSA's PulseAudio plugin and
         # then pipewire-pulse. Over that path the voice-chat mic chopped and
-        # cut out for other players, while the same DubbingAI voice was
-        # clean in Discord (Sober issue #1703 is the same symptom and fix).
+        # cut out for other players, while the same microphone was clean in
+        # Discord (Sober issue #1703 is the same symptom and fix).
         filesystems = [ "xdg-run/pipewire-0" ];
       };
       Environment = {

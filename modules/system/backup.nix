@@ -1,4 +1,4 @@
-{ config, pkgs, lib, username, hostname, defaultWallpaper, backupPaths, ... }:
+{ config, pkgs, lib, username, hostname, defaultWallpaper, backupPaths, backupExcludes, ... }:
 
 # Daily backups to Proton Drive (docs/backups.md).
 #
@@ -103,11 +103,13 @@ let
     ${home}/.var/app/org.vinegarhq.Sober/data/sober/packages
     ${home}/.var/app/org.vinegarhq.Sober/data/sober/appData/rbx-storage.db
     ${home}/.var/app/org.vinegarhq.Sober/data/sober/appData/OTAPatchBackups
-    ${home}/Niflheim
-    ${home}/Niflheim-Android
-    ${home}/projects/private-ragnarok/jogo
-    ${home}/projects/private-ragnarok/jogo.*
-  '';
+  ''
+  # What a machine leaves out on top of that (backupExcludes in its
+  # variables.nix).
+  # "~/" there is the home folder.
+  + lib.concatMapStrings
+    (pattern: (if lib.hasPrefix "~/" pattern then home + lib.removePrefix "~" pattern else pattern) + "\n")
+    backupExcludes;
 
   # --- How long snapshots are kept ---
   # One a day for a week, one a week for a month, one a month for half a

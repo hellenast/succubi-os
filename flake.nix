@@ -183,10 +183,14 @@
         homeImports = dir: let home = import dir; in
           (if builtins.isFunction home then home (builtins.mapAttrs (_: _: null) (builtins.functionArgs home)) else home).imports;
       in
-        names "" ./modules (import ./modules/default.nix).imports
-        ++ names "home/" ./modules/home (homeImports ./modules/home)
-        ++ lib.optionals hasOwnModules (names "" ownModules (import ownModules).imports)
-        ++ lib.optionals hasOwnHome (names "home/" ownHome (homeImports ownHome));
+        # Once each: a config repo's module named like one here goes on
+        # and off with it.
+        lib.unique (
+          names "" ./modules (import ./modules/default.nix).imports
+          ++ names "home/" ./modules/home (homeImports ./modules/home)
+          ++ lib.optionals hasOwnModules (names "" ownModules (import ownModules).imports)
+          ++ lib.optionals hasOwnHome (names "home/" ownHome (homeImports ownHome))
+        );
 
       # The modules a fresh install starts with (installer/core-modules.nix),
       # and, for a machine, the ones it has that aren't among them: those
@@ -250,6 +254,9 @@
             home-manager.users.${vars.username} = import ./modules/home;
           }
           { home-manager.users.${vars.username}.disabledModules = disabled true; }
+          # What a home module needs written outside the home folder:
+          # Helium's policy file, in /etc.
+          ./modules/home/apps/helium-policy.nix
         ] ++ lib.optional hasOwnHome { home-manager.users.${vars.username}.imports = [ ownHome ]; }
         ++ extraModules;
       };

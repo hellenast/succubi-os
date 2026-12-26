@@ -15,8 +15,7 @@
     pkgs.alcom
     pkgs.vrc-get
 
-    # Blender, for rigging and exporting models. ~/Documents/roblox-to-vrchat runs it
-    # headless to turn Roblox avatars into FBX files.
+    # Blender, for rigging and exporting models.
     pkgs.blender
   ];
 }

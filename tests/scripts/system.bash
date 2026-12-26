@@ -166,7 +166,7 @@ NIX
     ./network/protonvpn.nix
     # --- Desktop ---
     ./desktop/flatpak.nix
-    ./apps/amazfit.nix
+    ./gaming/roblox.nix
     # --- Gaming ---
     ./gaming/steam.nix
     ./gaming/vr.nix

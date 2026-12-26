@@ -100,7 +100,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     off=$(modules_off_in "$v")
     [[ $off == *"desktop/flatpak.nix"* ]]
     [[ $off == *"gaming/vr.nix"* ]]
-    [[ $off == *"apps/amazfit.nix"* ]]
+    [[ $off == *"gaming/roblox.nix"* ]]
     [[ $off != *"gaming/steam.nix"* ]]
     [[ $off != *"system/boot.nix"* ]]
     [[ $output == *"The rest (1 modules) is downloaded after the first login, by itself."* ]]

@@ -10,6 +10,11 @@
 # sets exact colours. Trade-offs: Chrome reads themes only at startup, so a
 # scheme change shows on Helium's next start; and themes have no accent
 # slot, so focus rings and buttons keep Chrome's blue.
+#
+# The extensions it starts with and uBlock Origin's filter lists are the
+# ones Zen has (browser-extensions.nix, next to this file). Helium only
+# takes them from a policy file in /etc, which a home module can't write:
+# helium-policy.nix, next to it too, is the system's half.
 let
   heliumThemeDir = "${config.xdg.stateHome}/caelestia/helium-theme";
 
@@ -56,7 +61,7 @@ let
   '';
 in
 {
-  imports = [ inputs.helium-browser.homeModules.default ];
+  imports = [ inputs.helium-browser.homeModules.default ./browser-extensions.nix ];
 
   programs.helium = {
     enable = true;

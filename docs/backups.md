@@ -22,7 +22,7 @@ Until step 1 is done on a machine, its nightly run does nothing.
 - Game saves and settings are kept: Steam's `userdata`, and every Wine/Proton prefix minus its copy of Windows and `Program Files`.
 - The age key (`/var/lib/sops-nix`), and any folder the config repo adds with `backupPaths` in its `variables.nix` (a service's data under `/var/lib`, say).
 
-**Not in it**: the Windows VM's disk (`/var/lib/libvirt/images`, about 40 GB) and Waydroid's data. To add something, put its path in `backupPaths` ([machines.md](machines.md#the-machines-variables)). What's left out is the `excludes` list at the top of `backup.nix`, which says what each entry is.
+**Not in it**: the Windows VM's disk (`/var/lib/libvirt/images`, about 40 GB) and Waydroid's data. To add something, put its path in `backupPaths` ([machines.md](machines.md#the-machines-variables)). What's left out is the `excludes` list at the top of `backup.nix`, which says what each entry is; `backupExcludes`, next to `backupPaths`, leaves out more: a game that isn't from Steam or Heroic, say (`[ "~/Games/some-game" ]`).
 
 Anything kept in `Downloads` is not backed up. Move what matters out of it.
 

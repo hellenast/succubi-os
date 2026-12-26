@@ -128,8 +128,8 @@ pkgs.testers.runNixOSTest {
             "smartd watches the disk's SMART health, and the VM's virtual disk has none: "
             "it exits saying there's nothing to monitor (system/disk-health.nix).",
         "nixvirt.service":
-            "The Windows VM's definition passes the macro pad's USB receiver through to it "
-            "(virtualisation/windows-vm.nix), and libvirt refuses a device that isn't plugged in.",
+            "Defines the Windows VM and its network in libvirt (virtualisation/windows-vm.nix), "
+            "which don't always come up inside this test's own VM.",
         "flatpak-managed-install.service":
             "Installs the system Flatpaks from Flathub (desktop/flatpak.nix), and the VM has no internet.",
     }

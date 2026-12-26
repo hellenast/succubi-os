@@ -3,7 +3,7 @@
 # The user's home-manager config, entry point. Imported from flake.nix.
 # Everything that's user-level only lives under here; features that also
 # need system-level config keep both halves together in one NixOS module
-# instead (desktop/thunar.nix, gaming/steam.nix, apps/amazfit.nix).
+# instead (desktop/thunar.nix, gaming/steam.nix, gaming/roblox.nix).
 let
   # The cursor theme with a hyprcursor version next to its XCursor one.
   #
@@ -114,7 +114,7 @@ in
     noto-fonts-cjk-sans
 
     # Wine prefix manager, for Windows apps and games without a Linux build
-    # (Rave, Niflheim, ...). Each app gets its own isolated prefix. The
+    # (Rave, ...). Each app gets its own isolated prefix. The
     # 32-bit graphics and audio support Wine needs is already on for Steam
     # (system/hardware.nix, desktop/audio.nix).
     #

@@ -44,22 +44,19 @@
     ./desktop/appimage.nix
     ./desktop/disks.nix
     ./desktop/system-monitor.nix
-    # Needed by apps/amazfit.nix and gaming/roblox.nix (Flatpak installs).
+    # Needed by gaming/roblox.nix (a Flatpak install).
     ./desktop/flatpak.nix
     # Bazaar, a store for Flathub. Needs desktop/flatpak.nix.
     ./desktop/flatpak-store.nix
-    # Its binds go into home/hyprland.nix's Hyprland config. The soundboard
-    # profile plays through virtualisation/windows-vm.nix's VM, but the rest
-    # works without it.
+    # Its binds go into home/hyprland.nix's Hyprland config.
     ./desktop/macropad.nix
-    # A soundboard of its own, apart from the VM's: sound files into a
-    # virtual microphone. Needs desktop/audio.nix's PipeWire.
+    # A soundboard: sound files into a virtual microphone. Needs
+    # desktop/audio.nix's PipeWire.
     ./desktop/soundpad.nix
 
     # --- Apps ---
     ./apps/dev.nix
     ./apps/ai.nix
-    ./apps/amazfit.nix
 
     # --- Gaming ---
     ./gaming/steam.nix
@@ -72,8 +69,8 @@
     ./gaming/protonplus.nix
     ./gaming/minecraft.nix
     ./gaming/roblox.nix
-    # Its anti-AFK toggle is for Roblox (gaming/roblox.nix), but CrossMacro
-    # itself works without it.
+    # Its anti-AFK toggle is for Roblox, and only there with
+    # gaming/roblox.nix.
     ./gaming/crossmacro.nix
     ./gaming/input-remapper.nix
     ./gaming/openrazer.nix
@@ -83,19 +80,15 @@
     ./gaming/vr.nix
     # Unity Hub, ALCOM and Blender, for making VRChat avatars.
     ./gaming/vrchat-avatars.nix
-    ./gaming/niflheim.nix
 
     # --- VMs and containers ---
+    # A Windows 10 VM, for programs Wine can't run.
     ./virtualisation/windows-vm.nix
-    # The virtual mic the Windows VM's voice changer feeds into. Goes
-    # together with windows-vm.nix, and needs desktop/audio.nix's PipeWire.
-    ./virtualisation/audio-routing.nix
     ./virtualisation/waydroid.nix
 
     # --- Network ---
     ./network/protonvpn.nix
     # Its launcher runs Vesktop, from home/apps/vesktop.nix.
     ./network/tor.nix
-    ./network/tailscale.nix
   ];
 }

@@ -6,9 +6,9 @@ Topic pages:
 - [Secrets](secrets.md) — the age key, needed before the first rebuild that decrypts anything; and your own tokens, encrypted with a key only you hold
 - [ProtonVPN](protonvpn.md) — getting and encrypting the WireGuard config
 - [Caelestia theming](theming.md) — one-time steps for Spotube, Vesktop, VSCodium, Zen, Helium, ZapZap, Beeper, qBittorrent, Steam
-- [Gaming](gaming.md) — GameMode, MangoHud, Minecraft (both editions), Roblox anti-AFK / CrossMacro, Tartarus Pro keys and lighting, trainers, VR headset, installing Niflheim
-- [VMs and containers](virtualisation.md) — Windows VM / Dubbing AI, Waydroid
-- [Macro pad](macropad.md) — writing the layout to the pad, the soundboard keybinds in Dubbing AI
+- [Gaming](gaming.md) — GameMode, MangoHud, Minecraft (both editions), Roblox anti-AFK / CrossMacro, remapping a keypad's or mouse's keys, Razer lighting, trainers, VR headset
+- [VMs and containers](virtualisation.md) — the Windows VM, Waydroid
+- [Macro pad](macropad.md) — writing the layout to the pad, changing what its keys do
 - [Soundboard](soundpad.md) — the sound files, picking its virtual microphone in the apps
 - [Backups](backups.md) — signing in to Proton Drive, keeping a copy of the backup's password
 
@@ -18,13 +18,6 @@ Topic pages:
 - Check the machine's `hosts/<name>/variables.nix` — laptop or not, GPUs, keyboard, monitor names ([machines.md](machines.md)) — and `variables.nix` for what they all share.
 - Put the age private key in place *before* the first rebuild that uses `system/secrets.nix` ([secrets.md](secrets.md)). `fresh-install.sh` does, if the key is on the install stick.
 - Log out and back in once after the first deploy — group memberships (`docker`, `libvirtd`, `crossmacro`, `openrazer`, `wheel`, `video`, `audio`) only apply at login.
-
-## Amazfit watch (`apps/amazfit.nix`)
-
-1. Pair and sync the watch at least once in the official Zepp phone app — `huami-token` can't find a device that has never synced.
-2. Run `amazfit-get-key.sh` and enter the Zepp account email/password when asked (the password goes straight to `huami-token` and isn't stored).
-3. Paste the printed auth key into Amazfish: Settings > Device > Auth Key.
-4. Repeat 2–3 whenever the watch is unpaired and re-paired.
 
 ## Development (`apps/dev.nix`)
 
@@ -40,15 +33,8 @@ Topic pages:
 ## Claude Code (`apps/ai.nix`)
 
 - Log in once with `claude` → `/login`, with a claude.ai account (remote control needs a subscription login, not an API key). After that, `claude rc` in any project directory starts a session that can be picked up from the Claude app or claude.ai/code.
-- Its VSCodium extension comes with `home/apps/vscodium.nix` and uses the same login.
+- Its VSCodium extension, if the config repo adds it ([theming.md](theming.md#vscodium-homeappsvscodiumnix)), uses the same login.
 - A machine with environments has one more login per environment, from inside its folders ([environments.md](environments.md#setting-one-up)).
-
-## Tailscale (`network/tailscale.nix`)
-
-- Log in once: `sudo tailscale up`, then open the link it prints.
-- tailscaled leaves the firewall to NixOS (`--netfilter-mode=off`, set at every boot), so only the Ragnarok ports are reachable over Tailscale. A later `tailscale up` that complains about non-default flags needs `--netfilter-mode=off` added.
-- `sudo tailscale set --operator=$USER` lets `tailscale` commands run without `sudo` from then on.
-- While it's connected, the machine's DNS goes through Tailscale's resolver (`/etc/resolv.conf` points at `100.100.100.100`). `sudo tailscale set --accept-dns=false` turns that off.
 
 ## Project environments (`home/terminal.nix`)
 

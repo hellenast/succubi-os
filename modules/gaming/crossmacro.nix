@@ -2,8 +2,9 @@
 
 # CrossMacro: a GUI macro recorder/player and autoclicker that works on
 # Wayland. Record mouse/keyboard input or build macros in its editor, then
-# replay them with loops, delays, global hotkeys or schedules. Plus a
-# Roblox anti-AFK toggle built on it — see docs/gaming.md.
+# replay them with loops, delays, global hotkeys or schedules. Plus, on a
+# machine with Roblox (Sober, gaming/roblox.nix), an anti-AFK toggle built
+# on it — see docs/gaming.md.
 #
 # On Wayland, apps can't inject input themselves, so a root-started daemon
 # (crossmacro.service, its own service user) owns a virtual uinput device.
@@ -19,8 +20,14 @@ let
   # A jump: harmless in nearly every game. Any key name CrossMacro knows
   # (`crossmacro run --help`), e.g. "W" or "E".
   antiAfkKey = "Space";
-  # Sober's window class (`hyprctl clients`).
+  # Sober's window class (`hyprctl clients`), which is also its Flatpak's
+  # name.
   soberClass = "org.vinegarhq.Sober";
+  # Whether Sober is among the machine's Flatpaks (desktop/flatpak.nix's
+  # list, where gaming/roblox.nix puts it): without it there's no Roblox
+  # to keep from going idle, and none of the anti-AFK below is installed.
+  soberInstalled = lib.any (package: (package.appId or package) == soberClass)
+    ((config.services.flatpak or { }).packages or [ ]);
 
   # The loop, run by the roblox-anti-afk user service below. It presses the
   # key only while Roblox is the focused window and the screen is unlocked,
@@ -110,7 +117,7 @@ in
     users = [ username ];
   };
 
-  home-manager.users.${username} = {
+  home-manager.users.${username} = lib.mkIf soberInstalled {
     home.packages = [
       antiAfkToggle       # `roblox-anti-afk`: turn anti-AFK on/off
       antiAfkDesktopItem  # its "Roblox Anti-AFK" launcher entry

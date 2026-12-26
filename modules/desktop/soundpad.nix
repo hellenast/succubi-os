@@ -12,9 +12,8 @@
 #  - `pwsp-cli` does the same from a command, which is what a key bind
 #    runs: `pwsp-cli action play <file>`, `pwsp-cli action stop`.
 #
-# It's separate from the Windows VM's soundboard (desktop/macropad.nix,
-# virtualisation/audio-routing.nix) and doesn't touch it: the virtual
-# microphone is one more input, and the default input stays what it was.
+# The virtual microphone is one more input: the default input stays what
+# it was.
 let
   pwsp = pkgs.callPackage ./soundpad/package.nix { };
 in

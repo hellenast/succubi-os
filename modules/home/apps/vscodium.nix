@@ -1,85 +1,34 @@
-{ pkgs, lib, inputs, config, environments, lowMemory, ... }:
+{ pkgs, lib, inputs, config, environments, ... }:
 
-# VSCodium with the caelestia dots' settings, the dots' theme extension
+# VSCodium with the caelestia dots' settings and the dots' theme extension
 # (caelestia-vscode-integration), which generates a "Caelestia" colour theme
-# from the current scheme, and the extensions in `extensions` below.
+# from the current scheme. No other extension: a config repo's module lists
+# the ones its machines start with, and the settings they need, in
+# `succubios.vscodium` (the options below; docs/theming.md has an example).
 let
-  # Extensions every install starts with, from nixpkgs (`pkgs.vscode-extensions`
-  # has the list). They are installed the way the Extensions panel would,
-  # into ~/.vscode-oss/extensions, and only when missing: after that
-  # VSCodium updates them itself, like one installed by hand, and removing
-  # one from here doesn't uninstall it. Not nixpkgs' read-only extensions
-  # folder (vscode-with-extensions): the theme extension below has to write
-  # inside its own.
-  extensions = with pkgs.vscode-extensions; [
-    jnoortheen.nix-ide     # Nix syntax, and errors and completion through nixd (settings, below)
-    anthropic.claude-code  # Claude Code's panel in the editor
+  cfg = config.succubios.vscodium;
 
-    vue.volar                       # Vue
-    biomejs.biome                   # Biome: JS/TS linter and formatter
-    ms-azuretools.vscode-containers # Dockerfiles, compose files, running containers
-    ms-vscode.makefile-tools        # Makefile projects
-    hediet.vscode-drawio            # draw.io diagrams inside the editor
-    grapecity.gc-excelviewer        # CSV/Excel files as tables
-  ] ++ lib.optionals (!lowMemory) heavyExtensions;
-
-  # Left out with little RAM (lowMemory in the machine's variables.nix):
-  # SonarLint's language server is a Java program that held about 500 MiB
-  # all the time on a laptop's 3.5 GiB, and GitLens is the heaviest
-  # of the rest. VSCodium's own git support (inline blame included) covers
-  # most of what GitLens does.
-  heavyExtensions = with pkgs.vscode-extensions; [
-    sonarsource.sonarlint-vscode    # Sonar's rules while editing (connected mode for SonarQube/SonarCloud)
-    eamodio.gitlens                 # git blame/history inline
-  ];
-
-  # Installing only adds what's missing, so on a lowMemory machine that
-  # already had them, they're uninstalled (activation below).
-  extensionRemovals = lib.optionalString lowMemory (lib.concatMapStringsSep "\n" (ext:
+  # Installing only adds what's missing, so one a machine is to do without
+  # after having had it is uninstalled (activation below).
+  extensionRemovals = lib.concatMapStringsSep "\n" (ext:
     "uninstallExtension ${lib.escapeShellArg (lib.toLower ext.vscodeExtUniqueId)}"
-  ) heavyExtensions);
+  ) cfg.removedExtensions;
 
   # What the activation step needs from each: its id (the name of its
   # folder, lowercase, before the version) and its .vsix, which is what
   # nixpkgs' package is unpacked from.
   extensionInstalls = lib.concatMapStringsSep "\n" (ext:
     "installExtension ${lib.escapeShellArg (lib.toLower ext.vscodeExtUniqueId)} ${ext.src}"
-  ) extensions;
+  ) cfg.extensions;
 
   dots = inputs.caelestia-dots-src;
 
-  # The dots' settings, plus what the extensions above need on this system.
-  # Read as plain JSON: if the dots ever put comments in theirs, this stops
-  # evaluating and they have to be stripped first.
-  settings = builtins.fromJSON (builtins.readFile "${dots}/vscode/settings.json") // lib.optionalAttrs (!lowMemory) {
-    # SonarQube for IDE's language server is a Java program (21 or newer),
-    # and the extension from nixpkgs is the build without a JRE inside.
-    # Without this it can't start, and offers to download a JRE that
-    # wouldn't run here. Only the extension uses this one: Java for
-    # projects comes from mise (apps/dev.nix).
-    "sonarlint.ls.javaHome" = pkgs.jre_headless.home;
-
-    # Nix IDE with nixd behind it: errors as they're typed, what an option
-    # or a package is on hover, completion, go to definition. Without a
-    # language server the extension only colours the syntax. nixd
-    # evaluates nixpkgs to answer, a gigabyte or so of RAM while a .nix
-    # file is open, which is why it's in this block.
-    "nix.enableLanguageServer" = true;
-    "nix.serverPath" = "${pkgs.nixd}/bin/nixd";
-  } // {
-    # The dots format every file on save, and for Nix that would be nixd
-    # reflowing the whole file in nixfmt's style at the first save. This
-    # repo's .nix files are laid out by hand: they're left as typed.
-    "[nix]"."editor.formatOnSave" = false;
-
-    # The Biome extension adds its site to the domains JSON schemas may be
-    # downloaded from (for biome.json's) when it isn't listed, by writing
-    # to this file. It can't, the file being read-only in the nix store,
-    # and VSCodium then opens it on every start with that change unsaved.
-    # Listed here, the extension leaves it alone. VSCodium's own trusted
-    # domains still apply: this adds to them.
-    "json.schemaDownload.trustedDomains"."https://biomejs.dev" = true;
-  };
+  # The dots' settings, then a config repo's (what its extensions need on
+  # this system, say). Read as plain JSON: if the dots ever put comments in
+  # theirs, this stops evaluating and they have to be stripped first.
+  settings = lib.recursiveUpdate
+    (builtins.fromJSON (builtins.readFile "${dots}/vscode/settings.json"))
+    cfg.settings;
   settingsFile = name: values: (pkgs.formats.json { }).generate name values;
 
   # --- Environments ---
@@ -178,115 +127,138 @@ let
   };
 in
 {
-  home.packages = [
-    vscodiumCaelestia
-    # The Biome extension runs a project's own Biome (node_modules) inside
-    # that project, and for any other file the `biome` on PATH. Without
-    # one it asks for a global install on every start.
-    pkgs.biome
-  ];
-
-  # Text, source and config files open here; undeclared, they opened in
-  # the browser. text/plain alone is enough for Thunar and other GTK apps:
-  # they fall back from a type to the one it's a kind of, and all of these
-  # are kinds of text. `xdg-open` (links in the terminal, "open file" in
-  # Electron apps) doesn't, so each type is named. The last five would
-  # otherwise go to whichever app claims them: JSON and XML to a browser,
-  # .csv to Krita, .ts and .tsx (which the type database takes for Qt
-  # translations and Tiled maps) to a browser too.
-  xdg.mimeApps.defaultApplications = lib.genAttrs [
-    "text/plain"
-    "text/markdown"
-    "text/x-nix"
-    "text/x-python"
-    "text/x-csrc"
-    "text/x-chdr"
-    "text/x-c++src"
-    "text/x-c++hdr"
-    "text/rust"
-    "text/x-go"
-    "text/x-lua"
-    "text/x-java"
-    "text/x-kotlin"
-    "text/x-qml"
-    "text/css"
-    "text/javascript"
-    "text/x-shellscript"
-    "application/x-fishscript"
-    "text/x-makefile"
-    "text/x-patch"
-    "text/x-log"
-    "application/toml"
-    "application/yaml"
-    "application/sql"
-    "application/json"
-    "application/xml"
-    "text/csv"
-    "text/vnd.trolltech.linguist"
-    "application/x-tiled-tsx"
-  ] (_: [ "codium.desktop" ]);
-
-  # The dots' settings already select the "Caelestia" colour theme, so
-  # there's nothing to pick by hand once the extension is installed.
-  xdg.configFile = {
-    "VSCodium/User/settings.json".source = settingsFile "vscodium-settings.json" settings;
-    "VSCodium/User/keybindings.json".source = "${dots}/vscode/keybindings.json";
-    "codium-flags.conf".source = "${dots}/vscode/flags.conf";
+  options.succubios.vscodium = {
+    extensions = lib.mkOption {
+      description = ''
+        Extensions a new install starts with, from nixpkgs
+        (`pkgs.vscode-extensions` has the list). They are installed the way
+        the Extensions panel would, into ~/.vscode-oss/extensions, and only
+        when missing: after that VSCodium updates them itself, like one
+        installed by hand, and taking one off this list doesn't uninstall
+        it. Not nixpkgs' read-only extensions folder
+        (vscode-with-extensions): the theme extension has to write inside
+        its own.
+      '';
+      default = [ ];
+      type = lib.types.listOf lib.types.package;
+    };
+    removedExtensions = lib.mkOption {
+      description = "Extensions uninstalled where they're found.";
+      default = [ ];
+      type = lib.types.listOf lib.types.package;
+    };
+    settings = lib.mkOption {
+      description = "Settings on top of the dots', as in settings.json.";
+      default = { };
+      inherit (pkgs.formats.json { }) type;
+    };
   };
 
-  # The environments' instances (above): the same settings, plus the
-  # environment's Claude account.
-  xdg.dataFile = lib.concatMapAttrs (name: _: {
-    "environments/${name}/vscodium/User/settings.json".source =
-      settingsFile "vscodium-settings-${name}.json" (environmentSettings name);
-    "environments/${name}/vscodium/User/keybindings.json".source = "${dots}/vscode/keybindings.json";
-  }) environments;
+  config = {
+    home.packages = [ vscodiumCaelestia ];
 
-  # A launcher entry per environment, for its instance without a folder
-  # to open: its last windows come back, like the main one's.
-  xdg.desktopEntries = lib.concatMapAttrs (name: _: {
-    "codium-${name}" = {
-      name = "VSCodium (${name})";
-      genericName = "Text Editor";
-      comment = "VSCodium in the ${name} environment";
-      exec = "codium --user-data-dir ${envs.vscodium name} %F";
-      icon = "vscodium";
-      categories = [ "Utility" "TextEditor" "Development" "IDE" ];
-      settings.StartupWMClass = "vscodium";
+    # Text, source and config files open here; undeclared, they opened in
+    # the browser. text/plain alone is enough for Thunar and other GTK apps:
+    # they fall back from a type to the one it's a kind of, and all of these
+    # are kinds of text. `xdg-open` (links in the terminal, "open file" in
+    # Electron apps) doesn't, so each type is named. The last five would
+    # otherwise go to whichever app claims them: JSON and XML to a browser,
+    # .csv to Krita, .ts and .tsx (which the type database takes for Qt
+    # translations and Tiled maps) to a browser too.
+    xdg.mimeApps.defaultApplications = lib.genAttrs [
+      "text/plain"
+      "text/markdown"
+      "text/x-nix"
+      "text/x-python"
+      "text/x-csrc"
+      "text/x-chdr"
+      "text/x-c++src"
+      "text/x-c++hdr"
+      "text/rust"
+      "text/x-go"
+      "text/x-lua"
+      "text/x-java"
+      "text/x-kotlin"
+      "text/x-qml"
+      "text/css"
+      "text/javascript"
+      "text/x-shellscript"
+      "application/x-fishscript"
+      "text/x-makefile"
+      "text/x-patch"
+      "text/x-log"
+      "application/toml"
+      "application/yaml"
+      "application/sql"
+      "application/json"
+      "application/xml"
+      "text/csv"
+      "text/vnd.trolltech.linguist"
+      "application/x-tiled-tsx"
+    ] (_: [ "codium.desktop" ]);
+
+    # The dots' settings already select the "Caelestia" colour theme, so
+    # there's nothing to pick by hand once the extension is installed.
+    xdg.configFile = {
+      "VSCodium/User/settings.json".source = settingsFile "vscodium-settings.json" settings;
+      "VSCodium/User/keybindings.json".source = "${dots}/vscode/keybindings.json";
+      "codium-flags.conf".source = "${dots}/vscode/flags.conf";
     };
-  }) environments;
 
-  caelestia.postHooks = [ "${vscodeThemeSync}" ];
+    # The environments' instances (above): the same settings, plus the
+    # environment's Claude account.
+    xdg.dataFile = lib.concatMapAttrs (name: _: {
+      "environments/${name}/vscodium/User/settings.json".source =
+        settingsFile "vscodium-settings-${name}.json" (environmentSettings name);
+      "environments/${name}/vscodium/User/keybindings.json".source = "${dots}/vscode/keybindings.json";
+    }) environments;
 
-  # Installs the extension only if it isn't there yet.
-  # `codium --install-extension` with a local .vsix always reinstalls,
-  # wiping the extension's generated themes/caelestia.json on every rebuild.
-  # A version bump therefore means deleting
-  # ~/.vscode-oss/extensions/soramanew.caelestia-vscode-integration-* by
-  # hand so it reinstalls.
-  home.activation.caelestiaVscodeIntegration = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "$HOME/.vscode-oss/extensions/${vscodeIntegrationExtensionDir}" ]; then
-      $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --install-extension "${vscodeIntegrationVsix}" || true
-    fi
-  '';
+    # A launcher entry per environment, for its instance without a folder
+    # to open: its last windows come back, like the main one's.
+    xdg.desktopEntries = lib.concatMapAttrs (name: _: {
+      "codium-${name}" = {
+        name = "VSCodium (${name})";
+        genericName = "Text Editor";
+        comment = "VSCodium in the ${name} environment";
+        exec = "codium --user-data-dir ${envs.vscodium name} %F";
+        icon = "vscodium";
+        categories = [ "Utility" "TextEditor" "Development" "IDE" ];
+        settings.StartupWMClass = "vscodium";
+      };
+    }) environments;
 
-  # The `extensions` list, each one only if no version of it is installed
-  # (its folder is <id>-<version>, with the platform after it for some).
-  home.activation.vscodiumExtensions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    installExtension() {
-      for dir in "$HOME/.vscode-oss/extensions/$1"-*; do
-        [ -d "$dir" ] && return 0
-      done
-      $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --install-extension "$2" || true
-    }
-    uninstallExtension() {
-      for dir in "$HOME/.vscode-oss/extensions/$1"-*; do
-        [ -d "$dir" ] || continue
-        $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --uninstall-extension "$1" || true
-        return 0
-      done
-    }
-    ${extensionInstalls}
-    ${extensionRemovals}
-  '';
+    caelestia.postHooks = [ "${vscodeThemeSync}" ];
+
+    # Installs the extension only if it isn't there yet.
+    # `codium --install-extension` with a local .vsix always reinstalls,
+    # wiping the extension's generated themes/caelestia.json on every rebuild.
+    # A version bump therefore means deleting
+    # ~/.vscode-oss/extensions/soramanew.caelestia-vscode-integration-* by
+    # hand so it reinstalls.
+    home.activation.caelestiaVscodeIntegration = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -d "$HOME/.vscode-oss/extensions/${vscodeIntegrationExtensionDir}" ]; then
+        $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --install-extension "${vscodeIntegrationVsix}" || true
+      fi
+    '';
+
+    # The `extensions` list, each one only if no version of it is installed
+    # (its folder is <id>-<version>, with the platform after it for some).
+    home.activation.vscodiumExtensions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      installExtension() {
+        for dir in "$HOME/.vscode-oss/extensions/$1"-*; do
+          [ -d "$dir" ] && return 0
+        done
+        $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --install-extension "$2" || true
+      }
+      uninstallExtension() {
+        for dir in "$HOME/.vscode-oss/extensions/$1"-*; do
+          [ -d "$dir" ] || continue
+          $DRY_RUN_CMD ${pkgs.vscodium}/bin/codium $VERBOSE_ARG --uninstall-extension "$1" || true
+          return 0
+        done
+      }
+      ${extensionInstalls}
+      ${extensionRemovals}
+    '';
+  };
 }

@@ -48,7 +48,21 @@ The power menu's GIF (`session.gif`, in place of the shell's spinning girl) and 
 ## VSCodium (`home/apps/vscodium.nix`)
 
 - The dots' theme extension is installed once from its `.vsix` and then left alone, so it can keep regenerating its own theme file. To move to a new extension version, delete `~/.vscode-oss/extensions/soramanew.caelestia-vscode-integration-*` so it reinstalls.
-- The other extensions a new install starts with are the `extensions` list in `vscodium.nix` (Nix IDE and Claude Code). They're installed the same way, only when missing, and VSCodium keeps them up to date itself afterwards. Extensions added from the Extensions panel stay on that machine; to have one everywhere, add it to the list (it has to be in nixpkgs' `vscode-extensions`).
+- That's the only extension the OS installs. Extensions added from the Extensions panel stay on that machine; to have some on every machine, a home module in the config repo ([getting-started.md](getting-started.md#modules-secrets-and-inputs-of-your-own)) lists them. They're installed the same way, only when missing, and VSCodium keeps them up to date itself afterwards. Each has to be in nixpkgs' `vscode-extensions`:
+
+  ```nix
+  # modules/home/apps/vscodium.nix in your config repo, listed in its modules/home/default.nix
+  { pkgs, ... }:
+  {
+    succubios.vscodium = {
+      extensions = with pkgs.vscode-extensions; [ jnoortheen.nix-ide eamodio.gitlens ];
+      # Settings of your own, over the ones that come with the theme.
+      settings."editor.formatOnSave" = true;
+      # Ones taken off the list, uninstalled from machines that have them.
+      removedExtensions = [ ];
+    };
+  }
+  ```
 
 ## Zen (`home/apps/zen.nix`)
 
@@ -58,7 +72,7 @@ The power menu's GIF (`session.gif`, in place of the shell's spinning girl) and 
 - Light/dark follows the scheme: the mod switches Zen, and the light/dark preference websites see, whenever caelestia's mode changes. Turning off **Follow Caelestia light/dark** in its settings hands that back to Zen's own setting (Settings > Look and Feel).
 - `profiles.ini` is Nix-managed, so `zenProfilePath` has to match the profile directory Zen actually uses; a mismatch opens a new empty profile (the old one stays on disk).
 - Sine and the mod don't self-update (disabled on purpose — their files are Nix-managed). Sine moves with the zen-browser flake input; CaelestiaZen is pinned by rev/hash and bumped by hand.
-- The extensions a new install starts with are the `extensions` list in `zen.nix`. Zen installs the missing ones from addons.mozilla.org on its next start after a deploy, and updates them itself from then on. In `about:addons` they can be switched off but not removed while they're on the list. Only the extensions are declared, not their settings: after a fresh install, sign in to Bitwarden and Proton VPN again and restore the rest from the backup of the profile (`~/.config/zen`). To add one, install it by hand, then copy its ID from `about:support` (Add-ons) and the last part of its addons.mozilla.org address into the list.
+- The extensions it starts with, and uBlock Origin's filter lists, are the same as Helium's: [Browser extensions](#browser-extensions-homeappsbrowser-extensionsnix), below.
 - A new install starts with no spaces and no essentials of the OS's: the browser is as Zen ships it, apart from the theme and the extensions. A config repo's `variables.nix` can list its own in `zenSpaces` (`variables.nix` here has an example), with the essentials of each; each space gets a container of the same name, so each keeps its own cookies and logins. Taking a space off the list, or the whole list away, removes nothing from a profile that already has it. `zen-spaces.py`, next to `zen.nix`, writes the listed ones into the profile when Zen isn't running: at boot, and every time Zen is started. So after a rebuild with Zen open, a change to the list shows once Zen is closed and opened again. On a new install of a machine that lists some, they're there before Zen's first start. On a machine whose spaces were made by hand, the first time takes the first space there as the first on the list, the second as the second and so on, whatever they were called, each keeping its tabs, its container and its logins; after that, reordering them in Zen changes nothing. A space on the list gets its name, icon and container's colour set back, and keeps whatever background it was given in Zen. An essential on the list that's missing from its space is added, and comes back if removed in Zen; one already pinned by hand on that site is kept as it is, so a different address for the same site there doesn't make a second one. Spaces, essentials and tabs made in Zen are left alone, but only exist on that machine; to have one everywhere, add it to the list (`uuidgen` for a new space's `id`). Only addresses are declared, not logins: after a fresh install each essential opens on its site's sign-in page.
 
 ## Helium (`home/apps/helium.nix`)
@@ -66,6 +80,36 @@ The power menu's GIF (`session.gif`, in place of the shell's spinning girl) and 
 - A Chrome theme generated from the scheme, loaded unpacked on every start, so Helium gets caelestia's exact surface colours. (Not caelestia's own Chromium approach, the `BrowserThemeColor` policy: Chrome clamps policy themes to a mid-tone frame no matter how dark the seed.)
 - Not live: Chrome reads themes only at startup, so a scheme change shows on Helium's next start. Accents (focus rings, buttons) stay Chrome's blue — themes have no slot for them.
 - The first start after deploying shows an "Installed theme Caelestia" bar once; don't click Undo. Any policy that sets a theme colour would block this theme ("blocked by the administrator"), which is why caelestia's `enableChromium` is off.
+
+## Browser extensions (`home/apps/browser-extensions.nix`)
+
+Zen and Helium start with the same extensions: uBlock Origin, Violentmonkey, Video DownloadHelper, Enhancer for YouTube, ImprovedTube, Return YouTube Dislike and Augmented Steam, plus BTRoblox on a machine with Roblox (`gaming/roblox.nix`).
+
+- **Zen** installs the missing ones from addons.mozilla.org on its next start after a deploy, and updates them itself from then on. In `about:addons` they can be switched off but not removed while they're on the list.
+- **Helium** installs them from the Chrome Web Store, and only once its first-run screen has been answered with its services left on: Helium fetches extensions through its own proxy, which that screen switches on, and without it nothing is installed. The first ones are there within a minute or two of that start, the rest by the next. In `helium://extensions` they can be switched off but not removed while they're on the list. uBlock Origin isn't installed there: Helium comes with it built in.
+- **uBlock Origin's filter lists** are set in both: its own defaults, plus AdGuard's ad, tracking, social, cookie-notice and annoyance lists, EasyList's annoyance lists, and the phishing and malware ones. The selection is put back at every start of the browser, so a list switched on or off in uBlock's dashboard is as it was after a restart. Filters of your own ("My filters") are kept.
+- Only the extensions are declared, not their settings or sign-ins. Those are in the profile (`~/.config/zen`, `~/.config/net.imput.helium`), which the nightly backup has.
+
+To add an extension or a list on every machine, a home module in the config repo ([getting-started.md](getting-started.md#modules-secrets-and-inputs-of-your-own)) adds to the two settings. An extension has an entry per browser it's for; one alone is fine:
+
+```nix
+# modules/home/apps/browsers.nix in your config repo, listed in its modules/home/default.nix
+{
+  succubios.browser.extensions.dark-reader = {
+    # Zen: the ID from about:support (Add-ons) once it's installed by hand,
+    # and the last part of its addons.mozilla.org address.
+    firefox = { id = "addon@darkreader.org"; slug = "darkreader"; };
+    # Helium: the last part of its Chrome Web Store address.
+    chromium = "eimadpbcbfnmbkopoojfekhnkhdbieeh";
+  };
+
+  # By the name uBlock's own list of lists gives it (assets.json in its
+  # repository); a list from elsewhere goes by its address.
+  succubios.browser.ublockLists = [ "spa-1" ];
+}
+```
+
+To take one of the OS's away on your machines: `succubios.browser.extensions.augmented-steam = lib.mkForce { };` (the names are in `browser-extensions.nix`).
 
 ## ZapZap (`home/apps/zapzap.nix`)
 

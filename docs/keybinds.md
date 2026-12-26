@@ -106,7 +106,7 @@ The dots' Ctrl+Shift+Alt+V (type the newest clipboard entry) is unbound here: it
 | Keys | What it does |
 |---|---|
 | Super+H | MangoHud's overlay on and off, in whatever game Steam started **(here**, `gaming/steam.nix`; [gaming.md](gaming.md)) |
-| Super+Alt+A | Roblox anti-AFK on and off **(here**, `gaming/crossmacro.nix`; the desktop only) |
+| Super+Alt+A | Roblox anti-AFK on and off **(here**, `gaming/crossmacro.nix`; only on a machine with Roblox, `gaming/roblox.nix`) |
 
 ## Touchpad gestures (laptops)
 

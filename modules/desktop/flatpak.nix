@@ -2,8 +2,7 @@
 
 # System-wide Flatpak, managed declaratively through nix-flatpak. The apps
 # themselves are declared by the modules that use them
-# (services.flatpak.packages): Sober in gaming/roblox.nix, Amazfish in
-# apps/amazfit.nix.
+# (services.flatpak.packages): Sober in gaming/roblox.nix.
 {
   imports = [ inputs.nix-flatpak.nixosModules.nix-flatpak ];
 

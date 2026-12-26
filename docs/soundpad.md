@@ -16,9 +16,7 @@ Nothing to install or switch on. After the first deploy with this module, log ou
 2. In the app that should hear the sounds (Discord, a game), pick **PWSP Virtual Mic** as the microphone.
 3. For your voice to go through the same microphone, pick your real one in the window's settings (the gear, **Select microphone**), and tick **Always remember microphone** so it's still picked after the daemon restarts. The daemon then feeds it into the virtual microphone along with the sounds. Without this, the app hears only the sounds.
 
-With the Windows VM's voice changer ([virtualisation.md](virtualisation.md)), the microphone to pick in PWSP is **DubbingAI_Mic**, and the one to pick in the app is still **PWSP Virtual Mic**: the changed voice, the VM's soundboard and PWSP's sounds then all arrive together. An app left on DubbingAI_Mic hears everything but PWSP's sounds.
-
-Never connect PWSP Virtual Mic back into the microphone PWSP listens to (a loopback into `dubbingai_sink`, say): the sound goes round in a circle and howls.
+Never connect PWSP Virtual Mic back into the microphone PWSP listens to (with a loopback, say): the sound goes round in a circle and howls.
 
 The default microphone isn't changed: apps that just use "the default" keep the one they had.
 
@@ -42,7 +40,7 @@ pwsp-cli get state                              # Playing, Paused or Stopped
 
 ## On a key
 
-A sound on a key is a Hyprland bind that runs `pwsp-cli`. On the macro pad, that's an entry in a profile's `keys` in `modules/desktop/macropad.nix` ([macropad.md](macropad.md)):
+A sound on a key is a Hyprland bind that runs `pwsp-cli`. On the macro pad, that's an entry in a profile's `keys`, in the profiles a config repo's module gives the pad ([macropad.md](macropad.md#changing-what-a-control-does)):
 
 ```nix
 (exec "pwsp-cli action play $HOME/Music/PWSP/bonk.mp3")

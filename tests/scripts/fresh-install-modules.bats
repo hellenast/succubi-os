@@ -141,14 +141,18 @@ machine() {
     [ "$(tail -n 1 <<<"$output")" = gaming/trainers.nix ]
 }
 
-@test "switch_module: the Windows VM and its audio routing go together, and need PipeWire" {
-    mod all 'switch_module desktop/audio.nix 0 quiet; modules_off; echo --
+@test "switch_module: two modules that need each other go together, and bring what they need" {
+    # No two of the OS's own do: a config repo's can (its "# needs:"),
+    # so the test says it for two of the OS's.
+    mod all 'MODULE_NEEDS[virtualisation/windows-vm.nix]="virtualisation/waydroid.nix"
+               MODULE_NEEDS[virtualisation/waydroid.nix]="virtualisation/windows-vm.nix desktop/audio.nix"
+               switch_module desktop/audio.nix 0 quiet; modules_off; echo --
                switch_module virtualisation/windows-vm.nix 1 quiet; modules_off; echo --
-               switch_module virtualisation/audio-routing.nix 0 quiet; modules_off'
+               switch_module virtualisation/waydroid.nix 0 quiet; modules_off'
     [ "$status" -eq 0 ]
     # The soundboard needs PipeWire too, so it goes off with it, and stays
     # off when the VM brings PipeWire back: nothing needs the soundboard.
-    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/audio-routing.nix\n--\ndesktop/soundpad.nix\n--\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/audio-routing.nix' ]
+    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix\n--\ndesktop/soundpad.nix\n--\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix' ]
 }
 
 @test "switch_module: a required module stays on" {
@@ -268,7 +272,7 @@ machine() {
     # Everything in Desktop session that isn't required, and what needs
     # any of it.
     for module in desktop/audio.nix desktop/thunar.nix desktop/flatpak.nix desktop/macropad.nix desktop/soundpad.nix \
-        apps/amazfit.nix gaming/roblox.nix virtualisation/windows-vm.nix virtualisation/audio-routing.nix; do
+        gaming/roblox.nix; do
         grep -qx "$module" <<<"$output"
     done
     ! grep -q '^desktop/session.nix$\|^desktop/caelestia.nix$\|^gaming/steam.nix$' <<<"$output"
@@ -298,9 +302,11 @@ machine() {
 }
 
 @test "switch_module: says what else it switched, one module or several" {
-    mod all 'switch_module virtualisation/audio-routing.nix 0 quiet; switch_module desktop/audio.nix 0 quiet
-               switch_module virtualisation/audio-routing.nix 1'
-    [[ $output == *"Also switched on, as virtualisation/audio-routing needs them: desktop/audio, virtualisation/windows-vm"* ]]
+    # None of the OS's own needs two: the test says it for one.
+    mod all 'MODULE_NEEDS[gaming/vr.nix]="desktop/audio.nix gaming/steam.nix"
+               switch_module gaming/steam.nix 0 quiet; switch_module desktop/audio.nix 0 quiet
+               switch_module gaming/vr.nix 1'
+    [[ $output == *"Also switched on, as gaming/vr needs them: desktop/audio, gaming/steam"* ]]
     mod all 'switch_module home/apps/vesktop.nix 0'
     [[ $output == *"Also switched off, as it needs home/apps/vesktop: network/tor"* ]]
 }

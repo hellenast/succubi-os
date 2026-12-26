@@ -1,7 +1,8 @@
-{ pkgs, lib, username, ... }:
+{ config, pkgs, lib, username, ... }:
 
-# The macro pad: a 12-key, 2-knob "mini keyboard" (USB 514c:8850) with three
-# profiles, switched on the pad itself. See docs/macropad.md.
+# A macro pad: the 12-key, 2-knob "mini keyboard" sold under many names
+# (USB 514c:8850), with three profiles, switched on the pad itself. See
+# docs/macropad.md.
 #
 # The pad can only type keys. So it's set up in two halves:
 #
@@ -9,19 +10,26 @@
 #    every key and knob on every profile (Layout, below). That's written to
 #    the pad once, with `macropad flash`.
 #  - Hyprland binds turn each combination into what the control does:
-#    start an app, play a sound in the Windows VM, change the volume
-#    (Profiles, right below). Changing what a control does is an edit here
-#    and a rebuild; the pad isn't touched.
+#    start an app, run a command, change the volume (Profiles, right
+#    below). Changing what a control does is an edit and a rebuild; the pad
+#    isn't touched.
+#
+# The profiles here are the ones a pad starts with. A config repo's module
+# gives its own in `succubios.macropad.profiles`, built with the same
+# functions (`succubios.macropad.actions`): docs/macropad.md has an example.
 #
 # The pad's own settings (the combinations, the per-key lighting) are
 # changed with the "Macro Pad" app or the `macropad` command
 # (macropad/package.nix).
 let
+  cfg = config.succubios.macropad;
+
   # --- Profiles: what each control does ---
   #
-  # Three profiles of twelve keys, in reading order as the pad sits on the
-  # desk (three per row, top row first), and two knobs that each turn left,
-  # turn right and press. `null` leaves a control doing nothing.
+  # Up to three profiles of twelve keys, in reading order as the pad sits
+  # on the desk (three per row, top row first), and two knobs that each
+  # turn left, turn right and press. `null` leaves a control doing nothing,
+  # and so does leaving out `keys`, a knob, or a whole profile.
   #
   # A profile's `light` is the colour its keys are lit in: white, red,
   # orange, yellow, green, cyan, blue or purple, which is all the pad's
@@ -54,85 +62,41 @@ let
     right = onLockScreen (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ ${toString volumeStep}%+");
   };
 
-  # The microphone others hear: with the VM's virtual mic as the default
-  # input (virtualisation/audio-routing.nix), that's the changed voice and
-  # the soundboard together. Turning doesn't unmute.
+  # The microphone: the default input. Turning doesn't unmute.
   micKnob = {
     left = exec "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ ${toString volumeStep}%-";
     press = exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
     right = exec "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SOURCE@ ${toString volumeStep}%+";
   };
 
-  # The Windows VM (virtualisation/windows-vm.nix).
-  vmName = "dubbingai-win10";
+  # What a config repo's profiles are built with.
+  actions = { inherit exec dispatch shell app launch onLockScreen volumeKnob micKnob; };
 
-  # The sink the VM's audio plays into (virtualisation/audio-routing.nix).
-  vmSink = "dubbingai_sink";
+  # A knob that does nothing.
+  noKnob = { left = null; press = null; right = null; };
 
-  # Presses Ctrl+Alt+<letter> on the VM's own keyboard, which works whether
-  # or not its window is focused or even open. Dubbing AI plays the sound,
-  # or does the action, that has that combination as its keybind
-  # (docs/macropad.md). `virsh` comes from the VM module; without it, or
-  # with the VM off, the control only shows a notification.
-  #
-  # Letters, because Dubbing AI's keybind recorder only takes a modifier
-  # with a letter or digit: it ignores keys like End or F13, and records
-  # F1 as "P". And held for 200 ms, because it misses shorter presses while
-  # recording (playing works with less).
-  #
-  # A sound key also lets the sound be heard here, which it otherwise
-  # isn't: everything the VM plays goes into the virtual microphone. See
-  # macropad/vm-key.py.
-  vmKey = pkgs.writeShellScript "macropad-vm-key" ''
-    exec ${pkgs.python3}/bin/python3 ${./macropad/vm-key.py} \
-      --vm ${vmName} --sink ${vmSink} --hold 200 \
-      --pw-loopback ${pkgs.pipewire}/bin/pw-loopback \
-      --notify-send ${pkgs.libnotify}/bin/notify-send \
-      "$@"
-  '';
-
-  # Sound key N is Ctrl+Alt+A for 1 up to Ctrl+Alt+L for 12.
-  sounds = map (letter: exec "${vmKey} sound ${letter}") [ "A" "B" "C" "D" "E" "F" "G" "H" "I" "J" "K" "L" ];
-  # Dubbing AI's "Parar sons" keybind (Settings, Teclas de Atalho).
-  stopSounds = exec "${vmKey} stop S";
-
-  # Starts the VM if it's off, and opens its screen.
-  windowsVm = app "title:^${vmName} on .*" (
-    "virsh -c qemu:///system start ${vmName} >/dev/null 2>&1; "
-    + "virt-manager --connect qemu:///system --show-domain-console ${vmName}"
-  );
-
-  profiles = [
-    {
-      name = "soundboard";
-      # The Tartarus's colour (255 85 0 in Polychromatic), as near as the
-      # pad's palette gets.
-      light = "orange";
-      keys = sounds;
-      knob1 = volumeKnob;
-      # Microphone volume; press to cut off whatever sound is playing.
-      knob2 = micKnob // { press = stopSounds; };
-    }
-
+  # The profiles a pad starts with: apps, then the desktop's controls. The
+  # third does nothing until a config repo's profiles give it something.
+  defaultProfiles = [
     {
       name = "apps";
       light = "white";
       keys = [
-        (app "class:^(vesktop)$" (launch "vesktop"))
-        (app "class:(?i)^(beeper.*)$" (launch "beepertexts"))
         (app "class:^(zen-beta)$" (launch "zen-beta"))
-
+        (app "class:(?i)^(helium.*)$" (launch "helium"))
         (app "class:^(codium)$" (launch "codium"))
-        windowsVm
-        (app "class:^(steam)$" (launch "steam"))
 
         (app "class:^(kitty)$" (launch "kitty"))
         (app "class:(?i)^(thunar)$" (launch "thunar"))
+        (app "class:(?i)^(org\\.gnome\\.Calculator)$" (launch "org.gnome.Calculator"))
+
+        (app "class:^(vesktop)$" (launch "vesktop"))
+        (app "class:(?i)^(.*zapzap.*)$" (launch "com.rtosta.zapzap"))
         (app "class:(?i)^(.*spotube.*)$" (launch "org.spotube.spotube"))
 
-        (app "class:^(org.vinegarhq.Sober)$" (launch "org.vinegarhq.Sober"))
-        (app "class:^(Niflheim)$" (launch "niflheim"))
-        (app "class:(?i)^(.*zapzap.*)$" (launch "com.rtosta.zapzap"))
+        (app "class:^(steam)$" (launch "steam"))
+        (app "class:(?i)^(heroic)$" (launch "com.heroicgameslauncher.hgl"))
+        (app "class:(?i)^(io\\.missioncenter\\.MissionCenter)$" (launch "io.missioncenter.MissionCenter"))
       ];
       knob1 = volumeKnob;
       # Through the workspaces; press for the app launcher.
@@ -173,6 +137,14 @@ let
       };
     }
   ];
+
+  # The pad always has three: the ones given, then ones that do nothing.
+  # What a profile leaves out does nothing either.
+  profiles = assert lib.assertMsg (builtins.length cfg.profiles <= 3)
+    "succubios.macropad.profiles: ${toString (builtins.length cfg.profiles)} profiles, the pad has 3";
+    map (profile: { keys = lib.replicate 12 null; knob1 = noKnob; knob2 = noKnob; } // profile)
+      (cfg.profiles ++ lib.genList (_: { name = "unused"; })
+        (3 - builtins.length cfg.profiles));
 
   # --- Layout: what the pad sends ---
   #
@@ -270,60 +242,84 @@ let
   configurator = pkgs.callPackage ./macropad/package.nix { inherit slotByPosition; };
 in
 {
-  # Lets the logged-in user open the pad's two HID nodes: the one the tools
-  # program it through, and the one `macropad watch` reads its key presses
-  # from. Without this they're root-only.
-  #
-  # As a rules file of its own, not services.udev.extraRules: that ends up
-  # in 99-local.rules, and the uaccess tag is only acted on by a rule that
-  # runs before 73-seat-late.rules.
-  services.udev.packages = [
-    (pkgs.writeTextFile {
-      name = "macropad-udev-rules";
-      destination = "/lib/udev/rules.d/60-macropad.rules";
-      text = ''
-        KERNEL=="hidraw*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="514c", ATTRS{idProduct}=="8850", TAG+="uaccess"
+  options.succubios.macropad = {
+    profiles = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      default = defaultProfiles;
+      defaultText = lib.literalMD "apps, then the desktop's controls";
+      description = ''
+        What the pad's keys and knobs do, on up to three profiles. Setting
+        it replaces the ones the pad starts with.
       '';
-    })
-  ];
+    };
+    actions = lib.mkOption {
+      type = lib.types.attrs;
+      readOnly = true;
+      default = actions;
+      defaultText = lib.literalMD "the functions profiles are written with";
+      description = ''
+        `exec`, `dispatch`, `shell`, `app`, `launch`, `onLockScreen`, and
+        the two knobs `volumeKnob` and `micKnob`.
+      '';
+    };
+  };
 
-  home-manager.users.${username} = {
-    # The "Macro Pad" app and the `macropad` command.
-    home.packages = [ configurator ];
+  config = {
+    # Lets the logged-in user open the pad's two HID nodes: the one the tools
+    # program it through, and the one `macropad watch` reads its key presses
+    # from. Without this they're root-only.
+    #
+    # As a rules file of its own, not services.udev.extraRules: that ends up
+    # in 99-local.rules, and the uaccess tag is only acted on by a rule that
+    # runs before 73-seat-late.rules.
+    services.udev.packages = [
+      (pkgs.writeTextFile {
+        name = "macropad-udev-rules";
+        destination = "/lib/udev/rules.d/60-macropad.rules";
+        text = ''
+          KERNEL=="hidraw*", SUBSYSTEMS=="usb", ATTRS{idVendor}=="514c", ATTRS{idProduct}=="8850", TAG+="uaccess"
+        '';
+      })
+    ];
 
-    # Where the app keeps its backups, so the layout shows up among them
-    # and `macropad flash` finds it. Always this config's current one.
-    xdg.configFile."macropad-configurador/backups/succubios.json".source = layout;
+    home-manager.users.${username} = {
+      # The "Macro Pad" app and the `macropad` command.
+      home.packages = [ configurator ];
 
-    # Appended to home/hyprland.nix's hypr-user.lua (`text` merges as lines).
-    xdg.configFile."caelestia/hypr-user.lua".text = lib.mkAfter ''
+      # Where the app keeps its backups, so the layout shows up among them
+      # and `macropad flash` finds it. Always this config's current one.
+      xdg.configFile."macropad-configurador/backups/succubios.json".source = layout;
 
-      -- Macro pad (desktop/macropad.nix): one bind per key and knob per
-      -- profile. `device` limits them to the pad, so the same keys from
-      -- another keyboard do nothing here, and `dont_inhibit` keeps them
-      -- working while a window holds the keyboard, as the VM's screen does.
-      do
-        local function bind(keys, action, locked)
-          hl.bind(keys, action, {
-            device = { list = { "usb-composite-device-keyboard" } },
-            dont_inhibit = true,
-            locked = locked,
-          })
-        end
+      # Appended to home/hyprland.nix's hypr-user.lua (`text` merges as lines).
+      xdg.configFile."caelestia/hypr-user.lua".text = lib.mkAfter ''
 
-        -- Focus the app's window if it has one, start the app if not.
-        local function app(window, command)
-          return function()
-            local open = hl.get_window(window)
-            if open then
-              hl.dispatch(hl.dsp.focus({ window = "address:" .. open.address }))
-            else
-              hl.dispatch(hl.dsp.exec_cmd(command))
+        -- Macro pad (desktop/macropad.nix): one bind per key and knob per
+        -- profile. `device` limits them to the pad, so the same keys from
+        -- another keyboard do nothing here, and `dont_inhibit` keeps them
+        -- working while a window holds the keyboard, as the VM's screen does.
+        do
+          local function bind(keys, action, locked)
+            hl.bind(keys, action, {
+              device = { list = { "usb-composite-device-keyboard" } },
+              dont_inhibit = true,
+              locked = locked,
+            })
+          end
+
+          -- Focus the app's window if it has one, start the app if not.
+          local function app(window, command)
+            return function()
+              local open = hl.get_window(window)
+              if open then
+                hl.dispatch(hl.dsp.focus({ window = "address:" .. open.address }))
+              else
+                hl.dispatch(hl.dsp.exec_cmd(command))
+              end
             end
           end
-        end
 
-      ${bindLines}end
-    '';
+        ${bindLines}end
+      '';
+    };
   };
 }

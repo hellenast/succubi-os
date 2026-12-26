@@ -37,6 +37,10 @@ What all of them share goes at the top of the repo instead of in each machine's 
 ## Modules, secrets and inputs of your own
 
 - **Modules.** A `modules/default.nix` (and `modules/home/default.nix` for home-manager ones) with an `imports` list, laid out like this repo's, adds your own modules to SuccubiOS's on every machine in the repo. A machine leaves one out by name in `disabledModules`, the same way, and the installer's module picker offers them next to the OS's: the comment above a module's line is its description there, and `# needs: system/secrets.nix` after the line says what it can't be installed without. They get every variable as an argument, like the OS's modules, plus `configInputs` (your flake's inputs) and `configRoot` (the repo's folder).
+- **Settings of the OS's modules.** Some of them take more than a variable, and are set from a module of yours:
+  - `succubios.macropad.profiles` — what the macro pad's keys and knobs do ([macropad.md](macropad.md#changing-what-a-control-does)).
+  - `succubios.browser.extensions` and `succubios.browser.ublockLists` — more extensions and filter lists for Zen and Helium, from a home module ([theming.md](theming.md#browser-extensions-homeappsbrowser-extensionsnix)).
+  - `succubios.vscodium.extensions`, `.settings` and `.removedExtensions` — VSCodium's, from a home module ([theming.md](theming.md#vscodium-homeappsvscodiumnix)).
 - **Secrets.** `secrets/secrets.yaml` and `.sops.yaml`, encrypted for an age key of yours ([secrets.md](secrets.md)). A new config has none, so `system/secrets.nix` and what needs it start out left out.
 - **Inputs and outputs.** `flake.nix` is yours: add inputs next to `succubi-os`, and merge more outputs into what `lib.mkFlake` returns (a server's configuration, packages).
 

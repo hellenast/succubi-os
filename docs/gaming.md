@@ -109,7 +109,7 @@ Two options tried and dropped first, in case either is fixed upstream:
 
 ### Roblox anti-AFK
 
-Roblox disconnects players after 20 minutes without input. **Super+Alt+A** (or "Roblox Anti-AFK" in the launcher) turns on a loop that presses Space (a jump) every 2 minutes; press it again to turn it off. A notification confirms each change.
+Only on a machine with Roblox (`roblox.nix`). Roblox disconnects players after 20 minutes without input. **Super+Alt+A** (or "Roblox Anti-AFK" in the launcher) turns on a loop that presses Space (a jump) every 2 minutes; press it again to turn it off. A notification confirms each change.
 
 - It only presses the key while Roblox is the focused window and the screen isn't locked, so it never types into another app. **Leave Roblox focused** when going AFK.
 - The simulated key counts as activity, so the screen won't lock or turn off while it's running with Roblox focused. (A lock screen would take the keyboard away from Roblox.)
@@ -117,27 +117,18 @@ Roblox disconnects players after 20 minutes without input. **Super+Alt+A** (or "
 - The key and interval are `antiAfkKey`/`antiAfkInterval` at the top of `modules/gaming/crossmacro.nix`. Keep the interval under caelestia's 3-minute lock timeout.
 - It runs as the `roblox-anti-afk` user service: `journalctl --user -u roblox-anti-afk` for its log.
 
-## Razer Tartarus Pro / Input Remapper (`input-remapper.nix`)
+## Input Remapper (`input-remapper.nix`)
 
-[Input Remapper](https://github.com/sezanzeb/input-remapper) changes what each key of one specific device does, so the keypad can be remapped without touching the regular keyboard. Open it from the app launcher ("Input Remapper"). It asks for your password when it opens, to read the devices.
+[Input Remapper](https://github.com/sezanzeb/input-remapper) changes what each key or button of one specific device does, so a gaming keypad or a mouse's side buttons can be remapped without touching the regular keyboard. Open it from the app launcher ("Input Remapper"). It asks for your password when it opens, to read the devices.
 
-1. Pick **Razer Razer Tartarus Pro** in the device list and create a preset. Make one per game if they need different layouts.
-2. Add a mapping, click **Record** and press the keypad key, then type what it should send: a key (`a`, `F13`), a combination (`Control_L + c`), a mouse button (`BTN_LEFT`) or a macro (e.g. `key(1).wait(50).key(2)`). The output field autocompletes names.
-3. **Apply** to start using it, and turn on **Autoload** so it's applied at every login and whenever the keypad is plugged in.
+1. Pick the device in the list and create a preset. Make one per game if they need different layouts.
+2. Add a mapping, click **Record** and press the key, then type what it should send: a key (`a`, `F13`), a combination (`Control_L + c`), a mouse button (`BTN_LEFT`) or a macro (e.g. `key(1).wait(50).key(2)`). The output field autocompletes names.
+3. **Apply** to start using it, and turn on **Autoload** so it's applied at every login and whenever the device is plugged in.
 
 - One preset per device is active at a time. Switch presets in the app.
-- Keys without a mapping keep doing what they did while a preset is on. **Without any preset the keypad's keys do nothing** (the scroll wheel still works): the desktop is told to ignore the keypad's own key devices and only sees what Input Remapper sends for them. That's on purpose. When a preset is swapped the keypad is briefly nobody's, and a key pressed right then used to reach Hyprland as its factory key and stay "held" forever, which made that key dead on every keyboard (or, for the round button's factory Alt, broke every Super shortcut) until the keypad was replugged. If that ever shows up again, replug the keypad.
-- Mapped keys still go through the keyboard layout, which is US international. A key mapped to `'`, `` ` ``, `"`, `~` or `^` is a dead key, the same as typing it on the keyboard.
-- The keypad's usual layout is the **Default** preset: 01 Esc, 02–05 `1`–`4`, 06–10 Tab Q W E R, 11 Left Ctrl, 12–15 A S D F, 16 Left Shift, 17–19 Z X C, 20 Space, round button Super, D-pad arrows. The round button is a real Super key, so it works with the Hyprland shortcuts (round + 02 is Super+1).
-- **In Roblox games, key 07 opens the emote wheel instead of sending `Q`.** The keypad switches preset by itself while Roblox is in a game, and goes back to its usual (autoload) one when you leave the game or close Roblox, a couple of seconds after either. On Roblox's home screen it's the usual one. It follows the game that's open, not the focused window, so the preset stays on while you're in another window. The game's own `Q` action isn't on the keypad while it's open.
-  - Every game gets the **Roblox** preset: Default with key 07 sending `.`, Roblox's own emote wheel key.
-  - Games with their own emote key get their own preset, listed in `input-remapper.nix` under `robloxPresets` by the game's universe id. **FLATS** uses **Flats**: Default with key 07 sending `G`. FLATS runs under two universe ids, and both are listed.
-  - To give a game its own: make its preset in the app (copying Default's file under a new name is the quickest start), join the game once, and get its id with `grep -ao 'universeid:[0-9]*' ~/.var/app/org.vinegarhq.Sober/data/sober/sober_logs/latest.log | tail -1`. Add the id and the preset's name to `robloxPresets`, copy the preset into the repo (below), and deploy.
-  - It works by following Sober's log (`input-remapper-roblox-presets` user service). `journalctl --user -u input-remapper-roblox-presets` shows every switch. If it stops switching after a Roblox update, the log lines it looks for changed; the module's comment names them.
-- Presets live in `~/.config/input-remapper-2`. The ones kept in this repo, in `modules/gaming/input-remapper-presets/` (same folder layout as the app's `presets`), are copied there on deploy only if they aren't there yet, which covers a fresh install. Default is also set to autoload, unless another preset was already picked for the keypad.
-- Changes made in the app stay on this machine. To make one the preset new installs start with, copy it back into a clone of this repo, e.g. `cp ~/.config/input-remapper-2/presets/"Razer Razer Tartarus Pro"/Default.json modules/gaming/input-remapper-presets/"Razer Razer Tartarus Pro"/`. New presets work the same way. A change made in the repo copy only reaches a machine that doesn't have that preset yet. To pick it up, delete the local copy and deploy.
-- Each mapping records which half of the keypad its key comes from (01–20 are one input device, the round button and D-pad another), by a hash of that device. If some keys stop being remapped after a kernel update, the hashes changed. Record those keys again in the app, save, and copy the preset back into the repo.
-- Lighting is in Polychromatic (below). The analog keys' actuation depth and the keypad's onboard profiles need Razer's own software, which isn't available here, so its keys are plain on/off keys.
+- Keys without a mapping keep doing what they did while a preset is on.
+- Mapped keys still go through the keyboard layout. On US international, a key mapped to `'`, `` ` ``, `"`, `~` or `^` is a dead key, the same as typing it on the keyboard.
+- Presets live in `~/.config/input-remapper-2` and are this machine's own: nothing here writes them, and they're in the nightly backup. A config repo can keep presets and copy them into place for new installs with a module of its own; the step that makes the first `config.json` there is named `inputRemapperConfig`, so that module's step can run after it.
 - If a preset stops applying, for example after a rebuild that restarted the daemon, run "input-remapper-autoload" from the launcher. Logs: `journalctl -u input-remapper` for the daemon, `journalctl --user -u input-remapper-autoload` for the login step.
 
 ## Razer lighting / Polychromatic (`openrazer.nix`)
@@ -145,9 +136,9 @@ Roblox disconnects players after 20 minutes without input. **Super+Alt+A** (or "
 [Polychromatic](https://polychromatic.app) sets the lighting of Razer devices, through the [OpenRazer](https://openrazer.github.io) drivers. Open it from the app launcher ("Polychromatic"), pick the device, and choose an effect, colour and brightness.
 
 - **Log out and back in (or reboot) after the first deploy.** The OpenRazer daemon only runs for members of the `openrazer` group, which only applies to new logins. Until then Polychromatic says the daemon isn't running.
-- The daemon starts at login and puts back the last lighting set, also when the keypad is plugged back in. Its saved settings are in `~/.config/openrazer`, not managed by Nix.
-- Of the two Razer devices here, only the Tartarus Pro shows up. The Viper V3 Pro SE mouse isn't supported by this OpenRazer version yet.
-- The Ripple effect lights up the keys as you press them, so the daemon has to see the presses. It can't while an Input Remapper preset is active on the keypad, because Input Remapper takes over the keypad's input. The other effects aren't affected.
+- The daemon starts at login and puts back the last lighting set, also when the device is plugged back in. Its saved settings are in `~/.config/openrazer`, not managed by Nix.
+- A device that doesn't show up isn't supported by this OpenRazer version yet: [its list](https://openrazer.github.io/#devices) says which are.
+- The Ripple effect lights up the keys as you press them, so the daemon has to see the presses. It can't while an Input Remapper preset is active on that device, because Input Remapper takes over its input. The other effects aren't affected.
 - Log: `journalctl --user -u openrazer-daemon`.
 
 ## Trainers (`trainers.nix`)
@@ -176,20 +167,3 @@ How it works: with `STEAM_COMPAT_LAUNCHER_SERVICE=proton` set (which `trainer %c
 
 - Sign in to Unity Hub once with a Unity account (free) and let it activate the Personal licence. VRChat's SDK names the exact Unity version it needs; install that one through the Hub.
 - ALCOM (or `vrc-get` in a terminal) creates the avatar project and adds VRChat's SDK to it. The VRChat sign-in is in the SDK's panel inside Unity, and uploading needs an account at the "New User" trust rank or above.
-- `~/Documents/roblox-to-vrchat/r2v.sh <Roblox username>` (outside the repo) turns a Roblox avatar into a rigged FBX with textures, ready to import into such a project.
-
-## Niflheim (`niflheim.nix`)
-
-Niflheim (a Brazilian Ragnarok Online server) has a native Linux client since 24/11/2026. It isn't packaged here: it updates itself in its own folder, like on Windows. To install it, or repair it (rerunning resumes and only fetches what's missing or wrong):
-
-```
-curl -fsSLO https://niflheim.com.br/patches/novo-stable-linux/instalar.sh
-nix shell nixpkgs#openssl -c bash instalar.sh      # into ~/Niflheim; needs OpenSSL 3, which isn't on the system
-```
-
-It checks the manifest's Ed25519 signature and every file's SHA-256, then adds a "Niflheim" menu entry that starts `~/Niflheim/NiflheimGuard` (their anti-cheat, which launches `Niflheim.x86_64`). The Guard is static; the game only links libc and loads everything else at runtime through nix-ld, which `niflheim.nix` gives the libraries it asks for.
-
-The files match the Windows client's (same GRFs), so a Windows install can seed it: copy the identical files in with `cp --reflink=always` before running the script, and it downloads only the Linux-specific ~300 MB.
-
-The same client also plays on the private server ([Private Ragnarok](https://github.com/hellenast/niflheim-ragnarok), "Client setup").
-

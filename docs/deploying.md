@@ -218,9 +218,8 @@ Two settings on GitHub make this work (Settings > Actions > General): **"Allow G
 - Spotube 6 (`modules/home/apps/spotube.nix`)
 - the macro pad's configurator (`modules/desktop/macropad/package.nix`)
 - PipeWire Soundpad (`modules/desktop/soundpad/package.nix`)
-- `huami-token` (`modules/apps/amazfit.nix`)
 
-**VSCodium extensions** update themselves inside VSCodium; the versions in nixpkgs are only what a new install starts with (`modules/home/apps/vscodium.nix`).
+**VSCodium extensions** a config repo adds update themselves inside VSCodium; the versions in nixpkgs are only what a new install starts with (`modules/home/apps/vscodium.nix`). **Browser extensions** update themselves too, from addons.mozilla.org in Zen and the Chrome Web Store in Helium.
 
 **Firmware**: `fwupdmgr refresh && fwupdmgr update`, by hand (`modules/system/hardware.nix`).
 
