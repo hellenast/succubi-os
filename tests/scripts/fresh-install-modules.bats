@@ -355,9 +355,24 @@ NIX
   imports = [
     # Dotfiles of mine.
     ./dots.nix
+    # The OS has one by this name, and it's one of the core's.
+    ./apps/zen.nix
   ];
 }
 NIX
+}
+
+@test "a config's own modules: every one comes with the first deploy, one named like a core module too" {
+    own_config
+    CONFIG=mine mod box 'find_deferred; printf "%s" "$DEFERRED"'
+    [ "$status" -eq 0 ]
+    [[ $'\n'$output$'\n' == *$'\napps/mine.nix\n'* ]]
+    [[ $'\n'$output$'\n' == *$'\nhome/dots.nix\n'* ]]
+    # Its own additions to the browser: the stick holds the OS's.
+    [[ $'\n'$output$'\n' == *$'\nhome/apps/zen.nix\n'* ]]
+    [ "$(grep -cx 'home/apps/zen.nix' <<<"$output")" -eq 1 ]
+    # The OS's alone stays in the core.
+    [[ $'\n'$output$'\n' != *$'\nhome/terminal.nix\n'* ]]
 }
 
 @test "a config's own modules: listed after the OS's, in their groups, with the comment above as description" {

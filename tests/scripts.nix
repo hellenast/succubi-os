@@ -55,7 +55,8 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     # What check.yml's build jobs keep between runs with.
     NIX_BUILT_CACHE_SCRIPT = ../.github/scripts/nix-built-cache.sh;
     # What the module picker reads from the repo: the two module lists,
-    # their descriptions, and every machine's variables.
+    # their descriptions, every machine's variables, and which modules
+    # are the core's.
     REPO = pkgs.lib.fileset.toSource {
       root = ../.;
       fileset = pkgs.lib.fileset.unions [
@@ -64,6 +65,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
         ../modules/default.nix
         ../modules/home/default.nix
         ../docs/modules.md
+        ../installer/core-modules.nix
       ];
     };
     TOOL_DEPLOY = "${tools.deploy}/bin/deploy";

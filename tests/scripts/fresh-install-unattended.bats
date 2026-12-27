@@ -447,6 +447,26 @@ describe_run() {
     PATH="$STUBS:$PATH" run --separate-stderr bash "$INSTALLER" --describe "$@" </dev/null
 }
 
+@test "--describe: the config's own modules are marked, and one on top of a core module makes it come after the first login" {
+    mkdir -p "$T/stick/succubi-os/modules/home"
+    cat >"$T/stick/succubi-os/modules/home/default.nix" <<'NIX'
+{
+  imports = [
+    ./apps/zen.nix
+    ./dots.nix
+  ];
+}
+NIX
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    d() { jq -r "$1" <<<"$output"; }
+    [ "$(d '.modules | map(select(.own)) | map(.key) | join(" ")')" = 'home/apps/zen.nix home/dots.nix' ]
+    # The install window counts what isn't `core` as still to come.
+    [ "$(d '.modules[] | select(.key == "home/apps/zen.nix") | .core')" = false ]
+    [ "$(d '.modules[] | select(.key == "home/dots.nix") | .core')" = false ]
+    [ "$(d '.modules[] | select(.key == "home/hyprland.nix") | [.core, .own] | join(" ")')" = 'true false' ]
+}
+
 @test "--describe: the machine, the config's machines, the OS's modules, and the disks, as JSON" {
     describe_run "$T/stick"
     [ "$status" -eq 0 ]
@@ -461,6 +481,7 @@ describe_run() {
     [ "$(d '.hosts[1].disabledModules | join(" ")')" = 'gaming/vr.nix' ]
     [ "$(d '.modules | map(select(.core)) | map(.key) | join(" ")')" = 'system/disko.nix system/boot.nix system/base.nix home/hyprland.nix home/apps/zen.nix' ]
     [ "$(d '.modules[] | select(.key == "gaming/steam.nix") | .description')" = 'Steam, with Proton.' ]
+    [ "$(d '.modules | map(select(.own)) | length')" = 0 ]
     [ "$(d '.disks | length')" = 1 ]
     [ "$(d '.disks[0] | [.device, .size, .bytes, .model, .transport, .removable] | join("|")')" = "$D/vda|500G|500000000000|Virtual disk|virtio|false" ]
     [ "$(d '.timeZones | index("Europe/Paris") != null')" = true ]

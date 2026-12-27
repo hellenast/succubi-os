@@ -188,32 +188,42 @@
       # modules/default.nix and of modules/home/default.nix, here and in
       # the config repo. The second is a function, but its imports don't
       # use its arguments.
-      moduleNames = let
-        names = prefix: dir: map (file: prefix + lib.removePrefix "${toString dir}/" (toString file));
-        homeImports = dir: let home = import dir; in
-          (if builtins.isFunction home then home (builtins.mapAttrs (_: _: null) (builtins.functionArgs home)) else home).imports;
-      in
+      namesIn = prefix: dir: map (file: prefix + lib.removePrefix "${toString dir}/" (toString file));
+      homeImports = dir: let home = import dir; in
+        (if builtins.isFunction home then home (builtins.mapAttrs (_: _: null) (builtins.functionArgs home)) else home).imports;
+      # The config repo's own, of those.
+      ownModuleNames =
+        lib.optionals hasOwnModules (namesIn "" ownModules (import ownModules).imports)
+        ++ lib.optionals hasOwnHome (namesIn "home/" ownHome (homeImports ownHome));
+      moduleNames =
         # Once each: a config repo's module named like one here goes on
         # and off with it.
         lib.unique (
-          names "" ./modules (import ./modules/default.nix).imports
-          ++ names "home/" ./modules/home (homeImports ./modules/home)
-          ++ lib.optionals hasOwnModules (names "" ownModules (import ownModules).imports)
-          ++ lib.optionals hasOwnHome (names "home/" ownHome (homeImports ownHome))
+          namesIn "" ./modules (import ./modules/default.nix).imports
+          ++ namesIn "home/" ./modules/home (homeImports ./modules/home)
+          ++ ownModuleNames
         );
 
       # The modules a fresh install starts with (installer/core-modules.nix),
       # and, for a machine, the ones it has that aren't among them: those
       # come with the first deploy, after the first login
       # (installer/first-boot.nix).
+      #
+      # A config repo's own modules are never among the first: what one
+      # needs (a package of its own, another flake, a download) is nothing
+      # the live stick holds, whatever the module is called. One named
+      # like a core module comes with the first deploy too, on top of the
+      # OS's, which the install has put there.
       nonCoreModules = builtins.filter (module: !(builtins.elem module coreModules)) moduleNames;
-      deferredModules = vars: builtins.filter (module: !(builtins.elem module vars.disabledModules)) nonCoreModules;
+      deferredModules = vars: builtins.filter (module: !(builtins.elem module vars.disabledModules))
+        (lib.unique (nonCoreModules ++ ownModuleNames));
 
       # What a machine is made of: the arguments every module gets
       # (specialArgs) and the list of modules, from its variables (`vars`)
       # and its hardware-configuration.nix (`hardware`). `leftOut` is more
-      # modules to leave out, on top of the machine's own disabledModules.
-      machineParts = { vars, hardware, leftOut ? [ ], extraModules ? [ ] }: let
+      # modules to leave out, on top of the machine's own disabledModules;
+      # `withOwn = false` leaves out every one of the config repo's own.
+      machineParts = { vars, hardware, leftOut ? [ ], extraModules ? [ ], withOwn ? true }: let
         # `inputs` is this repo's, whichever repo the machine is in: what
         # the modules here are written against. A config repo's own
         # modules find its inputs in `configInputs`, and its folder in
@@ -254,7 +264,7 @@
           # module (sops-nix, disko, NixVirt, nix-flatpak) import it
           # themselves.
           ./modules
-        ] ++ lib.optional hasOwnModules (ownList "" ownModules) ++ [
+        ] ++ lib.optional (hasOwnModules && withOwn) (ownList "" ownModules) ++ [
           { disabledModules = disabled false; }
           # The commit the system is built from ("<commit>-dirty" with
           # uncommitted changes; `nixos-version --configuration-revision`
@@ -287,7 +297,7 @@
           # What a home module needs written outside the home folder:
           # Helium's policy file, in /etc.
           ./modules/home/apps/helium-policy.nix
-        ] ++ lib.optional hasOwnHome { home-manager.users.${vars.username}.imports = [ (ownList "home/" ownHome) ]; }
+        ] ++ lib.optional (hasOwnHome && withOwn) { home-manager.users.${vars.username}.imports = [ (ownList "home/" ownHome) ]; }
         ++ extraModules;
       };
 
@@ -301,11 +311,16 @@
       # leaves it: what's missing is listed for it, and its first login
       # starts the deploy that brings it (installer/first-boot.nix). A
       # machine with nothing outside the core is simply itself.
+      #
+      # `deferred` names what the first deploy brings; of those, only the
+      # ones outside the core are left out of the OS's modules here (a
+      # config repo's own zen.nix is still to come, the OS's is installed).
       coreParts = { vars, hardware }: let
         deferred = deferredModules vars;
       in machineParts {
         inherit vars hardware;
-        leftOut = deferred;
+        leftOut = builtins.filter (module: !(builtins.elem module coreModules)) deferred;
+        withOwn = false;
         extraModules = lib.optional (deferred != [ ]) {
           imports = [ ./installer/first-boot.nix ];
           succubios.deferredModules = deferred;

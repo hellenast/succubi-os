@@ -2127,6 +2127,7 @@ hardware_notes() {
 
 MOD_KEYS=() # every module, in file order: "gaming/vr.nix", "home/apps/zen.nix", ...
 declare -gA MOD_FILE=() MOD_GROUP=() MOD_REPO=() MOD_ON=() MOD_DESC=() MOD_LOCKED=()
+declare -gA MOD_OWN=() # the config repo has a module by this name (its own, or on top of the OS's)
 PICK_KEYS=() # picker number -> module
 
 short() { printf '%s\n' "${1%.nix}"; }
@@ -2171,6 +2172,9 @@ parse_imports() {
             continue
         fi
         key=$prefix${BASH_REMATCH[1]}
+        # (Not the OS's own list read a second time, where the OS is the
+        # config being installed.)
+        if [[ -n $own && ! $file -ef ${MOD_FILE[$key]-/nowhere} ]]; then MOD_OWN[$key]=1; fi
         if [[ -n ${MOD_FILE[$key]-} ]]; then
             above=''
             continue
@@ -2484,6 +2488,10 @@ core_modules() { grep -v '^[[:space:]]*#' "$OS_DIR/installer/core-modules.nix" |
 
 # The modules switched on that aren't in the core: what the first deploy
 # brings, after a core install. Sets DEFERRED, one a line.
+#
+# Every module of the config repo's own is one of them, whatever it's
+# called (flake.nix's deferredModules): one named like a core module adds
+# to the OS's, and what it adds comes with the first deploy as well.
 DEFERRED=''
 find_deferred() {
     local module core
@@ -2491,7 +2499,8 @@ find_deferred() {
     core_install || return 0
     core=$'\n'$(core_modules)$'\n'
     for module in "${MOD_KEYS[@]}"; do
-        if [[ ${MOD_ON[$module]} == 1 && $core != *$'\n'"$module"$'\n'* ]]; then DEFERRED+=$module$'\n'; fi
+        [[ ${MOD_ON[$module]} == 1 ]] || continue
+        if [[ -n ${MOD_OWN[$module]-} || $core != *$'\n'"$module"$'\n'* ]]; then DEFERRED+=$module$'\n'; fi
     done
 }
 
@@ -3315,14 +3324,18 @@ describe() {
     find_personal_secrets
     unmount_scans
     read_module_lists
+    # `core`: all of it is installed now. Not so for a core module the
+    # config adds to with one of its own by that name (`own`): what it
+    # adds comes after the first login, like the rest (find_deferred).
     local core
     core=$'\n'$(core_modules)$'\n'
     for module in "${MOD_KEYS[@]}"; do
         dep=$(tr ' ' '\n' <<<"${MODULE_NEEDS[$module]-}" | jq -Rnc '[inputs | select(. != "")]')
         all_modules=$(jq -c --arg key "$module" --arg group "${MOD_GROUP[$module]}" --arg description "${MOD_DESC[$module]-}" \
             --argjson needs "$dep" --argjson required "$(is_required "$module" && echo true || echo false)" \
-            --argjson core "$([[ $core == *$'\n'"$module"$'\n'* ]] && echo true || echo false)" \
-            '. + [{ key: $key, group: $group, description: $description, needs: $needs, required: $required, core: $core }]' <<<"$all_modules")
+            --argjson core "$([[ -z ${MOD_OWN[$module]-} && $core == *$'\n'"$module"$'\n'* ]] && echo true || echo false)" \
+            --argjson own "$([[ -n ${MOD_OWN[$module]-} ]] && echo true || echo false)" \
+            '. + [{ key: $key, group: $group, description: $description, needs: $needs, required: $required, core: $core, own: $own }]' <<<"$all_modules")
     done
     if [[ -z $AGE_KEY && -n ${MOD_FILE[$SECRETS_MODULE]-} ]]; then
         locked=$(dependents_of "$SECRETS_MODULE" | jq -Rnc '[inputs]')

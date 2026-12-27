@@ -9,17 +9,24 @@
 # tests/offline-install.py then follows both down to what the ISO holds.
 #
 # That config repo also has an input of its own, which nothing can fetch,
-# and a module that imports from it: what a real one may have, and what
-# the stick can't hold. The module isn't one of the core's, so neither of
-# the two may need the input, and the lock the installer writes has to
-# keep it as the config locked it (fresh-install.sh's build_lock) for Nix
-# not to go looking for it.
+# and modules that import from it: what a real one may have, and what
+# the stick can't hold. None of a config repo's own modules is part of the
+# core, not even the two named like core modules (system/base.nix,
+# home/apps/zen.nix), so neither of the two may need the input, and the
+# lock the installer writes has to keep it as the config locked it
+# (fresh-install.sh's build_lock) for Nix not to go looking for it.
+#
+# The hardware scan is as nixos-generate-config writes one, with the import
+# it always starts with: that turns the redistributable firmware on, and
+# with it the CPU's microcode, which each machine's initrd is built with.
 #
 # What it catches: a package the install would have to download because
 # the ISO only held what the OS's own machines use (the partitioning
 # script wanted ZFS's tools, which a live session without ZFS didn't
 # have), or a build tool missing for one of the small derivations that
-# differ from machine to machine.
+# differ from machine to machine, or the CPU's microcode (the stand-in
+# scans here once left out what switches it on, and no real machine could
+# be installed without a network).
 #
 # It builds what the ISO holds (not the ISO itself), so it takes as long
 # as that does the first time: .github/workflows/release-iso.yml runs it
@@ -43,9 +50,12 @@ mkdir "$work/strangers/hosts"
 
 sed -i 's|^  inputs.succubi-os.url = .*|&\n  inputs.elsewhere.url = "github:nobody/nothing";|' "$work/strangers/flake.nix"
 grep -q 'inputs.elsewhere.url' "$work/strangers/flake.nix" || { echo "!! The config template's flake.nix has no succubi-os input line to add one after." >&2; exit 1; }
-mkdir "$work/strangers/modules"
-echo '{ imports = [ ./elsewhere.nix ]; }' >"$work/strangers/modules/default.nix"
+mkdir -p "$work/strangers/modules/system" "$work/strangers/modules/home/apps"
+echo '{ imports = [ ./elsewhere.nix ./system/base.nix ]; }' >"$work/strangers/modules/default.nix"
 echo '{ configInputs, ... }: { imports = [ configInputs.elsewhere.nixosModules.default ]; }' >"$work/strangers/modules/elsewhere.nix"
+cp "$work/strangers/modules/elsewhere.nix" "$work/strangers/modules/system/base.nix"
+echo '{ imports = [ ./apps/zen.nix ]; }' >"$work/strangers/modules/home/default.nix"
+echo '{ configInputs, ... }: { imports = [ configInputs.elsewhere.homeModules.default ]; }' >"$work/strangers/modules/home/apps/zen.nix"
 cat >"$work/own.lock" <<'JSON'
 {
   "nodes": {
@@ -82,12 +92,16 @@ for host in "$repo"/hosts/*/; do
 { "username": "someone", "userDescription": "Someone Else", "timeZone": "Europe/Lisbon", "defaultLocale": "pt_PT.UTF-8" }
 JSON
     cat >"$work/strangers/hosts/$stranger/hardware-configuration.nix" <<'NIX'
-{ lib, modulesPath, ... }:
+{ config, lib, modulesPath, ... }:
 {
-  imports = [ (modulesPath + "/profiles/qemu-guest.nix") ];
+  imports = [ (modulesPath + "/installer/scan/not-detected.nix") (modulesPath + "/profiles/qemu-guest.nix") ];
   boot.initrd.availableKernelModules = [ "ata_piix" "virtio_pci" "xhci_pci" "usbhid" "usb_storage" "sd_mod" "virtio_blk" "sdhci_pci" ];
   boot.kernelModules = [ "kvm-amd" ];
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+  # A real scan has its CPU maker's line; here both, so that the stick is
+  # asked for either's.
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+  hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }
 NIX
     strangers+=("$stranger")
@@ -118,9 +132,20 @@ for stranger in "${strangers[@]}"; do
     core=$("${nix[@]}" eval --raw "path:$work/strangers#coreSystems.\"$stranger\".drvPath")
     disk=$("${nix[@]}" eval --raw "path:$work/strangers#coreDiskSetup.\"$stranger\".drvPath")
     python3 "$repo/tests/offline-install.py" "$held/store-paths" "$core" "$disk" | sed 's/^/    /' || failed=1
+    # Left out of the core, the config repo's own modules have to be on
+    # the core's list of what the first deploy brings (first-boot.nix's
+    # /etc/succubios/setup-pending), the two named like core modules too:
+    # left out and not listed, they would never arrive.
+    pending=$(nix-store --query --requisites "$core" | grep -- '-etc-succubios-setup-pending\.drv$' | head -n 1 || true)
+    for module in elsewhere.nix system/base.nix home/apps/zen.nix; do
+        if [[ -z $pending ]] || ! grep -qF "$module" "$pending"; then
+            echo "    !! the core doesn't list the config's own $module for the first deploy"
+            failed=1
+        fi
+    done
 done
 if ((failed)); then
-    echo "!! An install from the live stick would need the network for the above (installer/default.nix decides what the stick holds)." >&2
+    echo "!! An install from the live stick would need the network for the above (installer/default.nix decides what the stick holds), or would leave a module behind." >&2
     exit 1
 fi
 echo "Every one of them installs from the stick alone."
