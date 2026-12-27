@@ -40,7 +40,13 @@ pwsp-cli get state                              # Playing, Paused or Stopped
 
 ## On a key
 
-A sound on a key is a Hyprland bind that runs `pwsp-cli`. On the macro pad, that's an entry in a profile's `keys`, in the profiles a config repo's module gives the pad ([macropad.md](macropad.md#changing-what-a-control-does)):
+In the window, the **Hotkeys** page gives a sound a key chord: one or more of Ctrl, Alt and Shift with a letter, a digit or an F key (Alt+A, Ctrl+Shift+F9). The chord works from then on, in any window and with the soundboard's own closed.
+
+- The key still reaches the window in front: Alt+A plays the sound and the game also gets its Alt+A. Pick chords the games and apps in use don't act on.
+- A chord Hyprland or the shell already uses does both things.
+- The chords are Hyprland binds, made from what the page saves (`~/.config/pwsp/hotkeys.json`) at login and again each time it saves. `hyprctl binds` lists them, as `pwsp-hotkeys play <chord>`.
+
+For keys the page can't record (the macro pad's, a key with no modifier), a Hyprland bind runs `pwsp-cli` itself. On the macro pad, that's an entry in a profile's `keys`, in the profiles a config repo's module gives the pad ([macropad.md](macropad.md#changing-what-a-control-does)):
 
 ```nix
 (exec "pwsp-cli action play $HOME/Music/PWSP/bonk.mp3")
@@ -51,7 +57,7 @@ A press starts the sound in a few hundredths of a second, with the window open o
 
 ## Notes
 
-- **The window's own Hotkeys page does nothing here.** PWSP reads its global hotkeys straight from the keyboards, which needs the user in the `input` group, and that group lets every program you run read everything typed. The daemon says so once in its log at start. Binds through Hyprland do the same job.
+- **The hotkeys don't need the `input` group.** PWSP's own way is to read the keyboards itself, which takes the user in that group, and the group lets every program you run read everything typed, in any window. Here that listener is taken out of the daemon and Hyprland, which has the keyboard anyway, runs the hotkeys. Upstream's advice to join the group doesn't apply.
 - **It doesn't follow caelestia's colours.** The window draws itself and only knows Light, Dark and System (its settings).
 - **`soundpad://` links**: the launcher entry registers them, as upstream's does. Opening one, after the browser asks, downloads the sound file it names into `~/Music/PWSP`.
 - The sounds live only on the machine they were put on. Nothing syncs `~/Music/PWSP`.

@@ -165,6 +165,20 @@ let
           from {
               opacity: 0;
           }'
+
+      # The scheme a new install starts with is "dynamic", the one made
+      # from the wallpaper, where the CLI's own default is Catppuccin
+      # Mocha whatever the wallpaper is. Until a wallpaper is chosen there
+      # is nothing to make colours from, so it holds Catppuccin Mocha's in
+      # the meantime; the first wallpaper (home/hyprland.nix picks one at
+      # the first login) makes its own. A scheme chosen in the shell is
+      # saved and never comes through here.
+      substituteInPlace src/caelestia/utils/scheme.py \
+        --replace-fail 'self._name = "catppuccin"' 'self._name = "dynamic"' \
+        --replace-fail 'self._flavour = "mocha"' 'self._flavour = "default"' \
+        --replace-fail 'self._variant = "tonalspot"
+                  self._colours = read_colours_from_file(self.get_colours_path())' 'self._variant = "tonalspot"
+                  self._colours = read_colours_from_file(scheme_data_dir / "catppuccin" / "mocha" / "dark.txt")'
     '';
   });
 
@@ -495,6 +509,27 @@ in
           substituteInPlace modules/lock/NotifDock.qml \
             --replace-fail 'remove: Transition {' 'remove: Transition {
                           enabled: false'
+
+          # The lock screen's notifications, one line each under their
+          # app's name: the lines of one app were drawn on top of each
+          # other whenever game mode was on. A line appears by growing
+          # from no height to its text's, and that animation starts
+          # before the text has a height, so it grows to none. With time
+          # to run, it picks the height up on the way; game mode gives
+          # animations no time, and the line stayed at no height for
+          # good, with the next one drawn 4 pixels below it. Once the
+          # line has appeared, its height is its text's (a line going
+          # away keeps shrinking to nothing, as before).
+          substituteInPlace modules/lock/NotifGroup.qml \
+            --replace-fail '                    ParallelAnimation {
+                                  running: true
+          ' '                    ParallelAnimation {
+                                  running: true
+                                  onFinished: {
+                                      if (!notif.modelData?.closed)
+                                          notif.Layout.preferredHeight = Qt.binding(() => notif.implicitHeight);
+                                  }
+          '
 
           # The settings window's About page is about SuccubiOS: its logo,
           # still (the system's, in the scheme's colour, as in the bar),

@@ -359,7 +359,9 @@
     # that turns GameMode on for Steam's games (gaming/steam.nix).
     scriptTools = let
       build = inputs.self.nixosConfigurations.example.config.system.build;
-    in build.deployTools // { inherit (build) steamGamemode succubiSettings; };
+    in build.deployTools // { inherit (build) steamGamemode succubiSettings; }
+      # The soundboard is a module the example leaves out.
+      // { inherit (inputs.self.nixosConfigurations.example-everything.config.system.build) soundpadHotkeys; };
 
     # The install stick's two ISOs (installer/): what both are built from.
     installer = import ./installer {
@@ -533,6 +535,13 @@
       desktop-boot = import ./tests/desktop-boot.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         host = everything;
+      };
+
+      # The lock screen's notifications each on a line of their own, with
+      # game mode on and off (tests/lock-notifications.nix).
+      lock-notifications = import ./tests/lock-notifications.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
       # A new machine's first deploy, started by the step that finishes

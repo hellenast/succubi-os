@@ -1,6 +1,6 @@
 # The scripts' own tests: fresh-install.sh's functions, and `deploy`,
-# `succubi-updates`, `succubi-pull`, `deploy-from-bar`, `steam-gamemode` and
-# `succubi-settings` as the example machine's system has them, run against stand-ins for everything
+# `succubi-updates`, `succubi-pull`, `deploy-from-bar`, `steam-gamemode`,
+# `succubi-settings` and `pwsp-hotkeys` as the example machine's system has them, run against stand-ins for everything
 # they would change (tests/scripts/*.bats; helpers.bash says how). And
 # prepare-usb.sh writing to a folder, which changes nothing else, and
 # prepare-usb.ps1 as far as PowerShell runs it outside Windows.
@@ -72,6 +72,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     TOOL_BAR = "${tools.deployFromBar}/bin/deploy-from-bar";
     TOOL_GAMEMODE = "${tools.steamGamemode}/bin/steam-gamemode";
     TOOL_SETTINGS = "${tools.succubiSettings}/bin/succubi-settings";
+    TOOL_SOUNDPAD = "${tools.soundpadHotkeys}/bin/pwsp-hotkeys";
   } // pkgs.lib.optionalAttrs (mutation != null) {
     MUTATION_SAMPLE = toString (mutation.sample or 0);
     MUTATION_SEED = toString (mutation.seed or 1);
@@ -80,7 +81,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     # and its stand-ins: one per core is several times the machine.
     MUTATION_JOBS = toString (mutation.jobs or 2);
     # Which variable points the tests at which script.
-    MUTATION_VARIABLES = "fresh-install.sh@FRESH_INSTALL deploy@TOOL_DEPLOY succubi-updates@TOOL_UPDATES succubi-pull@TOOL_PULL deploy-from-bar@TOOL_BAR steam-gamemode@TOOL_GAMEMODE succubi-settings@TOOL_SETTINGS";
+    MUTATION_VARIABLES = "fresh-install.sh@FRESH_INSTALL deploy@TOOL_DEPLOY succubi-updates@TOOL_UPDATES succubi-pull@TOOL_PULL deploy-from-bar@TOOL_BAR steam-gamemode@TOOL_GAMEMODE succubi-settings@TOOL_SETTINGS pwsp-hotkeys@TOOL_SOUNDPAD";
   })
   (if mutation != null then ''
     mkdir tools
@@ -89,7 +90,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     python3 tools/mutate.py ${./scripts} $out \
       fresh-install.sh=$FRESH_INSTALL deploy=$TOOL_DEPLOY succubi-updates=$TOOL_UPDATES \
       succubi-pull=$TOOL_PULL deploy-from-bar=$TOOL_BAR steam-gamemode=$TOOL_GAMEMODE \
-      succubi-settings=$TOOL_SETTINGS
+      succubi-settings=$TOOL_SETTINGS pwsp-hotkeys=$TOOL_SOUNDPAD
   '' else if coverage then ''
     cp ${./coverage.sh} coverage.sh
     cp ${./coverage.py} coverage.py

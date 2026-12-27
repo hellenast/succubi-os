@@ -460,6 +460,14 @@ jobs:
           mkdir -p test-output
           ./driver/bin/nixos-test-driver --output_directory test-output
 
+      # The lock screen's notifications, each on a line of its own, with
+      # game mode on and off (tests/lock-notifications.nix). In this job
+      # because it runs the desktop's shell, which is among what was
+      # brought back above.
+      - name: Test the lock screen's notifications
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.lock-notifications
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

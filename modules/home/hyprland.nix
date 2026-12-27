@@ -174,7 +174,8 @@ in
       -- A fresh install has no wallpaper chosen, and so no colour scheme:
       -- the first start picks defaultWallpaper (variables.nix), and
       -- `caelestia wallpaper` makes the scheme from it and themes
-      -- everything. Once there is a choice, it's left alone. Nothing
+      -- everything (the scheme a new install starts with is "dynamic",
+      -- home/caelestia.nix). Once there is a choice, it's left alone. Nothing
       -- happens while the file isn't there: a config repo that names a
       -- wallpaper of its own also has to bring it, and whatever brings
       -- it picks it then.

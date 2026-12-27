@@ -58,9 +58,21 @@ rustPlatform.buildRustPackage (finalAttrs: {
   # The .desktop file runs /usr/bin/pwsp-gui, which isn't there on NixOS.
   # --replace-fail so an upstream change to that line breaks the build
   # instead of leaving a launcher entry that starts nothing.
+  #
+  # The daemon doesn't listen to the keyboards for hotkeys: that reads
+  # /dev/input, which takes the user in the `input` group, and without it
+  # the listener only logs advice to join that group. The hotkeys are
+  # Hyprland binds instead (desktop/soundpad.nix), and with both, a key
+  # would play its sound twice.
   postPatch = ''
     substituteInPlace pwsp-gui/assets/pwsp-gui.desktop \
       --replace-fail 'Exec=/usr/bin/pwsp-gui' 'Exec=pwsp-gui'
+
+    substituteInPlace pwsp-daemon/src/main.rs \
+      --replace-fail 'global_hotkeys::start_global_hotkey_listener,' "" \
+      --replace-fail 'tokio::spawn(async {
+            start_global_hotkey_listener().await;
+        });' ""
   '';
 
   # One of the tests makes the default settings, which creates the sounds

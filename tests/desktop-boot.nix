@@ -45,7 +45,12 @@ pkgs.testers.runNixOSTest {
     # no 3D on the host (a CI runner has no GPU), Mesa renders in software
     # (llvmpipe), which is enough for Hyprland and the shell. nixpkgs' own
     # Sway test does the same.
-    virtualisation.qemu.options = [ "-vga none" "-device virtio-gpu-pci,xres=1920,yres=1080" ];
+    virtualisation.qemu.options = [
+      "-vga none" "-device virtio-gpu-pci,xres=1920,yres=1080"
+      # A sound card whose sound goes nowhere: the soundboard plays
+      # nothing on a machine with no speakers at all.
+      "-audiodev none,id=nowhere" "-device intel-hda" "-device hda-duplex,audiodev=nowhere"
+    ];
 
     # No internet, wherever the test runs. Inside `nix build` the sandbox
     # already cuts it off, but GitHub runs the test's driver directly
@@ -127,6 +132,11 @@ pkgs.testers.runNixOSTest {
       url = "https://github.com/AppImage/AppImageKit/releases/download/12/appimagetool-x86_64.AppImage";
       sha256 = "04ws94q71bwskmhizhwmaf41ma4wabvfgjgkagr8wf3vakgv866r";
     };
+    # A sound for the soundboard, long enough to still be playing when
+    # the test looks.
+    tone = pkgs.runCommand "tone.wav" { nativeBuildInputs = [ pkgs.sox ]; } ''
+      sox -n -r 48000 -c 2 -t wav $out synth 120 sine 440
+    '';
   in ''
     # Units that can't work in a VM, and why. Anything else that fails, at
     # boot or in the user's session ("user:<unit>"), fails the test.
@@ -199,6 +209,22 @@ pkgs.testers.runNixOSTest {
             # starting could fail right after the check otherwise.
             machine.wait_until_succeeds("systemctl list-jobs --no-legend | wc -l | grep -qx 0", timeout=300)
             check_no_failed_units()
+
+        with subtest("a new install's colours are made from its wallpaper"):
+            # The first login picks the wallpaper (home/hyprland.nix), and
+            # the scheme a new install starts with is "dynamic", the one
+            # made from the wallpaper (home/caelestia.nix). The CLI's own
+            # default is Catppuccin Mocha, which stays whatever the
+            # wallpaper is: the desktop would never follow it.
+            state = machine.succeed("getent passwd ${user} | cut -d: -f6").strip() + "/.local/state/caelestia"
+            machine.wait_until_succeeds(f"test -s {state}/wallpaper/path.txt", timeout=120)
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e '.name == \"dynamic\"' {state}/scheme.json", timeout=120)
+            # And they're the wallpaper's, not the ones it holds until
+            # there is a wallpaper (Catppuccin Mocha's).
+            cli = machine.succeed("dirname $(dirname $(readlink -f /etc/profiles/per-user/${user}/bin/caelestia))").strip()
+            placeholder = machine.succeed(f"sed -n 's/^primary //p' {cli}/lib/python*/site-packages/caelestia/data/schemes/catppuccin/mocha/dark.txt").strip()
+            assert placeholder, "Catppuccin Mocha's primary colour wasn't found in the CLI's data"
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg held {placeholder} '.colours.primary != $held' {state}/scheme.json", timeout=120)
 
         with subtest("the shell's transparency is off in game mode"):
             # The shell's transparency (Wallpaper & style) is drawn over
@@ -284,6 +310,49 @@ pkgs.testers.runNixOSTest {
             machine.succeed(f"chmod +x {appimage}")
             version = machine.succeed(as_user(f"{appimage} --version 2>&1"))
             assert "appimagetool" in version, f"the AppImage printed: {version}"
+
+        with subtest("a hotkey set in the soundboard's window plays its sound"):
+            # The window's Hotkeys page gives a sound a key chord, and
+            # pressing it did nothing: PWSP reads the keyboards itself,
+            # which takes a group the user isn't in. The chords are
+            # Hyprland binds instead (desktop/soundpad.nix).
+            #
+            # Set as the page sets it, through the daemon, which saves
+            # hotkeys.json.
+            def bound(key: str, modmask: int, so: bool = True) -> str:
+                test = f"any(.[]; .key == \"{key}\" and .modmask == {modmask} and .non_consuming)"
+                return f"{hyprctl('binds -j')} | ${pkgs.jq}/bin/jq -e '{test if so else test + ' | not'}'"
+
+            def state() -> str:
+                return machine.succeed(as_user("pwsp-cli get state")).strip()
+
+            machine.succeed(f"install -D -o ${user} -m 644 ${tone} {home}/Music/PWSP/tone.wav")
+            machine.succeed(as_user(f"pwsp-cli set hotkey tone {home}/Music/PWSP/tone.wav"))
+            machine.succeed(as_user("pwsp-cli set hotkey-key tone Alt+A"))
+            # Alt is 8 among Hyprland's modifiers.
+            machine.wait_until_succeeds(bound("A", 8), timeout=60)
+            assert "Playing" not in state(), f"the soundboard plays before the key: {state()}"
+
+            machine.send_key("alt-a")
+            machine.wait_until_succeeds(as_user("pwsp-cli get state | grep -q Playing"), timeout=30)
+            machine.succeed(as_user("pwsp-cli action stop"))
+
+            # Another chord on the page: the old one goes, the new one
+            # plays.
+            machine.succeed(as_user("pwsp-cli set hotkey-key tone Ctrl+Shift+F9"))
+            machine.wait_until_succeeds(bound("F9", 5), timeout=60)
+            machine.succeed(bound("A", 8, so=False))
+            machine.send_key("alt-a")
+            machine.sleep(3)
+            assert "Playing" not in state(), f"the chord that was taken off still plays: {state()}"
+            machine.send_key("ctrl-shift-f9")
+            machine.wait_until_succeeds(as_user("pwsp-cli get state | grep -q Playing"), timeout=30)
+            machine.succeed(as_user("pwsp-cli action stop"))
+
+            # And a reload of Hyprland's config, which drops every bind,
+            # brings them back.
+            machine.succeed(hyprctl("reload config-only"))
+            machine.wait_until_succeeds(bound("F9", 5), timeout=60)
     except Exception:
         # Where it stopped, for the run's artifacts (check.yml).
         machine.screenshot("failure")
