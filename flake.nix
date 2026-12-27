@@ -574,6 +574,13 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # A tray icon's menu while its entries, and then the icon, go away:
+      # none of the menu's lines fails (tests/tray-menu.nix).
+      tray-menu = import ./tests/tray-menu.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # A new machine's first deploy, started by the step that finishes
       # an install, gets to its end though it removes that step
       # (tests/first-boot.nix).

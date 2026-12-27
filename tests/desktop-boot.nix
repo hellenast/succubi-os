@@ -297,6 +297,22 @@ pkgs.testers.runNixOSTest {
             machine.succeed(as_user("caelestia shell gameMode disable"))
             wait_for_bar_pixel(opaque, same=False)
 
+        with subtest("no line the shell is patched with fails"):
+            # The shell is patched (home/caelestia.nix) with lines that name
+            # things of its own: game mode's state, the config. A name that
+            # isn't the file's (RuntimeState through a `State` the file
+            # doesn't import as such) leaves the line with no value, and
+            # only the shell's log says so: the panels kept the stretch
+            # that game mode was to take off, on every machine but the
+            # lowMemory ones, whose line doesn't ask. Such a line fails as
+            # soon as it's read: "of undefined", or a ReferenceError. (A
+            # value that is null for a moment, as the shell's own are while
+            # a menu closes, isn't that.)
+            logs = "/run/user/$(id -u ${user})/quickshell/by-id/*/log.log"
+            machine.succeed(f"ls {logs}")
+            failed = machine.succeed(f"cat {logs} | grep -a -E 'ReferenceError|of undefined' | sed 's/^[^@]*//' | sort -u || true").strip()
+            assert not failed, f"the shell's log has lines that failed:\n{failed}"
+
         with subtest("a config repo's check is one of the health icon's"):
             machine.succeed("systemctl start system-health.service")
             machine.succeed(

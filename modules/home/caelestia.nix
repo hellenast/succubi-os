@@ -110,9 +110,13 @@ let
   gifsOff = if lowMemory then "true" else "CState.RuntimeState.gameMode";
 
   # And when the shell's panels keep their shape as they open (see the
-  # ContentWindow.qml patch below), for a file that imports the state as
-  # `State`.
-  panelsStill = if lowMemory then "true" else "State.RuntimeState.gameMode";
+  # ContentWindow.qml patch below), for a file that imports the state
+  # under no name of its own: RuntimeState as it is. (Written
+  # State.RuntimeState, it named nothing there, `State` being QtQuick's
+  # type: the line failed, and the panels kept their stretch in game mode
+  # on every machine without lowMemory. The desktop VM test now reads the
+  # shell's log for lines that fail so.)
+  panelsStill = if lowMemory then "true" else "RuntimeState.gameMode";
 
   # The same condition for the shell's transparency, off wherever blur is
   # (see the Colours.qml patch below).
@@ -545,6 +549,32 @@ in
                           Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '                wall = root.fallback;' \
             --replace-fail '            root.previewColourLock = false;
                       Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '            root.previewColourLock = false;'
+
+          # A tray icon's menu read each entry's text, icon and state as
+          # if the entry were always there. A program that rebuilds its
+          # menu, or is closed, with the menu open takes entries away
+          # before the shell has taken their lines down, and for that
+          # moment every such line failed: a dozen "TypeError: Cannot read
+          # property ... of null" in the shell's log each time. They ask
+          # first now, and an entry that's gone reads as an empty one.
+          substituteInPlace modules/bar/popouts/TrayMenu.qml \
+            --replace-fail 'implicitHeight: modelData.isSeparator ? 1' 'implicitHeight: modelData?.isSeparator ? 1' \
+            --replace-fail 'color: modelData.isSeparator ?' 'color: modelData?.isSeparator ?' \
+            --replace-fail 'active: !item.modelData.isSeparator' 'active: !item.modelData?.isSeparator' \
+            --replace-fail 'disabled: !item.modelData.enabled' 'disabled: !item.modelData?.enabled' \
+            --replace-fail 'if (entry.hasChildren)' 'if (entry?.hasChildren)' \
+            --replace-fail 'item.modelData.triggered();' 'item.modelData?.triggered();' \
+            --replace-fail 'active: item.modelData.icon !== ""' 'active: (item.modelData?.icon ?? "") !== ""' \
+            --replace-fail 'source: item.modelData.icon' 'source: item.modelData?.icon ?? ""' \
+            --replace-fail 'item.modelData.enabled ? Colours.palette.m3onSurface' 'item.modelData?.enabled ? Colours.palette.m3onSurface' \
+            --replace-fail 'text: item.modelData.text' 'text: item.modelData?.text ?? ""' \
+            --replace-fail 'active: item.modelData.hasChildren' 'active: item.modelData?.hasChildren ?? false'
+          # And the same of the icon itself, where each icon's menu is
+          # kept: its name and its menu, asked of an icon that had just
+          # gone.
+          substituteInPlace modules/bar/popouts/Content.qml \
+            --replace-fail 'root.trayItemsToIndices[modelData.id]' 'root.trayItemsToIndices[modelData?.id]' \
+            --replace-fail 'trayItem: trayMenu.modelData.menu' 'trayItem: trayMenu.modelData?.menu ?? null'
 
           # The settings window's About page is about SuccubiOS: its logo,
           # still (the system's, in the scheme's colour, as in the bar),

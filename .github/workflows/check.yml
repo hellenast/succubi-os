@@ -468,6 +468,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.lock-notifications
 
+      # A tray icon's menu while its entries, and then the icon, go away
+      # (tests/tray-menu.nix). Here for the same reason.
+      - name: Test the tray icons' menus
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.tray-menu
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
