@@ -41,8 +41,10 @@
   # from the first login: a file in ~/Pictures/Wallpapers. This one is
   # SuccubiOS's own, the logo on a dark gradient, which home/hyprland.nix
   # puts there. A config repo with wallpapers of its own names one of them
-  # instead, and brings it there itself. Once a wallpaper has been chosen
-  # in the shell, this changes nothing.
+  # instead, and brings it there itself: until it has, the machine starts
+  # on SuccubiOS's own, and moves to the named one when it finds it
+  # (home/first-wallpaper.nix). Once a wallpaper has been chosen in the
+  # shell, this changes nothing.
   defaultWallpaper = "succubios.png";
 
   # --- Text from the screen ---

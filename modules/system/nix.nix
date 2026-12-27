@@ -17,6 +17,28 @@ let
   # scripts below name it. Empty nearly everywhere.
   checkout = if lib.hasPrefix "~/" osCheckout then "$HOME/${lib.removePrefix "~/" osCheckout}" else osCheckout;
 
+  # succubios.sync's program (below) under one name, `succubi-sync`: how
+  # `deploy` and the bar find it, in the new system and not the one they
+  # were built with. And what follows a sync: a wallpaper it has just
+  # brought may be the one this machine is to start on, which SuccubiOS's
+  # own stands in for until it's there (home/hyprland.nix's
+  # succubi-first-wallpaper). Picked right away from inside a session;
+  # from anywhere else (a deploy over SSH) the next login does it. The
+  # sync's own exit status is what this ends with.
+  syncAs = command: pkgs.writeShellApplication {
+    name = "succubi-sync";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      rc=0
+      ${command} "$@" || rc=$?
+      pick=/run/current-system/etc/profiles/per-user/$(id -un)/bin/succubi-first-wallpaper
+      if [ "''${1:-}" != --check ] && [ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$pick" ]; then
+        "$pick" || true
+      fi
+      exit "$rc"
+    '';
+  };
+
   # Where `succubi-updates` writes the count of commits not deployed yet (read
   # by the bar, home/caelestia.nix), and deploy-from-bar keeps its lock.
   updatesState = "\${XDG_STATE_HOME:-$HOME/.local/state}/succubi-updates";
@@ -992,6 +1014,9 @@ in
 
     # The scripts above, for their tests to get at (tests/scripts.nix).
     system.build.deployTools = { inherit deploy deploySystem succubiUpdates succubiPull deployFromBar; };
+    # For the scripts' tests (tests/scripts.nix): `succubi-sync` around a
+    # program of theirs, as a machine with succubios.sync has it.
+    system.build.syncAs = syncAs;
     nixpkgs.config.allowUnfree = true;
 
     # Room for 256 MiB of downloads waiting to be unpacked into the store,
@@ -1063,10 +1088,8 @@ in
     # deploy-system too: a machine that deploys this one over SSH (it
     # builds the system and copies it here) runs the one in that system.
     environment.systemPackages = [ deploy deploySystem succubiUpdates succubiPull deployFromBar deployPolkitAction restartShell ]
-      # succubios.sync's program under one name, which is how the scripts
-      # above find it: `deploy` runs the new system's, not the one it was
-      # built with.
-      ++ lib.optional (sync.command != null) (pkgs.writeShellScriptBin "succubi-sync" ''exec ${sync.command} "$@"'');
+      # succubios.sync's program, as `succubi-sync` (syncAs, above).
+      ++ lib.optional (sync.command != null) (syncAs sync.command);
 
     # pkexec is how `deploy` becomes root without a terminal (above), and
     # NixOS only makes it setuid when asked. Nothing here did: it was there

@@ -7,17 +7,16 @@
 let
   dots = inputs.caelestia-dots-src;
 
-  # SuccubiOS's own wallpaper: the logo (system/branding.nix) on a dark
-  # gradient. What a new install starts on, and so what its first colour
-  # scheme is made from, unless its config repo names a wallpaper of its
-  # own (defaultWallpaper, variables.nix).
+  # SuccubiOS's own wallpaper (system/branding/wallpaper.nix), in the
+  # wallpapers folder under this name. What a new install starts on, and
+  # so what its first colour scheme is made from, unless its config repo
+  # names a wallpaper of its own (defaultWallpaper, variables.nix); and
+  # then still what it starts on until that one is there.
   ownWallpaper = "succubios.png";
-  wallpaper = pkgs.runCommand "succubios-wallpaper.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-    sed 's/"#000"/"#b4c7ed"/g' ${../system/branding/succubus.svg} > logo.svg
-    magick -size 3840x2160 radial-gradient:'#1a2440'-'#04060b' \
-      \( -background none -density 1800 logo.svg -resize 1100x1100 \) \
-      -gravity center -composite -depth 8 $out
-  '';
+  wallpaper = import ../system/branding/wallpaper.nix { inherit pkgs; };
+
+  # What picks it, at every login: ./first-wallpaper.nix.
+  firstWallpaper = import ./first-wallpaper.nix { inherit pkgs; own = ownWallpaper; };
 
   # The dots' Hyprland config, with two patches.
   #
@@ -172,16 +171,10 @@ in
         .. "&& gsettings set org.gnome.desktop.interface cursor-size ${toString cursorSize}")
 
       -- A fresh install has no wallpaper chosen, and so no colour scheme:
-      -- the first start picks defaultWallpaper (variables.nix), and
+      -- the first start picks one (succubi-first-wallpaper, above), and
       -- `caelestia wallpaper` makes the scheme from it and themes
-      -- everything (the scheme a new install starts with is "dynamic",
-      -- home/caelestia.nix). Once there is a choice, it's left alone. Nothing
-      -- happens while the file isn't there: a config repo that names a
-      -- wallpaper of its own also has to bring it, and whatever brings
-      -- it picks it then.
-      hl.exec_cmd("wall=\"$HOME/Pictures/Wallpapers/${defaultWallpaper}\"; "
-        .. "[ -e \"''${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/wallpaper/path.txt\" ] "
-        .. "|| [ ! -e \"$wall\" ] || caelestia wallpaper -f \"$wall\"")
+      -- everything. Once there is a choice, it's left alone.
+      hl.exec_cmd("${firstWallpaper}/bin/succubi-first-wallpaper")
     end)
 
     -- Screenshots. The dots bind Print (and Super+Shift+S,
@@ -289,10 +282,15 @@ in
 
   # --- Screenshot scripts (bound above) ---
 
-  # The wallpaper the first start picks, above, where it's SuccubiOS's own.
-  home.file."Pictures/Wallpapers/${ownWallpaper}" = lib.mkIf (defaultWallpaper == ownWallpaper) { source = wallpaper; };
+  # The wallpaper the first start picks, above: SuccubiOS's own is always
+  # there, for a machine that names another to start on until it has it.
+  home.file."Pictures/Wallpapers/${ownWallpaper}".source = wallpaper;
+  # The one this machine names, for the pick to read (first-wallpaper.nix
+  # says why it isn't written into the script).
+  xdg.configFile."succubios/default-wallpaper".text = defaultWallpaper;
 
   home.packages = [
+    firstWallpaper
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
   ];

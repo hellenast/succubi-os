@@ -363,11 +363,12 @@
     # these very modules with only its own overrides on top. Its secrets
     # are the made-up ones in tests/secrets: a real machine's are in its
     # config repo, and this repo has none.
-    everything = machineParts {
-      vars = hostVars "example" // { disabledModules = [ ]; };
+    everythingWith = more: machineParts {
+      vars = hostVars "example" // { disabledModules = [ ]; } // more;
       hardware = ./hosts/example/hardware-configuration.nix;
       extraModules = [ { sops.defaultSopsFile = lib.mkForce ./tests/secrets/secrets.yaml; } ];
     };
+    everything = everythingWith { };
 
     # The scripts with tests (tests/scripts.nix), as the example machine's
     # system has them: the deploy commands (system/nix.nix) and the watcher
@@ -376,7 +377,18 @@
       build = inputs.self.nixosConfigurations.example.config.system.build;
     in build.deployTools // { inherit (build) steamGamemode succubiSettings; }
       # The soundboard is a module the example leaves out.
-      // { inherit (inputs.self.nixosConfigurations.example-everything.config.system.build) soundpadHotkeys; };
+      // { inherit (inputs.self.nixosConfigurations.example-everything.config.system.build) soundpadHotkeys; }
+      # A machine whose config repo syncs files (succubios.sync), which no
+      # example does: `succubi-sync` around a program the tests stand in
+      # for. And the first login's wallpaper pick, which every machine
+      # has the same (home/first-wallpaper.nix).
+      // {
+        succubiSync = build.syncAs "the-config-repos-sync";
+        firstWallpaper = import ./modules/home/first-wallpaper.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          own = "succubios.png";
+        };
+      };
 
     # The install stick's two ISOs (installer/): what both are built from.
     installer = import ./installer {
@@ -549,7 +561,10 @@
       # (tests/desktop-boot.nix).
       desktop-boot = import ./tests/desktop-boot.nix {
         pkgs = nixpkgs.legacyPackages.${system};
-        host = everything;
+        # As a machine whose config repo names a wallpaper of its own to
+        # start on, which isn't there at the first login: it comes
+        # later, with whatever that repo brings its wallpapers with.
+        host = everythingWith { defaultWallpaper = "theirs.jpg"; };
       };
 
       # The lock screen's notifications each on a line of their own, with

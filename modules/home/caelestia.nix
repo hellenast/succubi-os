@@ -531,6 +531,21 @@ in
                                   }
           '
 
+          # With no wallpaper chosen yet, the shell shows a picture of
+          # its own and chooses it too, by running the CLI. A new
+          # install's first login has no choice yet, and its own pick
+          # (home/first-wallpaper.nix) then ran against the shell's:
+          # either could come last, so a machine could start on the
+          # shell's picture, with a scheme made from it. The picture
+          # shown meanwhile is SuccubiOS's own wallpaper, and the shell
+          # chooses nothing: the first login's pick is the only one.
+          substituteInPlace services/Wallpapers.qml \
+            --replace-fail 'Quickshell.shellPath("assets/wallpaper.webp")' '"${import ../system/branding/wallpaper.nix { inherit pkgs; }}"' \
+            --replace-fail '                wall = root.fallback;
+                          Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '                wall = root.fallback;' \
+            --replace-fail '            root.previewColourLock = false;
+                      Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '            root.previewColourLock = false;'
+
           # The settings window's About page is about SuccubiOS: its logo,
           # still (the system's, in the scheme's colour, as in the bar),
           # where the shell's own was, animated; its name and version

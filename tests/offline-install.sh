@@ -20,13 +20,19 @@
 # it always starts with: that turns the redistributable firmware on, and
 # with it the CPU's microcode, which each machine's initrd is built with.
 #
+# Each machine names a wallpaper of its own to start on, as a config repo
+# with wallpapers does: whatever a machine's variables are built into has
+# to build from what the stick holds.
+#
 # What it catches: a package the install would have to download because
 # the ISO only held what the OS's own machines use (the partitioning
 # script wanted ZFS's tools, which a live session without ZFS didn't
 # have), or a build tool missing for one of the small derivations that
 # differ from machine to machine, or the CPU's microcode (the stand-in
 # scans here once left out what switches it on, and no real machine could
-# be installed without a network).
+# be installed without a network), or a script that a variable is written
+# into and that is checked as it's built (the wallpaper's name was, in a
+# script the linter then had to be there for).
 #
 # It builds what the ISO holds (not the ISO itself), so it takes as long
 # as that does the first time: .github/workflows/release-iso.yml runs it
@@ -83,11 +89,14 @@ for host in "$repo"/hosts/*/; do
     stranger=stranger-$host
     mkdir "$work/strangers/hosts/$stranger"
     # What an install changes: the disk and the keyboard here, who it's
-    # for in user.json, and the hardware scan.
+    # for in user.json, and the hardware scan. And one thing a config
+    # repo may: the wallpaper its machines start on.
     sed -E -e 's|^( *disk = ).*|\1"/dev/disk/by-id/virtio-SOMEONE-ELSES";|' \
         -e 's|^( *consoleKeyMap = ).*|\1"de";|' -e 's|^( *keyboardLayout = ).*|\1"de";|' \
         -e 's|^( *keyboardVariant = ).*|\1"nodeadkeys";|' -e 's|^( *keyboardModel = ).*|\1"pc105";|' \
+        -e '0,/^\{$/s|^\{$|{\n  defaultWallpaper = "theirs.jpg";|' \
         "$repo/hosts/$host/variables.nix" >"$work/strangers/hosts/$stranger/variables.nix"
+    grep -q 'defaultWallpaper = "theirs.jpg";' "$work/strangers/hosts/$stranger/variables.nix" || { echo "!! $host's variables.nix has no opening line to name a wallpaper after." >&2; exit 1; }
     cat >"$work/strangers/hosts/$stranger/user.json" <<'JSON'
 { "username": "someone", "userDescription": "Someone Else", "timeZone": "Europe/Lisbon", "defaultLocale": "pt_PT.UTF-8" }
 JSON

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The scripts' mutation tests (tests/mutate.py): fresh-install.sh, deploy,
-# succubi-updates, succubi-pull, deploy-from-bar, steam-gamemode, succubi-settings and pwsp-hotkeys
+# succubi-updates, succubi-pull, deploy-from-bar, steam-gamemode, succubi-settings, pwsp-hotkeys,
+# succubi-first-wallpaper and succubi-sync
 # changed a little, one change at a time, to see whether a test notices each one.
 #
 #   tests/mutation.sh                 a sample: 100 mutants, a new seed

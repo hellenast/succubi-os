@@ -137,6 +137,11 @@ pkgs.testers.runNixOSTest {
     tone = pkgs.runCommand "tone.wav" { nativeBuildInputs = [ pkgs.sox ]; } ''
       sox -n -r 48000 -c 2 -t wav $out synth 120 sine 440
     '';
+    # The wallpaper the machine names, in colours nothing like the OS's
+    # own.
+    theirs = pkgs.runCommand "theirs.jpg" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+      magick -size 1920x1080 gradient:'#8a1c1c'-'#e8a33a' $out
+    '';
   in ''
     # Units that can't work in a VM, and why. Anything else that fails, at
     # boot or in the user's session ("user:<unit>"), fails the test.
@@ -172,6 +177,12 @@ pkgs.testers.runNixOSTest {
     def hyprctl(command: str) -> str:
         # As the user, for the first (only) Hyprland instance.
         return f"su ${user} -c 'XDG_RUNTIME_DIR=/run/user/$(id -u ${user}) hyprctl -i 0 {command}'"
+
+    def as_user(command: str) -> str:
+        # In the user's session. In sh: the user's own shell is fish.
+        return (f"su ${user} -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/$(id -u ${user}); "
+                f"export PATH=/etc/profiles/per-user/${user}/bin:$PATH; "
+                f"export WAYLAND_DISPLAY=$(basename $(ls $XDG_RUNTIME_DIR/wayland-* | grep -v lock | head -n 1)); {command}'")
 
     machine.start()
 
@@ -226,18 +237,40 @@ pkgs.testers.runNixOSTest {
             assert placeholder, "Catppuccin Mocha's primary colour wasn't found in the CLI's data"
             machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg held {placeholder} '.colours.primary != $held' {state}/scheme.json", timeout=120)
 
+        with subtest("the OS's wallpaper stands in until the one the machine names is there"):
+            # This machine names theirs.jpg (flake.nix says so, where it
+            # hands the machine to this test), which nothing has brought
+            # yet. Left with no wallpaper, it showed the shell's fallback
+            # picture and kept the placeholder colours until the file
+            # came and the session was started again. The OS's own stands
+            # in (home/first-wallpaper.nix): that's what the colours above
+            # were made from.
+            home = machine.succeed("getent passwd ${user} | cut -d: -f6").strip()
+            walls = f"{home}/Pictures/Wallpapers"
+            mark = f"{home}/.local/state/succubios/wallpaper-stand-in"
+            machine.succeed(f"test \"$(readlink -f \"$(cat {state}/wallpaper/path.txt)\")\" = \"$(readlink -f {walls}/succubios.png)\"")
+            machine.wait_until_succeeds(f"test -e {mark}", timeout=60)
+            stood_in = machine.succeed(f"${pkgs.jq}/bin/jq -r .colours.primary {state}/scheme.json").strip()
+
+            # (Once the first pick is done with its colours: a sync comes
+            # minutes after a login, not during it.)
+            machine.wait_until_fails("pgrep -f '[c]aelestia wallpaper'", timeout=120)
+            # Their wallpaper arrives, and what brought it has the pick
+            # run (system/nix.nix's succubi-sync does, after a sync).
+            machine.succeed(f"install -o ${user} -m 0644 ${theirs} {walls}/theirs.jpg")
+            machine.succeed(as_user("succubi-first-wallpaper"))
+            machine.wait_until_succeeds(f"test \"$(cat {state}/wallpaper/path.txt)\" = {walls}/theirs.jpg", timeout=120)
+            machine.succeed(f"test ! -e {mark}")
+            # The colours follow it.
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg before {stood_in} '.name == \"dynamic\" and .colours.primary != $before' {state}/scheme.json", timeout=120)
+            machine.screenshot("their-wallpaper")
+
         with subtest("the shell's transparency is off in game mode"):
             # The shell's transparency (Wallpaper & style) is drawn over
             # blur, which game mode turns off: left on, the bar and the
             # panels showed what's behind them through their text. A
             # pixel of the bar's edge tells: its own colour when opaque,
             # mixed with what's behind when not.
-            def as_user(command: str) -> str:
-                # In sh: the user's own shell is fish.
-                return (f"su ${user} -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/$(id -u ${user}); "
-                        f"export PATH=/etc/profiles/per-user/${user}/bin:$PATH; "
-                        f"export WAYLAND_DISPLAY=$(basename $(ls $XDG_RUNTIME_DIR/wayland-* | grep -v lock | head -n 1)); {command}'")
-
             def bar_pixel() -> str:
                 return machine.succeed(as_user('${pkgs.grim}/bin/grim -g "2,700 1x1" -t ppm - | tail -c 3 | od -An -tx1')).strip()
 
