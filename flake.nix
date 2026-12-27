@@ -574,11 +574,26 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # Game mode stops every animation of the shell's, and gives them
+      # back (tests/game-mode-animations.nix).
+      game-mode-animations = import ./tests/game-mode-animations.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # A tray icon's menu while its entries, and then the icon, go away:
       # none of the menu's lines fails (tests/tray-menu.nix).
       tray-menu = import ./tests/tray-menu.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The install window's switch for a low-end machine: what it starts
+      # as, what a click does, and what the install is then asked for
+      # (tests/install-window.nix).
+      install-window = import ./tests/install-window.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        window = installer.live.config.system.build.installWindow;
       };
 
       # A new machine's first deploy, started by the step that finishes

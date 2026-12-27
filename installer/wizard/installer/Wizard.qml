@@ -37,6 +37,29 @@ Item {
         const first = pages.findIndex(p => p.problem);
         return first < 0 ? pages.length - 1 : first;
     }
+    // The page of questions on screen.
+    property Item shownPage
+
+    // What's on that page, for the window's test to look at and click
+    // (tests/install-window.nix): the first thing in it `wanted` says yes
+    // to.
+    function onPage(wanted: var): var {
+        const look = item => {
+            if (wanted(item))
+                return item;
+            for (const child of item.children) {
+                const found = look(child);
+                if (found)
+                    return found;
+            }
+            return null;
+        };
+        return shownPage ? look(shownPage) : null;
+    }
+    // One of its switches (SwitchRow), by its title.
+    function switchRow(title: string): var {
+        return onPage(item => item.title === title && typeof item.toggled === "function");
+    }
 
     // The window's buttons, for a program instead of a hand: an install
     // driven in a VM with no mouse to click with, and trying a page out
@@ -88,6 +111,32 @@ Item {
         }
         function error(): string {
             return Setup.error;
+        }
+        // One of Setup's choices, read back.
+        function get(name: string): string {
+            return String(Setup[name]);
+        }
+        // A switch of the page shown, by its title: whether it's on, the
+        // tag after its title and whether it's there to click. Nothing
+        // when the page has no switch by that name.
+        function row(title: string): string {
+            const row = root.switchRow(title);
+            return row ? JSON.stringify({
+                checked: row.checked,
+                tag: row.tag,
+                visible: row.visible,
+                disabled: row.disabled
+            }) : "";
+        }
+        // That switch, flipped as a click on it does.
+        function toggle(title: string): void {
+            const row = root.switchRow(title);
+            if (row?.visible && !row.disabled)
+                row.toggled(!row.checked);
+        }
+        // Whether the page shown says this somewhere.
+        function says(words: string): bool {
+            return !!root.onPage(item => item.visible && typeof item.text === "string" && item.text.includes(words));
         }
     }
 
@@ -381,6 +430,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     sourceComponent: root.pageComponents[root.page]
+                    onItemChanged: root.shownPage = item
                 }
 
                 RowLayout {

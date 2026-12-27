@@ -61,6 +61,14 @@ Page {
         onToggled: checked => Setup.laptop = checked
     }
 
+    SwitchRow {
+        title: "Low-end PC"
+        subtitle: "For a computer with little memory (4 GB or so) or slow graphics: no animations, blur, shadows or transparency, and memory settings that keep it responsive. It looks plainer and runs lighter."
+        tag: Setup.info.lowMemorySuggested ? `suggested: ${Math.round(Setup.info.ramMib / 1024)} GB of memory` : ""
+        checked: Setup.lowEnd
+        onToggled: checked => Setup.lowEnd = checked
+    }
+
     Note {
         visible: !Setup.info.uefi
         error: true

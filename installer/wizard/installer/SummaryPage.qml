@@ -15,7 +15,7 @@ Page {
 
     readonly property var d: Setup.diskInfo
     readonly property list<var> rows: [
-        { icon: "computer", label: "Machine", value: Setup.newMachine ? `${Setup.newName}, a new ${Setup.laptop ? "laptop" : "desktop"}${Setup.host ? ` set up like ${Setup.host}` : ""}` : `${Setup.host} (${Setup.laptop ? "laptop" : "desktop"})` },
+        { icon: "computer", label: "Machine", value: (Setup.newMachine ? `${Setup.newName}, a new ${Setup.laptop ? "laptop" : "desktop"}${Setup.host ? ` set up like ${Setup.host}` : ""}` : `${Setup.host} (${Setup.laptop ? "laptop" : "desktop"})`) + (Setup.lowEnd ? ", with the low-end settings" : "") },
         { icon: "person", label: "For", value: `${Setup.fullName} (${Setup.username}), ${Setup.timeZone.replace(/_/g, " ")}, ${Setup.locale.replace(/\..*$/, "")}` },
         { icon: "keyboard", label: "Keyboard", value: Setup.keyboard.name },
         { icon: "hard_drive", label: "Disk", value: d ? `${d.model || "Disk"}, ${d.size} (${d.device}), encrypted` : "" },

@@ -1,0 +1,55 @@
+{
+  "source": "the config repo on this stick",
+  "sourceDetails": "main, 2 machines",
+  "newConfig": false,
+  "uefi": true,
+  "online": false,
+  "stick": true,
+  "coreInstall": true,
+  "ramMib": 31900,
+  "lowMemorySuggested": false,
+  "hardware": { "laptop": false, "cpu": "amd", "gpus": [ "amd" ], "gpuBusIds": {}, "maker": "" },
+  "suggestedHost": "desk",
+  "hosts": [
+    {
+      "name": "desk", "description": "a desktop, amd processor, amd graphics", "score": 3,
+      "lowMemory": false, "isLaptop": false, "cpu": "amd", "gpus": [ "amd" ],
+      "username": "ana", "userDescription": "Ana", "timeZone": "Europe/Lisbon", "defaultLocale": "en_US.UTF-8",
+      "disk": "/dev/nvme0n1", "disabledModules": [ ], "consoleKeyMap": "us",
+      "keyboardLayout": "us", "keyboardVariant": "", "keyboardModel": "", "sshAuthorizedKeys": [ ]
+    },
+    {
+      "name": "lap", "description": "a laptop, intel processor, intel graphics", "score": 0,
+      "lowMemory": true, "isLaptop": true, "cpu": "intel", "gpus": [ "intel" ],
+      "username": "ana", "userDescription": "Ana", "timeZone": "Europe/Lisbon", "defaultLocale": "en_US.UTF-8",
+      "disk": "/dev/sda", "disabledModules": [ "gaming" ], "consoleKeyMap": "us",
+      "keyboardLayout": "us", "keyboardVariant": "", "keyboardModel": "", "sshAuthorizedKeys": [ ]
+    }
+  ],
+  "standard": {
+    "lowMemory": false, "isLaptop": false, "cpu": "amd", "gpus": [ "amd" ],
+    "username": "user", "userDescription": "User", "timeZone": "Etc/UTC", "defaultLocale": "en_US.UTF-8",
+    "disk": "/dev/nvme0n1", "disabledModules": [ ], "consoleKeyMap": "us",
+    "keyboardLayout": "us", "keyboardVariant": "", "keyboardModel": "", "sshAuthorizedKeys": [ ]
+  },
+  "modules": [
+    { "key": "desktop", "group": "system", "description": "The desktop", "needs": [ ], "required": true, "core": true, "own": false },
+    { "key": "gaming", "group": "system", "description": "Games", "needs": [ ], "required": false, "core": false, "own": false }
+  ],
+  "lockedModules": [ ],
+  "disks": [
+    {
+      "device": "/dev/nvme0n1", "size": "500G", "bytes": 500107862016, "model": "A disk", "transport": "nvme",
+      "removable": false, "inUse": "", "contents": "", "health": "", "holdsConfig": false
+    },
+    {
+      "device": "/dev/sda", "size": "59G", "bytes": 63350767616, "model": "The stick", "transport": "usb",
+      "removable": true, "inUse": "", "contents": "", "health": "", "holdsConfig": true
+    }
+  ],
+  "needsAgeKey": false,
+  "ageKeyFrom": "",
+  "tokens": "",
+  "timeZones": [ "Etc/UTC", "Europe/Lisbon" ],
+  "locales": [ "en_US.UTF-8" ]
+}

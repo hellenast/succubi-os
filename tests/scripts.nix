@@ -52,6 +52,9 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     PREPARE_USB_PS1 = ../prepare-usb.ps1;
     GET_ISO_CMD = ../installer/get-iso.cmd;
     GITATTRIBUTES = ../.gitattributes;
+    # The computer the install window's test shows the window
+    # (tests/install-window.nix): the same fields as --describe prints.
+    WINDOW_DESCRIBED = ./install-window/describe.json;
     # What check.yml's build jobs keep between runs with.
     NIX_BUILT_CACHE_SCRIPT = ../.github/scripts/nix-built-cache.sh;
     # What the module picker reads from the repo: the two module lists,

@@ -7,6 +7,7 @@
 // is one line of the log, "RESULT ok" or "RESULT failed: ...".
 import QtQuick
 import Quickshell
+import qs.daemons
 import qs.modules.lock
 
 ShellRoot {
@@ -56,6 +57,10 @@ ShellRoot {
         console.log(problems.length > 0 ? `RESULT failed: ${problems.join("; ")}` : "RESULT ok");
         Qt.quit();
     }
+
+    // Game mode's hold on the animations, as the shell itself has it:
+    // with them at no length is how the lines once ended up in one place.
+    StillAnims {}
 
     FloatingWindow {
         implicitWidth: 500

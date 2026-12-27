@@ -27,7 +27,9 @@
 #      new one. Shows who it would be installed for (user.json: username,
 #      name, time zone, language) and asks whether that's right; if not,
 #      asks for each, and they become the machine's own
-#      hosts/<name>/user.json. Asks whether it's a laptop, and brings the
+#      hosts/<name>/user.json. Asks whether it's a laptop, and whether to
+#      set it up as a low-end machine (lowMemory: no animations, blur or
+#      transparency, and memory settings for 4 GB or so), and brings the
 #      machine's cpu, vendor (a laptop's maker), gpus and NVIDIA PRIME bus
 #      IDs in line with what's actually there. Then asks whether the keys
 #      in sshAuthorizedKeys may log in to it over SSH: kept for a machine
@@ -177,6 +179,10 @@ die() {
 #                     language (locale) is only asked for here: see
 #                     choose_user
 #   laptop            true or false; as detected when left out
+#   lowMemory         true or false: a low-end machine (the machine's
+#                     lowMemory). Left out: as the machine's settings say,
+#                     and for a new machine by how much memory this one
+#                     has
 #   keyboard          { "layout", "variant", "model", "console" }: the
 #                     machine's keyboardLayout, keyboardVariant,
 #                     keyboardModel and consoleKeyMap
@@ -198,7 +204,7 @@ ANSWER_FILE='' UNATTENDED=0
 declare -gA GIVEN=()  # the answers, by name ("user.timeZone")
 GIVEN_MODULES=''      # `modules`, one a line
 GIVEN_HAS_MODULES=0
-ANSWER_KEYS=(source host newHost.name newHost.from user.username user.name user.timeZone user.locale laptop
+ANSWER_KEYS=(source host newHost.name newHost.from user.username user.name user.timeZone user.locale laptop lowMemory
     keyboard.layout keyboard.variant keyboard.model keyboard.console ssh ageKey disk smallDisk failingDisk
     password rootPassword luksPassphrase buildElsewhere full reboot)
 
@@ -329,6 +335,20 @@ rx_bytes() {
 }
 
 # Memory still available (MemAvailable), in MiB.
+# How much memory the machine has, and under how much a new machine is
+# offered the low-end settings (lowMemory): 4 GB shows as a little under
+# 4096 MiB, less still with graphics that take theirs from it; 8 GB as
+# 7600 or so.
+total_mib() {
+    awk '/^MemTotal:/ { print int($2 / 1024); found = 1 } END { if (!found) print 0 }' /proc/meminfo 2>/dev/null || echo 0
+}
+LOW_MEMORY_BELOW_MIB=6144
+low_memory_here() {
+    local total
+    total=$(total_mib)
+    ((total > 0 && total < LOW_MEMORY_BELOW_MIB))
+}
+
 free_mib() { awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null || echo 0; }
 
 # 75 -> "1m15s".
@@ -1238,6 +1258,21 @@ set_host_line() {
     sed -i -E "s|^([[:space:]]*$name = ).*;([[:space:]]*)$|\1$value;\2|" "$file"
 }
 
+# set_host_setting NAME VALUE — set_host_line for a setting a machine's file
+# may leave to the OS's default (lowMemory): where it has no such line, one
+# is added under isLaptop's.
+set_host_setting() {
+    local name=$1 value=$2 file lines
+    file=$(host_file)
+    if grep -qE "^[[:space:]]*$name = .*;[[:space:]]*$" "$file"; then
+        set_host_line "$name" "$value"
+        return
+    fi
+    lines=$(grep -cE '^[[:space:]]*isLaptop = .*;[[:space:]]*$' "$file") || true
+    [[ $lines == 1 ]] || die "hosts/$HOST/variables.nix has no one-line 'isLaptop = ...;' entry to add '$name = $value;' under; set it there by hand."
+    sed -i -E "s|^([[:space:]]*)isLaptop = .*;[[:space:]]*$|&\\n\\1$name = $value;|" "$file"
+}
+
 # pin_host_key — makes the new system's SSH host key now, instead of
 # leaving it to sshd's first start, and pins it as the machine's
 # sshHostKey: what logs in to it checks it by that key
@@ -1602,15 +1637,35 @@ choose_user() {
     ok "hosts/$HOST/user.json: $USERNAME ($FULL_NAME), $TIME_ZONE, $LOCALE."
 }
 
-# Asks whether it's a laptop, and brings the machine's cpu, vendor, gpus and
-# NVIDIA bus IDs in line with the hardware that's actually here.
+# Asks whether it's a laptop and whether it's a low-end machine, and brings
+# the machine's cpu, vendor, gpus and NVIDIA bus IDs in line with the
+# hardware that's actually here.
 check_machine() {
-    local laptop answer=n cpu maker wanted wanted_from gpus nix_list ids vendor missing=''
+    local laptop answer=n cpu maker wanted wanted_from gpus nix_list ids vendor missing='' low says
     if ((DETECTED_LAPTOP)); then answer=y; fi
     if Q=laptop confirm "Is this machine a laptop?" "$answer"; then laptop=true; else laptop=false; fi
     if [[ $(host_eval 'if v.isLaptop then "true" else "false"') != "$laptop" ]]; then
         set_host_line isLaptop "$laptop"
         ok "hosts/$HOST: isLaptop = $laptop."
+    fi
+
+    # A low-end machine (lowMemory, docs/machines.md). The answer offered
+    # is what the machine's settings say; a new machine's are a copy of
+    # another's, so there it's what this one's memory says.
+    says=$(host_eval 'if v.lowMemory or false then "true" else "false"') || says=false
+    answer=n
+    if ((NEW_HOST)); then
+        if low_memory_here; then answer=y; fi
+    elif [[ $says == true ]]; then
+        answer=y
+    fi
+    info "A low-end machine (4 GB of memory or so, or slow graphics) can be set up to run lighter: no animations, blur, shadows or transparency, and memory settings that keep it responsive. It looks plainer. This one has $(($(total_mib) / 1024)) GB."
+    if Q=lowMemory confirm "Set it up as a low-end machine?" "$answer"; then low=true; else low=false; fi
+    if [[ $says != "$low" ]]; then
+        set_host_setting lowMemory "$low"
+        [[ $(host_eval 'if v.lowMemory or false then "true" else "false"') == "$low" ]] \
+            || die "hosts/$HOST/variables.nix still doesn't say lowMemory = $low; set it there by hand."
+        ok "hosts/$HOST: lowMemory = $low."
     fi
 
     cpu=$(host_eval v.cpu) || cpu=''
@@ -3292,7 +3347,7 @@ describe() {
     local name host row disk size model tran hotplug mounts module dep bytes
     local all_hosts='[]' all_disks='[]' all_modules='[]' locked='[]' best='' best_score=-1 score facts standard
     # What a machine says about itself.
-    local about='builtins.toJSON { inherit (v) isLaptop cpu gpus username userDescription timeZone defaultLocale disk disabledModules consoleKeyMap keyboardLayout keyboardVariant keyboardModel sshAuthorizedKeys; }'
+    local about='builtins.toJSON { lowMemory = v.lowMemory or false; inherit (v) isLaptop cpu gpus username userDescription timeZone defaultLocale disk disabledModules consoleKeyMap keyboardLayout keyboardVariant keyboardModel sshAuthorizedKeys; }'
     command -v jq >/dev/null || die "--describe needs jq, which this system doesn't have (the SuccubiOS ISOs do)."
     exec 3>&1 >&2
 
@@ -3363,7 +3418,7 @@ describe() {
         --argjson uefi "$uefi" --argjson online "$online" \
         --argjson stick "$([[ -e $STICK_MARK ]] && echo true || echo false)" \
         --argjson coreInstall "$(core_install && echo true || echo false)" \
-        --argjson ramMib "$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)" \
+        --argjson ramMib "$(total_mib)" --argjson lowMemorySuggested "$(low_memory_here && echo true || echo false)" \
         --argjson laptop "$( ((DETECTED_LAPTOP)) && echo true || echo false)" \
         --arg cpu "$DETECTED_CPU" --argjson gpus "$gpus" --argjson gpuBusIds "$buses" --arg maker "$DETECTED_MAKER" \
         --arg suggested "$best" --argjson hosts "$all_hosts" --argjson modules "$all_modules" --argjson locked "$locked" \
@@ -3372,7 +3427,7 @@ describe() {
         --arg tokens "$PERSONAL_FOUND" \
         --argjson timeZones "$(zones | jq -Rnc '[inputs]')" --argjson locales "$(locales | jq -Rnc '[inputs]')" \
         '{ source: $source, sourceDetails: $sourceDetails, newConfig: $newConfig, uefi: $uefi, online: $online, stick: $stick, coreInstall: $coreInstall,
-           ramMib: $ramMib,
+           ramMib: $ramMib, lowMemorySuggested: $lowMemorySuggested,
            hardware: { laptop: $laptop, cpu: $cpu, gpus: $gpus, gpuBusIds: $gpuBusIds, maker: $maker },
            suggestedHost: $suggested, hosts: $hosts, standard: $standard, modules: $modules, lockedModules: $locked, disks: $disks,
            needsAgeKey: $needsAgeKey, ageKeyFrom: $ageKeyFrom, tokens: $tokens, timeZones: $timeZones, locales: $locales }' >&3

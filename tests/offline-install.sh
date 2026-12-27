@@ -24,6 +24,12 @@
 # with wallpapers does: whatever a machine's variables are built into has
 # to build from what the stick holds.
 #
+# And each machine comes twice: once as hosts/ has it, and once with the
+# installer's low-end choice the other way (lowMemory, which whoever
+# installs is asked about whatever the machine it's copied from says):
+# the low-end desktop and the laptop that isn't one are machines no
+# example is.
+#
 # What it catches: a package the install would have to download because
 # the ISO only held what the OS's own machines use (the partitioning
 # script wanted ZFS's tools, which a live session without ZFS didn't
@@ -83,10 +89,11 @@ declare -F own_inputs_locked >/dev/null || { echo "!! fresh-install.sh has no ow
 own_inputs_locked "$work/os.lock" "$work/own.lock" >"$work/strangers/flake.lock"
 
 strangers=()
-for host in "$repo"/hosts/*/; do
-    host=$(basename "$host")
-    [[ -f $repo/hosts/$host/variables.nix && -f $repo/hosts/$host/hardware-configuration.nix ]] || continue
-    stranger=stranger-$host
+# make_stranger HOST as-it-is|the-other-way: someone else's machine that
+# started as HOST, low-end as HOST is or the other way.
+make_stranger() {
+    local host=$1 lowend=$2 stranger=stranger-$1 was now
+    [[ $lowend == as-it-is ]] || stranger+=-low-end-$lowend
     mkdir "$work/strangers/hosts/$stranger"
     # What an install changes: the disk and the keyboard here, who it's
     # for in user.json, and the hardware scan. And one thing a config
@@ -97,6 +104,18 @@ for host in "$repo"/hosts/*/; do
         -e '0,/^\{$/s|^\{$|{\n  defaultWallpaper = "theirs.jpg";|' \
         "$repo/hosts/$host/variables.nix" >"$work/strangers/hosts/$stranger/variables.nix"
     grep -q 'defaultWallpaper = "theirs.jpg";' "$work/strangers/hosts/$stranger/variables.nix" || { echo "!! $host's variables.nix has no opening line to name a wallpaper after." >&2; exit 1; }
+    if [[ $lowend == the-other-way ]]; then
+        was=$(sed -nE 's#^ *lowMemory = (true|false);$#\1#p' "$repo/hosts/$host/variables.nix")
+        case $was in
+            true) now=false ;;
+            false) now=true ;;
+            *)
+                echo "!! $host's variables.nix has no lowMemory line to turn the other way." >&2
+                exit 1
+                ;;
+        esac
+        sed -i -E "s#^( *lowMemory = )$was;#\\1$now;#" "$work/strangers/hosts/$stranger/variables.nix"
+    fi
     cat >"$work/strangers/hosts/$stranger/user.json" <<'JSON'
 { "username": "someone", "userDescription": "Someone Else", "timeZone": "Europe/Lisbon", "defaultLocale": "pt_PT.UTF-8" }
 JSON
@@ -114,6 +133,12 @@ JSON
 }
 NIX
     strangers+=("$stranger")
+}
+for host in "$repo"/hosts/*/; do
+    host=$(basename "$host")
+    [[ -f $repo/hosts/$host/variables.nix && -f $repo/hosts/$host/hardware-configuration.nix ]] || continue
+    make_stranger "$host" as-it-is
+    make_stranger "$host" the-other-way
 done
 ((${#strangers[@]})) || { echo "!! No machine in hosts/ to start from." >&2; exit 1; }
 

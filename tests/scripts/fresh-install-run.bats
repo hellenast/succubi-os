@@ -30,9 +30,10 @@ install_run() {
 }
 
 # What's typed in a plain install of `desk`: installed for the user in
-# user.json; not a laptop; remote access kept; Enter through the module
-# picker's five groups; the password, twice; the same for root; YES; reboot.
-plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
+# user.json; not a laptop; not a low-end machine; remote access kept; Enter
+# through the module picker's five groups; the password, twice; the same
+# for root; YES; reboot.
+plain=$'\n\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
 
 @test "a whole install: from the stick to the reboot" {
     mkdir "$T/stick/personal-secrets"
@@ -75,9 +76,9 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     rm -r "$T/stick"
     mkdir "$T/stick"
     # The machine's name; no to "is that who it's for", then the four of
-    # them; not a laptop; Enter through the module picker's groups; the
-    # password, twice; the same for root; YES; reboot.
-    INSTALLED_USER=maria ANSWERS=$'box\nn\nmaria\nMaria Silva\nAmerica/Sao_Paulo\npt_BR\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n' \
+    # them; not a laptop; not a low-end machine; Enter through the module
+    # picker's groups; the password, twice; the same for root; YES; reboot.
+    INSTALLED_USER=maria ANSWERS=$'box\nn\nmaria\nMaria Silva\nAmerica/Sao_Paulo\npt_BR\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n' \
         install_run --disk "$D/vda"
     [ "$status" -eq 0 ]
     [[ $output == *"No config repo on the drives: starting a new one, for a new machine."* ]]
@@ -125,7 +126,7 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     # ... the passwords: one for the user, no to "the same for root", one
     # for root. The evaluation fails: yes to changing the modules, Enter
     # through the groups again. Then YES, and no reboot.
-    ANSWERS=$'\n\n\n\n\n\n\n\n\nuser-pw\nuser-pw\nn\nroot-pw\nroot-pw\n\n\n\n\n\n\nYES\nn\n' \
+    ANSWERS=$'\n\n\n\n\n\n\n\n\n\nuser-pw\nuser-pw\nn\nroot-pw\nroot-pw\n\n\n\n\n\n\nYES\nn\n' \
         install_run --full --host desk --disk "$D/vda" "$T/stick"
     [ "$status" -eq 0 ]
     [[ $output == *"Installing without system/secrets.nix and the modules that need it."* ]]
@@ -139,14 +140,14 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
 
 @test "a whole install: a configuration that doesn't evaluate can be given up on, with nothing written" {
     fails nix-toplevel 1
-    ANSWERS=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nn\n' install_run --full --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick"
+    ANSWERS=$'\n\n\n\n\n\n\n\n\nsecret\nsecret\n\nn\n' install_run --full --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick"
     [ "$status" -eq 1 ]
     [[ $output == *"Aborted: the configuration doesn't evaluate. The patched copy is in $W/config."* ]]
     [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "a dry run: every question and check, then it stops before the disk" {
-    FAKE_EUID=1000 TMPDIR=$T ANSWERS=$'\n\n\n\n\n\n\n\n\n' install_run --dry-run --host desk --age-key "$T/age-key.txt" "$T/stick"
+    FAKE_EUID=1000 TMPDIR=$T ANSWERS=$'\n\n\n\n\n\n\n\n\n\n' install_run --dry-run --host desk --age-key "$T/age-key.txt" "$T/stick"
     [ "$status" -eq 0 ]
     [[ $output == *"Dry run: it stops before touching any disk."* ]]
     [[ $output == *"It evaluates"* ]]

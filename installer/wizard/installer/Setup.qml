@@ -39,6 +39,8 @@ Singleton {
     property bool newMachine
     property string newName
     property bool laptop
+    // A low-end machine: the machine's lowMemory (docs/machines.md).
+    property bool lowEnd
 
     property string username
     property string fullName
@@ -157,6 +159,9 @@ Singleton {
             return;
         host = name;
         laptop = newMachine ? info.hardware.laptop : h.isLaptop;
+        // A machine of the config says for itself; a new one starts by
+        // how much memory this computer has.
+        lowEnd = newMachine ? info.lowMemorySuggested : h.lowMemory;
         username = name ? h.username : "";
         fullName = name ? h.userDescription : "";
         timeZone = h.timeZone;
@@ -258,6 +263,7 @@ Singleton {
         // readable file").
         const a = {
             laptop: laptop,
+            lowMemory: lowEnd,
             ssh: ssh,
             disk: disk,
             // The disk page already showed what's wrong with the disk

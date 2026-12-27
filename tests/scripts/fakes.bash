@@ -231,6 +231,7 @@ nix_host_eval() {
     case $expr in
         'toString v.isLaptop') [[ $laptop != true ]] || printf 1 ;;
         'if v.isLaptop then "true" else "false"') printf '%s' "$laptop" ;;
+        'if v.lowMemory or false then "true" else "false"') printf '%s' "$(nix_variable lowMemory || echo false)" ;;
         v.cpu) printf '%s' "$(nix_string cpu)" ;;
         'v.vendor or ""') printf '%s' "$(nix_string vendor || true)" ;;
         v.consoleKeyMap) printf '%s' "$(nix_string consoleKeyMap)" ;;
@@ -261,7 +262,7 @@ nix_host_eval() {
         v.keyboardLayout | v.keyboardVariant | v.keyboardModel) printf '%s' "$(nix_string "${expr#v.}" || true)" ;;
         'builtins.toJSON {'*)
             # --describe's question: the machine as one JSON object.
-            jq -cn --argjson isLaptop "$laptop" --arg cpu "$(nix_string cpu)" --arg disk "$(nix_string disk)" \
+            jq -cn --argjson isLaptop "$laptop" --argjson lowMemory "$(nix_variable lowMemory || echo false)" --arg cpu "$(nix_string cpu)" --arg disk "$(nix_string disk)" \
                 --arg gpus "$(nix_list gpus)" --arg disabledModules "$(nix_host_eval "$1" "$2" "$3" v.disabledModules)" \
                 --arg keys "$(nix_list sshAuthorizedKeys)" --arg username "$(nix_string username)" \
                 --arg userDescription "$(nix_string userDescription)" --arg timeZone "$(nix_string timeZone)" \
@@ -269,7 +270,7 @@ nix_host_eval() {
                 --arg keyboardLayout "$(nix_string keyboardLayout)" --arg keyboardVariant "$(nix_string keyboardVariant || true)" \
                 --arg keyboardModel "$(nix_string keyboardModel || true)" \
                 'def lines: split("\n") | map(select(. != ""));
-                 { $isLaptop, $cpu, gpus: ($gpus | lines), $username, $userDescription, $timeZone, $defaultLocale, $disk,
+                 { $lowMemory, $isLaptop, $cpu, gpus: ($gpus | lines), $username, $userDescription, $timeZone, $defaultLocale, $disk,
                    disabledModules: ($disabledModules | lines), $consoleKeyMap, $keyboardLayout, $keyboardVariant,
                    $keyboardModel, sshAuthorizedKeys: ($keys | lines) }'
             ;;

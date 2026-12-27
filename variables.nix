@@ -59,7 +59,9 @@
   # and earlyoom stepping in sooner (system/memory.nix), and Hyprland as the shell's game mode sets it: no
   # animations, blur, shadows, gaps or rounding, and near-opaque windows
   # since there's no blur behind them (home/hyprland.nix). Off
-  # unless the machine turns it on in its own variables.nix.
+  # unless the machine turns it on in its own variables.nix, which is
+  # what the installer's "Low-end PC" does (it suggests it for a
+  # computer with under 6 GB).
   lowMemory = false;
 
   # --- Working on the OS ---

@@ -1,0 +1,17 @@
+#!/bin/sh
+# In place of `sudo fresh-install` for the install window's test
+# (tests/install-window.nix): it describes the computer the test made up
+# and, told to install, keeps the answers it was given and says it's done.
+case "$1" in
+--describe)
+    cat "$DESCRIBED"
+    ;;
+--answers)
+    cp "$2" "$ANSWERED"
+    echo "==> Nothing to install: this is the window's test."
+    ;;
+*)
+    echo "!!  The window's test knows no $1." >&2
+    exit 1
+    ;;
+esac

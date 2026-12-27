@@ -22,6 +22,11 @@
   # sets this to the disk picked during the install.
   disk = "/dev/disk/by-id/example-laptop-nvidia";
 
+  # --- Memory ---
+  # A low-end machine (4 GiB of RAM or so): variables.nix has what that
+  # changes. fresh-install.sh asks, and sets this.
+  lowMemory = false;
+
   # --- SSH host key ---
   # The machine's SSH host key (/etc/ssh/ssh_host_ed25519_key.pub), for
   # the machines that log in to it to check it by (system/ssh.nix).

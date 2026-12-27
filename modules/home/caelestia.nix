@@ -118,6 +118,69 @@ let
   # shell's log for lines that fail so.)
   panelsStill = if lowMemory then "true" else "RuntimeState.gameMode";
 
+  # The shell's C++ plugin, where every animation's length comes from: a
+  # token times the animation scale of the settings. Game mode has to stop
+  # them all, as lowMemory does by starting with that scale at 0, but
+  # without touching the setting, which the shell would write to
+  # shell.json for good. So the lengths get a hold of their own:
+  # setStill(true) makes each read 0 (and effectiveScale, for the few
+  # places that multiply a length of their own by the scale), setStill(false)
+  # gives them back. One hold for every screen's copy of the lengths.
+  # home/caelestia-game-mode/StillAnims.qml sets it from game mode.
+  #
+  # Before this, game mode zeroed the three components most animations go
+  # through, one file at a time; whatever gave an animation a length of its
+  # own kept moving (a button's ripple, the switches, the launcher's list,
+  # a notification coming in, the lock screen, the settings' pages), which
+  # a lowMemory machine never showed.
+  stillPlugin = plugin: plugin.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.hpp \
+        --replace-fail 'class AnimDurations : public settings::ObjectNode {' 'class AnimStill : public QObject {
+          Q_OBJECT
+
+      public:
+          static AnimStill* instance() {
+              static AnimStill self;
+              return &self;
+          }
+
+          bool still = false;
+
+      Q_SIGNALS:
+          void changed();
+      };
+
+      class AnimDurations : public settings::ObjectNode {' \
+        --replace-fail '    Q_PROPERTY(int expressiveSlowEffects READ expressiveSlowEffects NOTIFY valuesChanged)' '    Q_PROPERTY(int expressiveSlowEffects READ expressiveSlowEffects NOTIFY valuesChanged)
+          Q_PROPERTY(qreal effectiveScale READ effectiveScale NOTIFY valuesChanged)' \
+        --replace-fail '    void bindTokens(AnimDurationTokens* tokens);' '    void bindTokens(AnimDurationTokens* tokens);
+
+          [[nodiscard]] qreal effectiveScale() const;
+          Q_INVOKABLE void setStill(bool still);'
+      substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.cpp \
+        --replace-fail 'void AnimDurations::bindTokens(AnimDurationTokens* tokens) {' 'qreal AnimDurations::effectiveScale() const {
+          return AnimStill::instance()->still ? 0 : m_scale;
+      }
+
+      void AnimDurations::setStill(bool still) {
+          auto* const hold = AnimStill::instance();
+          if (hold->still == still)
+              return;
+          hold->still = still;
+          Q_EMIT hold->changed();
+      }
+
+      void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
+          connect(AnimStill::instance(), &AnimStill::changed, this, &AnimDurations::valuesChanged, Qt::UniqueConnection);'
+      # The ten lengths, each a token times the scale: times the scale
+      # in effect.
+      sed -i '/^void AnimDurations::bindTokens/,$ s/ \* m_scale)/ * effectiveScale())/' plugin/src/Caelestia/Config/appearanceconfig.cpp
+      [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 10 ] \
+        || { echo "appearanceconfig.cpp: the animation lengths aren't the ten this patch knows" >&2; exit 1; }
+    '';
+  });
+
   # The same condition for the shell's transparency, off wherever blur is
   # (see the Colours.qml patch below).
   shellOpaque = gifsOff;
@@ -281,6 +344,13 @@ in
       package = (inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.override {
         caelestia-cli = caelestiaCli;
       }).overrideAttrs (old: {
+        # The plugin with game mode's hold on the animations (stillPlugin,
+        # above), in place of the shell's own: among what it's built
+        # with, and as what else asks the package for (the install
+        # window, installer/wizard).
+        buildInputs = map (input: if input == old.passthru.plugin then stillPlugin input else input) old.buildInputs;
+        passthru = old.passthru // { plugin = stillPlugin old.passthru.plugin; };
+
         postPatch = (old.postPatch or "") + ''
           substituteInPlace daemons/IdleMonitors.qml \
             --replace-fail 'import Caelestia.Services' 'import Caelestia.Services
@@ -363,49 +433,26 @@ in
             --replace-fail 'deformScale: (deformAmount * Config.appearance.deformScale) / 10000' 'deformScale: ${panelsStill} ? 0 : (deformAmount * Config.appearance.deformScale) / 10000'
 
           # Game mode turns Hyprland's animations off; this does the same
-          # for the shell's own. Nearly all of them (500+) go through three
-          # shared components, Anim, CAnim and AnchorAnim, whose duration
-          # becomes 0 while it's on: drawers, popouts and the rest still
-          # open and close, just at once. The bar's popouts size
-          # themselves with a length of their own (Wrapper/ClipWrapper),
-          # zeroed the same way, as is the utilities panel's. Left alone: the few with a fixed duration
-          # (keyboard-layout popout, the nexus logo, loading spinners),
-          # and the config's duration scale, which the shell would save
-          # to shell.json. Imported as CState: Wrapper.qml uses QtQuick's
-          # State type, which a `State` alias would hide.
-          for f in components/Anim.qml components/AnchorAnim.qml; do
+          # for the shell's own, all of them: every length the shell takes
+          # from its tokens reads 0 while it's on (stillPlugin, above, and
+          # the daemon that tells it when), so drawers, popouts and the
+          # rest still open and close, just at once. The few places that
+          # multiply a length of their own by the animation scale ask for
+          # the scale in effect. Left alone: the few with a fixed length
+          # (the keyboard-layout popout, loading spinners).
+          cp ${./caelestia-game-mode/StillAnims.qml} daemons/StillAnims.qml
+          substituteInPlace shell.qml \
+            --replace-fail '    GameMode {}' '    GameMode {}
+              StillAnims {}'
+          for f in components/controls/CircularIndicator.qml components/widgets/WallpaperImpl.qml \
+              modules/bar/components/workspaces/Workspace.qml modules/lock/center/InputField.qml; do
             substituteInPlace $f \
-              --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
-          import Caelestia.State as CState' \
-              --replace-fail '    duration: {' '    duration: {
-                  if (CState.RuntimeState.gameMode)
-                      return 0;'
+              --replace-fail 'Tokens.anim.durations.scale' 'Tokens.anim.durations.effectiveScale'
           done
-          substituteInPlace components/CAnim.qml \
-            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
-          import Caelestia.State as CState' \
-            --replace-fail 'duration: Tokens' 'duration: CState.RuntimeState.gameMode ? 0 : Tokens'
-          substituteInPlace modules/bar/popouts/Wrapper.qml \
-            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
-          import Caelestia.State as CState' \
-            --replace-fail 'duration: root.animLength' 'duration: CState.RuntimeState.gameMode ? 0 : root.animLength'
-          substituteInPlace modules/bar/popouts/ClipWrapper.qml \
-            --replace-fail 'import Quickshell
-          import qs.components' 'import Quickshell
-          import Caelestia.State as CState
-          import qs.components' \
-            --replace-fail 'duration: content.animLength' 'duration: CState.RuntimeState.gameMode ? 0 : content.animLength'
-          # The utilities panel widens to sit under the sidebar when that
-          # opens, with a length of its own too (twice: there and back).
-          substituteInPlace modules/utilities/Wrapper.qml \
-            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
-          import Caelestia.State as CState' \
-            --replace-fail 'duration: Tokens.anim.durations.expressiveDefaultSpatial / 2
-                          easing: Tokens.anim.standardAccel' 'duration: CState.RuntimeState.gameMode ? 0 : Tokens.anim.durations.expressiveDefaultSpatial / 2
-                          easing: Tokens.anim.standardAccel' \
-            --replace-fail 'duration: Tokens.anim.durations.expressiveDefaultSpatial / 2
-                          easing: Tokens.anim.standardDecel' 'duration: CState.RuntimeState.gameMode ? 0 : Tokens.anim.durations.expressiveDefaultSpatial / 2
-                          easing: Tokens.anim.standardDecel'
+          if grep -rn 'anim\.durations\.scale' --include='*.qml' components modules services daemons | grep -v 'modules/nexus/'; then
+            echo "The lines above still multiply by the animation scale as set, not as in effect (game mode)." >&2
+            exit 1
+          fi
 
           # The power menu's and the media player's GIFs (caelestia-gifs/)
           # gone in game mode, and always with lowMemory: not loaded at all,

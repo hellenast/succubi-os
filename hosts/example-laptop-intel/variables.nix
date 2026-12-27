@@ -23,7 +23,8 @@
   disk = "/dev/disk/by-id/example-laptop-intel";
 
   # --- Memory ---
-  # Little RAM, 4 GiB or so: variables.nix has what that changes.
+  # A low-end machine (4 GiB of RAM or so): variables.nix has what that
+  # changes. fresh-install.sh asks, and sets this.
   lowMemory = true;
 
   # --- SSH host key ---

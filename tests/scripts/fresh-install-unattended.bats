@@ -139,6 +139,65 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [[ $(calls '^nix build .*#coreSystems') == *'#coreSystems."kitchen"'* ]]
 }
 
+@test "--answers: a low-end machine, or not, as the answers say; left out, as the machine's settings do" {
+    answers '{ "lowMemory": true }'
+    unattended --answers "$T/answers.json"
+    [ "$status" -eq 0 ]
+    [[ $output == *"hosts/desk: lowMemory = true."* ]]
+    v=$TARGET/home/tester/.succubi-os/hosts/desk/variables.nix
+    [ "$(grep -c 'lowMemory = ' "$v")" = 1 ]
+    # Under the line that says whether it's a laptop, indented like it.
+    grep -A 1 'isLaptop = ' "$v" | grep -qxF '  lowMemory = true;'
+
+    # A machine that says so itself keeps it with nothing said, and
+    # loses it when the answers say no.
+    for answer in '{}' '{ "lowMemory": false }'; do
+        rm -rf "$LOG/calls" "$TARGET" "$W"
+        mkdir -p "$TARGET"
+        : >"$T/mounts"
+        sed -i 's/^  isLaptop = .*/&\n  lowMemory = true;/' "$T/stick/succubi-os/hosts/desk/variables.nix"
+        answers "$answer"
+        unattended --answers "$T/answers.json"
+        [ "$status" -eq 0 ]
+        if [ "$answer" = '{}' ]; then
+            [[ $output != *"hosts/desk: lowMemory"* ]]
+            grep -qxF '  lowMemory = true;' "$v"
+        else
+            [[ $output == *"hosts/desk: lowMemory = false."* ]]
+            grep -qxF '  lowMemory = false;' "$v"
+        fi
+        [ "$(grep -c 'lowMemory = ' "$v")" = 1 ]
+        git -C "$T/stick/succubi-os" checkout -q -- hosts/desk/variables.nix 2>/dev/null || sed -i '/^  lowMemory = /d' "$T/stick/succubi-os/hosts/desk/variables.nix"
+    done
+}
+
+@test "--describe: a computer with little memory is one the low-end settings are suggested for" {
+    printf 'MemTotal:        3906250 kB\nMemAvailable:   2000000 kB\n' >"$ROOTFS/proc/meminfo"
+    sed -i 's/^  isLaptop = .*/&\n  lowMemory = true;/' "$T/stick/succubi-os/hosts/lap/variables.nix"
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    d() { jq -r "$1" <<<"$output"; }
+    [ "$(d '[.ramMib, .lowMemorySuggested] | join(" ")')" = '3814 true' ]
+    [ "$(d '[.hosts[] | "\(.name)=\(.lowMemory)"] | join(" ")')" = 'desk=false lap=true' ]
+}
+
+@test "--describe: the low-end settings are suggested under 6 GB, not at it, and not when the memory can't be told" {
+    d() { jq -c '[.ramMib, .lowMemorySuggested]' <<<"$output"; }
+    printf 'MemTotal:        6290432 kB\n' >"$ROOTFS/proc/meminfo"
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    [ "$(d)" = '[6143,true]' ]
+    printf 'MemTotal:        6291456 kB\n' >"$ROOTFS/proc/meminfo"
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    [ "$(d)" = '[6144,false]' ]
+    # A kernel that says nothing of it: 0, which is no small memory.
+    printf 'MemAvailable:   2000000 kB\n' >"$ROOTFS/proc/meminfo"
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    [ "$(d)" = '[0,false]' ]
+}
+
 @test "--answers: a new machine's name that can't be a hostname stops it" {
     answers '{ "host": null, "newHost": { "name": "My PC", "from": "lap" } }'
     unattended --answers "$T/answers.json"
@@ -409,7 +468,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
 # --- the core install, asked for at the terminal ---------------------------
 
 @test "at the terminal too: a repo with a core installs it first, and --full doesn't" {
-    plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\nn\n'
+    plain=$'\n\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\nn\n'
     FAKE_TTY=1 PATH="$STUBS:$PATH" run bash "$INSTALLER" --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick" <<<"$plain"
     [ "$status" -eq 0 ]
     [ "$(calls '^(nix build .*#coreSystems|nixos-install)' | cut -d' ' -f1-2)" = $'nix build\nnixos-install --system' ]
@@ -473,7 +532,9 @@ NIX
     d() { jq -r "$1" <<<"$output"; }
     [ "$(d .source)" = "$T/stick/succubi-os" ]
     [ "$(d '[.uefi, .online, .stick, .coreInstall] | join(" ")')" = 'true true false true' ]
-    [ "$(d .ramMib)" = 32768 ]
+    [ "$(d '[.ramMib, .lowMemorySuggested] | join(" ")')" = '32768 false' ]
+    # Whether each machine is a low-end one, and the OS's standard one.
+    [ "$(d '[.hosts[].lowMemory, .standard.lowMemory] | join(" ")')" = 'false false false' ]
     [ "$(d '.hardware | [.laptop, .cpu] | join(" ")')" = 'false amd' ]
     [ "$(d '.hosts | map(.name) | join(" ")')" = 'desk lap' ]
     [ "$(d .suggestedHost)" = desk ]
@@ -491,6 +552,15 @@ NIX
     # What a new machine starts from when it's no copy of those.
     [ "$(d '.standard | [.isLaptop, .cpu, .keyboardLayout, .username, .timeZone] | join(" ")')" = 'false amd us user Etc/UTC' ]
     [ "$(d '.standard.disabledModules | join(" ")')" = 'system/secrets.nix network/protonvpn.nix gaming/vr.nix' ]
+}
+
+@test "--describe: the computer the install window's test makes up has the fields a real one is described with" {
+    describe_run "$T/stick"
+    [ "$status" -eq 0 ]
+    # The names of what's said, about the computer and about each thing
+    # on its lists.
+    fields='[keys, (.hardware | keys), (.hosts[0] | keys), (.standard | keys), (.modules[0] | keys), (.disks[0] | keys)]'
+    [ "$(jq -c "$fields" <<<"$output")" = "$(jq -c "$fields" "$WINDOW_DESCRIBED")" ]
 }
 
 @test "--describe: with no config on the drives: a new one, no machines, and no secrets to have a key for" {

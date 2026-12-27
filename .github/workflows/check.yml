@@ -474,6 +474,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.tray-menu
 
+      # Game mode stops every animation of the shell's, and gives them
+      # back (tests/game-mode-animations.nix). Here for the same reason.
+      - name: Test game mode's animations
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
+
+      # The install window's switch for a low-end PC
+      # (tests/install-window.nix). Here because the window is built on
+      # the shell this job has just built.
+      - name: Test the install window
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.install-window
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

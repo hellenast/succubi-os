@@ -528,9 +528,69 @@ given_language() { sys "HOST=desk UNATTENDED=1; GIVEN[user.locale]=\$1; choose_u
 
 @test "check_machine: a machine that matches its hardware is left as it is" {
     before=$(variables desk)
-    ANSWERS='' detected 0 amd amd 'HOST=desk; check_machine'
+    ANSWERS=$'\n' detected 0 amd amd 'HOST=desk; check_machine'
     [ "$status" -eq 0 ]
     [ "$(variables desk)" = "$before" ]
+}
+
+# --- check_machine: a low-end machine --------------------------------------
+
+ram_kb() { printf 'MemTotal:       %s kB\nMemAvailable:   %s kB\n' "$1" "$1" >"$ROOTFS/proc/meminfo"; }
+
+@test "check_machine: set up as a low-end machine when asked for, in the machine's own settings" {
+    # Not a laptop; yes to the low-end settings.
+    ANSWERS=$'\ny\n' detected 0 amd amd 'HOST=desk; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output == *"A low-end machine (4 GB of memory or so, or slow graphics) can be set up to run lighter"*"This one has 32 GB."* ]]
+    [[ $output == *"hosts/desk: lowMemory = true."* ]]
+    # The machine's file had no such line: one under isLaptop's now.
+    [ "$(grep -c 'lowMemory = ' <(variables desk))" = 1 ]
+    grep -A 1 'isLaptop = ' <(variables desk) | grep -qxF '  lowMemory = true;'
+
+    # Asked again, what it says is the answer offered: Enter keeps it.
+    before=$(variables desk)
+    ANSWERS=$'\n\n' detected 0 amd amd 'HOST=desk; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output != *"hosts/desk: lowMemory"* ]]
+    [ "$(variables desk)" = "$before" ]
+
+    # And a no takes it off again, on the line it has now.
+    ANSWERS=$'\nn\n' detected 0 amd amd 'HOST=desk; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output == *"hosts/desk: lowMemory = false."* ]]
+    grep -qxF '  lowMemory = false;' <(variables desk)
+    [ "$(grep -c 'lowMemory = ' <(variables desk))" = 1 ]
+}
+
+@test "check_machine: a new machine is offered the low-end settings by its memory, not by the machine it was copied from" {
+    # 4 GB, as the kernel counts it, on a copy of a machine that isn't
+    # low-end: Enter takes them.
+    ram_kb 3906250
+    ANSWERS=$'\n\n' detected 0 amd amd 'HOST=desk NEW_HOST=1; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output == *"This one has 3 GB."* ]]
+    [[ $output == *"hosts/desk: lowMemory = true."* ]]
+
+    # 8 GB, on a copy of one that is: Enter leaves them out.
+    ram_kb 7812500
+    ANSWERS=$'\n\n' detected 0 amd amd 'HOST=desk NEW_HOST=1; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output == *"hosts/desk: lowMemory = false."* ]]
+
+    # A machine of the config's own, with as little memory, keeps what it
+    # says: its owner chose.
+    ram_kb 3906250
+    ANSWERS=$'\n\n' detected 0 amd amd 'HOST=desk; check_machine'
+    [ "$status" -eq 0 ]
+    [[ $output != *"hosts/desk: lowMemory"* ]]
+    grep -qxF '  lowMemory = false;' <(variables desk)
+}
+
+@test "set_host_setting: a setting the machine's file has no line for needs isLaptop's to go under" {
+    sed -i 's/^  isLaptop = \(.*\);$/  isLaptop =\n    \1;/' "$WORK/config/hosts/desk/variables.nix"
+    sys 'HOST=desk; set_host_setting lowMemory true'
+    [ "$status" -ne 0 ]
+    [[ $output == *"has no one-line 'isLaptop = ...;' entry to add 'lowMemory = true;' under; set it there by hand."* ]]
 }
 
 @test "check_machine: a desktop's settings on a laptop: laptop, CPU, maker and GPUs brought in line" {
@@ -554,8 +614,8 @@ given_language() { sys "HOST=desk UNATTENDED=1; GIVEN[user.locale]=\$1; choose_u
 
 @test "check_machine: each change can be declined" {
     before=$(variables desk)
-    # Not a laptop; no to the CPU and to the GPUs.
-    ANSWERS=$'n\nn\nn\n' detected 1 intel 'intel nvidia' 'HOST=desk; check_machine'
+    # Not a laptop, nor a low-end machine; no to the CPU and to the GPUs.
+    ANSWERS=$'n\n\nn\nn\n' detected 1 intel 'intel nvidia' 'HOST=desk; check_machine'
     [ "$status" -eq 0 ]
     [ "$(variables desk)" = "$before" ]
 }
@@ -569,14 +629,14 @@ given_language() { sys "HOST=desk UNATTENDED=1; GIVEN[user.locale]=\$1; choose_u
 }
 
 @test "check_machine: a laptop from a maker with no module, and one the firmware doesn't name" {
-    ANSWERS=$'\nn\n' sys 'DETECTED_LAPTOP=1 DETECTED_CPU=intel DETECTED_GPUS=intel DETECTED_MAKER=""; HOST=lap; check_machine'
+    ANSWERS=$'\n\nn\n' sys 'DETECTED_LAPTOP=1 DETECTED_CPU=intel DETECTED_GPUS=intel DETECTED_MAKER=""; HOST=lap; check_machine'
     [[ $output == *"says vendor = \"asus\", but this laptop's maker is unknown."* ]]
     grep -qF 'vendor = "asus";' <(variables lap)
 }
 
 @test "check_machine: NVIDIA PRIME with a card whose address wasn't found" {
     sed -i 's/gpus = .*/gpus = [ "amd" "nvidia" ];/' "$WORK/config/hosts/desk/variables.nix"
-    ANSWERS='' sys 'DETECTED_CPU=amd DETECTED_GPUS="amd nvidia" DETECTED_BUS_IDS=([nvidia]=PCI:1:0:0); HOST=desk; check_machine'
+    ANSWERS=$'\n' sys 'DETECTED_CPU=amd DETECTED_GPUS="amd nvidia" DETECTED_BUS_IDS=([nvidia]=PCI:1:0:0); HOST=desk; check_machine'
     [ "$status" -eq 0 ]
     [[ $output == *"No PCI address found for: amd. Set gpuBusIds in hosts/desk/variables.nix by hand"* ]]
     grep -qF 'gpuBusIds = { };' <(variables desk)
