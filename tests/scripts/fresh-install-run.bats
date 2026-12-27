@@ -56,7 +56,7 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     [[ $output == *"Take the USB stick(s) out once the screen goes dark."* ]]
 
     # In order: the wipe, the install, the passwords, the reboot.
-    [ "$(calls '^(nix run|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'nix run\nnixos-install --flake\nchpasswd --root\nreboot ' ]
+    [ "$(calls '^(disko|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'disko --yes-wipe-all-disks\nnixos-install --flake\nchpasswd --root\nreboot ' ]
     [ "$(cat "$T/chpasswd")" = $'tester:hash-of-secret\nroot:hash-of-secret' ]
     [ "$(stat -c %a "$TARGET/var/lib/sops-nix/key.txt")" = 400 ]
     [ "$(cat "$TARGET/home/tester/.config/sops/incoming/env")" = 'TOKEN=abc' ]
@@ -87,8 +87,9 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     [[ $output == *"Age key   not needed"* ]]
     [[ $output != *"Remote access"* && $output != *"Without the age key"* ]]
     # The core now, built with the OS this installer is part of.
-    [[ $(calls '^nix build') == *"$W/config#coreSystems.\"box\""* ]]
-    [[ $(calls '^nix run') == "nix run path:$OS_DIR#disko -- "*" --flake $W/config#box" ]]
+    [[ $(calls '^nix build .*#coreSystems') == *"$W/config#coreSystems.\"box\""* ]]
+    [[ $(calls '^nix build .*#coreDiskSetup') == *"$W/config#coreDiskSetup.\"box\"" ]]
+    [ "$(calls '^disko')" = 'disko --yes-wipe-all-disks' ]
     n=$TARGET/home/maria/.succubi-os
     [ "$(git -C "$n" log --format=%s)" = 'box, as installed' ]
     [ -z "$(git -C "$n" status --porcelain)" ]
@@ -141,7 +142,7 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     ANSWERS=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nn\n' install_run --full --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick"
     [ "$status" -eq 1 ]
     [[ $output == *"Aborted: the configuration doesn't evaluate. The patched copy is in $W/config."* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "a dry run: every question and check, then it stops before the disk" {
@@ -151,7 +152,7 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     [[ $output == *"It evaluates"* ]]
     [[ $output == *"Stopped before touching any disk. The patched config is in $T/fresh-install."* ]]
     [[ $output != *"Password for"* ]]
-    [ -z "$(calls '^(nix run|nixos-install|mount|umount|chpasswd)')" ]
+    [ -z "$(calls '^(disko|nixos-install|mount|umount|chpasswd)')" ]
 }
 
 @test "--resume: an install stopped at nixos-install carries on, without questions or a wipe" {
@@ -165,7 +166,7 @@ plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\n\n'
     [ "$status" -eq 0 ]
     [[ $output == *"Resuming the install of desk on $D/vda"* ]]
     [[ $output == *"Set for tester and root."* ]]
-    [ -z "$(calls '^nix run')" ]
+    [ -z "$(calls '^disko')" ]
     [ "$(cat "$T/chpasswd")" = $'tester:hash-of-secret\nroot:hash-of-secret' ]
     [ "$(calls '^reboot')" = 'reboot ' ]
 }

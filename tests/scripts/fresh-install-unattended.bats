@@ -54,10 +54,10 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [[ $output == *"Ready: the new system starts at the next boot."* ]]
     # In order: the wipe, the core built into the new disk and installed
     # from there, the passwords. No reboot: whoever ran it does that.
-    [ "$(calls '^(nix run|nix build|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'nix run\nnix build\nnixos-install --system\nchpasswd --root' ]
-    [[ $(calls '^nix build') == *"--store $TARGET "*"$W/config#coreSystems.\"desk\""* ]]
+    [ "$(calls '^(disko|nix build .*#coreSystems|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'disko --yes-wipe-all-disks\nnix build\nnixos-install --system\nchpasswd --root' ]
+    [[ $(calls '^nix build .*#coreSystems') == *"--store $TARGET "*"$W/config#coreSystems.\"desk\""* ]]
     # Online, the live system is asked on top of the binary caches.
-    [[ $(calls '^nix build') == *"--extra-substituters auto?trusted=1"* ]]
+    [[ $(calls '^nix build .*#coreSystems') == *"--extra-substituters auto?trusted=1"* ]]
     [[ $(calls '^nixos-install') == "nixos-install --system /nix/store/core-system --root $TARGET "* ]]
     [ "$(cat "$T/chpasswd")" = $'tester:hash-of-secret\nroot:hash-of-secret' ]
     # The passwords don't outlive the run.
@@ -111,7 +111,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *'modules has "gaming/nope.nix", which isn'"'"'t a module of SuccubiOS'* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: for someone else, on another keyboard" {
@@ -136,21 +136,21 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     v=$TARGET/home/tester/.succubi-os/hosts/kitchen/variables.nix
     grep -qF 'isLaptop = false;' "$v"
     grep -qF 'keyboardLayout = "br";' "$v"
-    [[ $(calls '^nix build') == *'#coreSystems."kitchen"'* ]]
+    [[ $(calls '^nix build .*#coreSystems') == *'#coreSystems."kitchen"'* ]]
 }
 
 @test "--answers: a new machine's name that can't be a hostname stops it" {
     answers '{ "host": null, "newHost": { "name": "My PC", "from": "lap" } }'
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: without a disk it stops: nobody is there to pick one" {
     answers '{ "disk": null }'
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: without the disk's passphrase it stops before the wipe" {
@@ -158,7 +158,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *'The answers file has no "luksPassphrase" for the disk'* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: without a password it stops before the wipe" {
@@ -166,7 +166,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *'The answers file has no "password"'* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: a configuration that doesn't evaluate stops it, with nothing written" {
@@ -175,7 +175,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *"Aborted: the configuration doesn't evaluate"* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: an install that fails twice stops there" {
@@ -185,7 +185,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$status" -eq 1 ]
     # Once more by itself, as at the terminal (a download that dropped),
     # and then nobody is asked whether to go on trying.
-    [ "$(calls '^nix build' | wc -l)" -eq 2 ]
+    [ "$(calls '^nix build .*#coreSystems' | wc -l)" -eq 2 ]
     [ -z "$(calls '^(chpasswd|reboot)')" ]
     # The install window is told it can carry on from here.
     [[ $output == *$'\n@@resumable\n'* ]]
@@ -203,7 +203,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$status" -eq 0 ]
     [[ $output == *"Resuming the install of desk on $D/vda"* ]]
     [[ $output == *"Ready: the new system starts at the next boot."* ]]
-    [ "$(calls '^(nix run|nix build|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'nix build\nnixos-install --system\nchpasswd --root' ]
+    [ "$(calls '^(disko|nix build|nixos-install|chpasswd|reboot)' | cut -d' ' -f1-2)" = $'nix build\nnixos-install --system\nchpasswd --root' ]
 }
 
 @test "--answers: reboot: true restarts at the end" {
@@ -217,7 +217,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     answers '{ "full": true }'
     unattended --answers "$T/answers.json"
     [ "$status" -eq 0 ]
-    [ "$(calls '^(nix build|nixos-install)' | cut -d' ' -f1-2)" = 'nixos-install --flake' ]
+    [ "$(calls '^(nix build .*#coreSystems|nixos-install)' | cut -d' ' -f1-2)" = 'nixos-install --flake' ]
     [[ $output != *"after the first login"* ]]
 }
 
@@ -234,7 +234,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$status" -eq 0 ]
     [[ $output == *"Stopped before touching any disk."* ]]
     [ -e "$T/answers.json" ]
-    [ -z "$(calls '^(nix run|nixos-install|chpasswd)')" ]
+    [ -z "$(calls '^(disko|nixos-install|chpasswd)')" ]
 }
 
 @test "--answers: a dry run that names no disk skips the disk step" {
@@ -271,7 +271,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *"The answers file's \"user.username\" wasn't accepted (above), and nobody is here to ask."* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: a question that comes back a second time stops it" {
@@ -290,8 +290,8 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *"disko failed;"*"may be partly wiped. Running the install again starts over."* ]]
-    [ "$(calls '^nix run' | wc -l)" -eq 1 ]
-    [ -z "$(calls '^(nix build|nixos-install)')" ]
+    [ "$(calls '^disko' | wc -l)" -eq 1 ]
+    [ -z "$(calls '^(nix build .*#coreSystems|nixos-install)')" ]
 }
 
 @test "--answers: with no config on any drive, a new one: the machine named, from the OS's standard settings" {
@@ -310,7 +310,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     grep -qF "disk = \"$D/disk/by-id/virtio-DISK1\";" "$n/hosts/kitchen/variables.nix"
     [ "$(jq -r .username "$n/hosts/kitchen/user.json")" = maria ]
     [ "$(git -C "$n" log --format=%s)" = 'kitchen, as installed' ]
-    [[ $(calls '^nix build') == *'#coreSystems."kitchen"'* ]]
+    [[ $(calls '^nix build .*#coreSystems') == *'#coreSystems."kitchen"'* ]]
 }
 
 @test "--answers: a new config with no name for its machine stops before anything is touched" {
@@ -321,7 +321,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$status" -eq 1 ]
     [[ $output == *"Not a valid hostname."* ]]
     [[ $output == *'The answers file'"'"'s "newHost.name" wasn'"'"'t accepted (above), and nobody is here to ask.'* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "--answers: a new machine copied from one that isn't in the config stops it" {
@@ -356,7 +356,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     # marked as not worth fetching are copied too, not built again (that
     # had an offline install building bash from a source it couldn't get).
     local build
-    build=$(calls '^nix build')
+    build=$(calls '^nix build .*#coreSystems')
     [[ $build == *"--option substituters auto?trusted=1"* ]]
     [[ $build != *"--extra-substituters"* ]]
     [[ $build == *"--option substitute true"* ]]
@@ -372,7 +372,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *"Can't reach cache.nixos.org"* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "offline on the live stick with full: true: it stops, since that needs the downloads" {
@@ -381,7 +381,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     answers '{ "full": true }'
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "offline on the live stick, building elsewhere: it stops, since that isn't a core install" {
@@ -391,7 +391,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     unattended --answers "$T/answers.json"
     [ "$status" -eq 1 ]
     [[ $output == *"Not online, and this install downloads the whole system (or waits for another machine to send it)"* ]]
-    [ -z "$(calls '^(nix run|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nixos-install)')" ]
 }
 
 @test "offline on the live stick: a core that doesn't evaluate stops it, with the error shown" {
@@ -403,7 +403,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     [ "$status" -eq 1 ]
     [[ $output == *"It doesn't evaluate. The end of the error (all of it: $W/eval.log):"* ]]
     [[ $output == *"Aborted: the configuration doesn't evaluate"* ]]
-    [ -z "$(calls '^(nix run|nix build|nixos-install)')" ]
+    [ -z "$(calls '^(disko|nix build|nixos-install)')" ]
 }
 
 # --- the core install, asked for at the terminal ---------------------------
@@ -412,7 +412,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     plain=$'\n\n\n\n\n\n\n\nsecret\nsecret\n\nYES\nn\n'
     FAKE_TTY=1 PATH="$STUBS:$PATH" run bash "$INSTALLER" --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick" <<<"$plain"
     [ "$status" -eq 0 ]
-    [ "$(calls '^(nix build|nixos-install)' | cut -d' ' -f1-2)" = $'nix build\nnixos-install --system' ]
+    [ "$(calls '^(nix build .*#coreSystems|nixos-install)' | cut -d' ' -f1-2)" = $'nix build\nnixos-install --system' ]
     [[ $output == *"the rest downloads by itself"* ]]
 
     rm -rf "$LOG/calls" "$TARGET" "$W"
@@ -420,7 +420,7 @@ modules_off_in() { sed -n '/disabledModules = \[/,/\];/p' "$1" | grep -oE '^ *"[
     : >"$T/mounts"
     FAKE_TTY=1 PATH="$STUBS:$PATH" run bash "$INSTALLER" --full --host desk --disk "$D/vda" --age-key "$T/age-key.txt" "$T/stick" <<<"$plain"
     [ "$status" -eq 0 ]
-    [ "$(calls '^(nix build|nixos-install)' | cut -d' ' -f1-2)" = 'nixos-install --flake' ]
+    [ "$(calls '^(nix build .*#coreSystems|nixos-install)' | cut -d' ' -f1-2)" = 'nixos-install --flake' ]
 }
 
 @test "find_deferred: the modules on that aren't in the core" {
@@ -499,7 +499,7 @@ describe_run() {
     [ "$status" -eq 0 ]
     jq -e . <<<"$output" >/dev/null
     [[ $stderr == *"Looking for a config"* ]]
-    [ -z "$(calls '^(nix run|nixos-install|chpasswd|mount )')" ]
+    [ -z "$(calls '^(disko|nixos-install|chpasswd|mount )')" ]
 }
 
 @test "--describe: without the age key, the modules that need the secrets are the locked ones" {

@@ -226,6 +226,26 @@
         # here and in the config repo's modules/.
         disabled = home: lib.concatMap (module: [ (./modules + "/${module}") ] ++ lib.optional own (ownModules + "/${module}"))
           (builtins.filter (module: lib.hasPrefix "home/" module == home) (vars.disabledModules ++ leftOut));
+
+        # The config repo's module list (modules/default.nix, or
+        # modules/home/default.nix with "home/" for `prefix`) without the
+        # modules left out. Those aren't in disabledModules alone, as the
+        # ones here are: a module there is still read before it's dropped,
+        # its `imports` included, and one of the config repo's may import
+        # from an input of that repo's own. Such an input is nothing the
+        # live stick holds, and an install from it has no network to get
+        # it with: the core has to evaluate without it.
+        ownList = prefix: dir: let
+          list = import dir;
+          kept = module: module // {
+            imports = builtins.filter
+              (file: !(builtins.elem (prefix + lib.removePrefix "${toString dir}/" (toString file)) (vars.disabledModules ++ leftOut)))
+              (module.imports or [ ]);
+          };
+        in lib.setDefaultModuleLocation "${toString dir}/default.nix"
+          (if builtins.isFunction list
+           then lib.setFunctionArgs (moduleArgs: kept (list moduleArgs)) (builtins.functionArgs list)
+           else kept list);
       in {
         specialArgs = args;
         modules = [
@@ -234,7 +254,7 @@
           # module (sops-nix, disko, NixVirt, nix-flatpak) import it
           # themselves.
           ./modules
-        ] ++ lib.optional hasOwnModules ownModules ++ [
+        ] ++ lib.optional hasOwnModules (ownList "" ownModules) ++ [
           { disabledModules = disabled false; }
           # The commit the system is built from ("<commit>-dirty" with
           # uncommitted changes; `nixos-version --configuration-revision`
@@ -267,7 +287,7 @@
           # What a home module needs written outside the home folder:
           # Helium's policy file, in /etc.
           ./modules/home/apps/helium-policy.nix
-        ] ++ lib.optional hasOwnHome { home-manager.users.${vars.username}.imports = [ ownHome ]; }
+        ] ++ lib.optional hasOwnHome { home-manager.users.${vars.username}.imports = [ (ownList "home/" ownHome) ]; }
         ++ extraModules;
       };
 
@@ -291,7 +311,8 @@
           succubios.deferredModules = deferred;
         };
       };
-      coreSystem = parts: (lib.nixosSystem ({ inherit system; } // coreParts parts)).config.system.build.toplevel;
+      coreConfig = parts: lib.nixosSystem ({ inherit system; } // coreParts parts);
+      coreSystem = parts: (coreConfig parts).config.system.build.toplevel;
 
       mkHost = hostname: lib.nixosSystem ({ inherit system; } // hostParts hostname);
 
@@ -303,6 +324,16 @@
         vars = hostVars hostname;
         hardware = root + "/hosts/${hostname}/hardware-configuration.nix";
       });
+      # And the script that partitions, encrypts and mounts each one's
+      # disk for that install (disko's, modules/system/disko.nix), as its
+      # core makes it. The whole machine's would be the same script, but
+      # asking for it reads every module the machine has, and so needs
+      # every input they import from: a config repo's own aren't on the
+      # live stick, and an install from it has no network.
+      coreDiskSetup = lib.genAttrs hostnames (hostname: (coreConfig {
+        vars = hostVars hostname;
+        hardware = root + "/hosts/${hostname}/hardware-configuration.nix";
+      }).config.system.build.destroyFormatMount);
     };
 
     coreModules = import ./installer/core-modules.nix;
@@ -356,7 +387,7 @@
         its = machinesOf { inherit root; configInputs = inputs; };
       in {
         inherit (its) nixosConfigurations;
-        legacyPackages.${system} = { inherit (its) coreSystems; };
+        legacyPackages.${system} = { inherit (its) coreSystems coreDiskSetup; };
       };
     };
 
@@ -373,8 +404,9 @@
     # Under legacyPackages, which may hold more than packages.
     legacyPackages.${system} = {
       # A machine's core system, by name: what fresh-install.sh builds and
-      # puts on the disk (`nix build .#coreSystems.<name>`).
-      inherit (machines) coreSystems;
+      # puts on the disk (`nix build .#coreSystems.<name>`), and the
+      # script that sets up its disk first.
+      inherit (machines) coreSystems coreDiskSetup;
 
       # The two ISOs' systems themselves, for what's built from one
       # besides the ISO: the install window alone, to try on a desktop

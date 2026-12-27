@@ -1154,13 +1154,38 @@ copy_source() {
 # whose modules were just offered. The config's own lock is left as it is
 # in the copy that's installed (place_config).
 #
+# Inputs the config has besides the OS stay as its own lock has them
+# (own_inputs_locked): left out, Nix would look each one up again, which
+# offline stops the install and online moves it to its latest commit.
+#
 # LOCK_PINNED: that lock names a commit GitHub has, and so is one a new
 # config repo can keep. Built from a tree with changes that were never
 # committed, it points at a copy in this system's store instead (the one
 # node of "type": "path" such a lock can have).
 LOCK_PINNED=0
+# own_inputs_locked LOCK OWN: LOCK, with the inputs OWN's root has besides
+# succubi-os and every node below them, as OWN locks them. A node whose
+# name LOCK already uses gets another; a `follows` is a path of input
+# names from the root, which stay the same, so those need no change.
+own_inputs_locked() {
+    jq -n --slurpfile lock "$1" --slurpfile own "$2" '
+        def below($nodes): . as $seen
+            | ([ $seen[] | ($nodes[.].inputs // {})[] | strings ] | unique) - $seen
+            | if length == 0 then $seen else ($seen + .) | below($nodes) end;
+        def free($taken): if . as $name | $taken | index($name) then (. + "_") | free($taken) else . end;
+        $lock[0] as $l | $own[0] as $o | $o.nodes as $nodes
+        | ($nodes[$o.root].inputs // {} | del(.["succubi-os"])) as $others
+        | ([ $others[] | strings ] | unique | below($nodes)) as $kept
+        | (reduce $kept[] as $name ({ names: {}, taken: ($l.nodes | keys) };
+              .taken as $taken | ($name | free($taken)) as $new | .names[$name] = $new | .taken += [ $new ]) | .names) as $names
+        | def renamed: if type == "string" then $names[.] else . end;
+          $l
+        | .nodes += ([ $kept[] | { key: $names[.], value: ($nodes[.] | if .inputs then .inputs |= map_values(renamed) else . end) } ] | from_entries)
+        | .nodes[.root].inputs += ($others | map_values(renamed))
+    '
+}
 build_lock() {
-    local lock=$CONFIG_DIR/flake.lock
+    local lock=$CONFIG_DIR/flake.lock own=$SRC_COPY/flake.lock
     rm -f "$lock"
     if [[ -n $STICK_LOCK && -f $STICK_LOCK && $OS_DIR == "$(realpath "$STICK_REPO" 2>/dev/null)" ]]; then
         cat "$STICK_LOCK" >"$lock"
@@ -1170,6 +1195,15 @@ build_lock() {
     fi
     LOCK_PINNED=1
     if grep -qE '"type": ?"path"' "$lock"; then LOCK_PINNED=0; fi
+    # A lock of the config's own that can't be read this way (or no jq, on
+    # an installer that isn't SuccubiOS's) leaves the OS's alone, and Nix
+    # looks the other inputs up.
+    if [[ -f $own ]] && own_inputs_locked "$lock" "$own" >"$WORK/merged.lock" 2>"$WORK/lock.log"; then
+        if ! cmp -s <(jq -S . "$lock") <(jq -S . "$WORK/merged.lock"); then
+            cat "$WORK/merged.lock" >"$lock"
+        fi
+    fi
+    rm -f "$WORK/merged.lock"
 }
 
 # --- The machine ---
@@ -2649,12 +2683,24 @@ free_install_root() {
 # Free space in the live ISO's Nix store (a RAM disk there), in MiB.
 store_free_mib() { df -Pm /nix/store 2>/dev/null | awk 'NR == 2 { print $4 }'; }
 
-# disko asks for the passphrase twice, on its standard input: unattended,
+# disko's script for this machine's disk, as the machine's configuration
+# makes it (system.build.destroyFormatMount: wipe, partition, encrypt,
+# mount at /mnt), built and run here instead of through disko's command,
+# which only takes it from the whole machine. A core install takes it from
+# the core (flake.nix's coreDiskSetup): the same script, without reading
+# the modules that come later, whose inputs the stick may not hold.
+#
+# It asks for the passphrase twice, on its standard input: unattended,
 # that's where the answers file's goes.
 disko_once() {
-    # shellcheck disable=SC2054 # "destroy,format,mount" is one argument
-    local -a disko=(nix run "$OS_FLAKE#disko" -- --mode destroy,format,mount --yes-wipe-all-disks
-        --root-mountpoint "$TARGET" --flake "$CONFIG_DIR#$HOST")
+    local attr="nixosConfigurations.\"$HOST\".config.system.build.destroyFormatMount" script
+    local -a disko
+    if core_install; then attr="coreDiskSetup.\"$HOST\""; fi
+    script=$(nix build --no-link --print-out-paths "$CONFIG_DIR#$attr") || return 1
+    disko=("$script"/bin/*)
+    [[ ${#disko[@]} -eq 1 && -x ${disko[0]} ]] || return 1
+    # --yes-wipe-all-disks: the wipe was just confirmed (run_disko).
+    disko+=(--yes-wipe-all-disks)
     if ((UNATTENDED)); then
         printf '%s\n%s\n' "${GIVEN[luksPassphrase]}" "${GIVEN[luksPassphrase]}" | "${disko[@]}"
     else
@@ -2665,11 +2711,10 @@ disko_once() {
 run_disko() {
     local free
     step "Partitioning, encrypting and mounting $DISK (disko)"
-    # disko as the OS's flake builds it (its `disko` package): the version
-    # its flake.lock pins, same as its NixOS module in the machine, and
-    # built from the OS's nixpkgs — on the installer ISO, already there,
-    # so nothing is downloaded into the ISO's RAM.
-    # --yes-wipe-all-disks: the wipe was just confirmed above.
+    # disko's script as the machine's own configuration builds it
+    # (disko_once): the version the OS's flake.lock pins, from the OS's
+    # nixpkgs — on the installer ISO, already there, so nothing is
+    # downloaded into the ISO's RAM.
     until disko_once; do
         free=$(store_free_mib)
         if [[ -n $free ]] && ((free < 200)); then

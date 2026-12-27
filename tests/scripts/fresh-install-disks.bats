@@ -557,6 +557,74 @@ origin() {
     [ "$output" = PINNED=0 ]
 }
 
+# The stick's lock for a config repo: the OS and, below it, its nixpkgs.
+stick_lock() {
+    cat >"$T/stick.lock" <<'JSON'
+{
+  "nodes": {
+    "nixpkgs": { "locked": { "rev": "the-os-nixpkgs", "type": "github" } },
+    "root": { "inputs": { "succubi-os": "succubi-os" } },
+    "succubi-os": { "inputs": { "nixpkgs": "nixpkgs" }, "locked": { "rev": "on-the-stick", "type": "github" } }
+  },
+  "root": "root",
+  "version": 7
+}
+JSON
+}
+
+@test "build_lock: the config's other inputs stay as its own lock has them, next to the stick's OS" {
+    config
+    stick_lock
+    # The config's own lock: an older OS, and an input of its own with a
+    # nixpkgs of its own (named as the OS's is on the stick) and a helper
+    # that follows that one.
+    cat >"$WORK/repo/flake.lock" <<'JSON'
+{
+  "nodes": {
+    "helper": { "inputs": { "nixpkgs": [ "notes", "nixpkgs" ] }, "locked": { "rev": "helper-rev", "type": "github" } },
+    "nixpkgs": { "locked": { "rev": "notes-nixpkgs", "type": "github" } },
+    "nixpkgs_2": { "locked": { "rev": "an-older-os-nixpkgs", "type": "github" } },
+    "notes": { "inputs": { "helper": "helper", "nixpkgs": "nixpkgs" }, "locked": { "rev": "notes-rev", "type": "github" } },
+    "root": { "inputs": { "notes": "notes", "succubi-os": "succubi-os" } },
+    "succubi-os": { "inputs": { "nixpkgs": "nixpkgs_2" }, "locked": { "rev": "an-older-os", "type": "github" } }
+  },
+  "root": "root",
+  "version": 7
+}
+JSON
+    sys 'STICK_REPO=$OS_DIR STICK_LOCK=$T/stick.lock; build_lock; echo "PINNED=$LOCK_PINNED"'
+    [ "$status" -eq 0 ]
+    [ "$output" = PINNED=1 ]
+    lock=$WORK/config/flake.lock
+    # The OS is the stick's, with what's below it: nothing of the older one.
+    [ "$(jq -c '.nodes["succubi-os"]' "$lock")" = "$(jq -c '.nodes["succubi-os"]' "$T/stick.lock")" ]
+    [ "$(jq -r '.nodes.nixpkgs.locked.rev' "$lock")" = the-os-nixpkgs ]
+    ! grep -q 'an-older-os' "$lock"
+    # Its own input is as it locked it, under the root, with its nixpkgs
+    # under another name than the OS's and the `follows` as it was.
+    [ "$(jq -c '.nodes.root.inputs' "$lock")" = '{"succubi-os":"succubi-os","notes":"notes"}' ]
+    [ "$(jq -r '.nodes.notes.locked.rev' "$lock")" = notes-rev ]
+    [ "$(jq -c '.nodes.notes.inputs' "$lock")" = '{"helper":"helper","nixpkgs":"nixpkgs_"}' ]
+    [ "$(jq -r '.nodes.nixpkgs_.locked.rev' "$lock")" = notes-nixpkgs ]
+    [ "$(jq -c '.nodes.helper.inputs.nixpkgs' "$lock")" = '["notes","nixpkgs"]' ]
+    [ "$(jq -r '.nodes | keys | join(" ")' "$lock")" = 'helper nixpkgs nixpkgs_ notes root succubi-os' ]
+    # The copy that's installed keeps the config's own lock, untouched.
+    grep -q 'an-older-os' "$WORK/repo/flake.lock"
+}
+
+@test "build_lock: a config with the OS as its one input, or a lock that can't be read, gets the stick's as it is" {
+    config
+    stick_lock
+    echo '{"nodes":{"root":{"inputs":{"succubi-os":"succubi-os"}},"succubi-os":{"locked":{"rev":"an-older-os"}}},"root":"root","version":7}' >"$WORK/repo/flake.lock"
+    sys 'STICK_REPO=$OS_DIR STICK_LOCK=$T/stick.lock; build_lock'
+    [ "$status" -eq 0 ]
+    cmp "$T/stick.lock" "$WORK/config/flake.lock"
+    echo 'not a lock' >"$WORK/repo/flake.lock"
+    sys 'STICK_REPO=$OS_DIR STICK_LOCK=$T/stick.lock; build_lock'
+    [ "$status" -eq 0 ]
+    cmp "$T/stick.lock" "$WORK/config/flake.lock"
+}
+
 @test "build_lock: an OS that can't say its lock stops the install" {
     config
     fails nix-lock 1

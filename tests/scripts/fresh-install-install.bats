@@ -281,10 +281,28 @@ summary='HOST=desk USERNAME=tester SOURCE_DESC="the stick"; load_modules; init_s
     [[ $output == *"Couldn't unmount $TARGET."* ]]
 }
 
-@test "run_disko: the OS's own disko, wiping and mounting at the target" {
+@test "run_disko: disko's script as the machine's core builds it, wiping and mounting at the target" {
     sys 'HOST=desk DISK=/dev/vda; run_disko'
     [ "$status" -eq 0 ]
-    [ "$(calls '^nix run')" = "nix run path:$OS_DIR#disko -- --mode destroy,format,mount --yes-wipe-all-disks --root-mountpoint $TARGET --flake $WORK/config#desk" ]
+    # The core's: the whole machine's would read every module it has, and
+    # one of a config repo's own may need an input the stick doesn't hold.
+    [ "$(calls '^nix build')" = "nix build --no-link --print-out-paths $WORK/config#coreDiskSetup.\"desk\"" ]
+    [ "$(calls '^disko')" = 'disko --yes-wipe-all-disks' ]
+}
+
+@test "run_disko: an install of the whole system takes the script from the whole machine" {
+    sys 'HOST=desk DISK=/dev/vda FULL=1; run_disko'
+    [ "$status" -eq 0 ]
+    [ "$(calls '^nix build')" = "nix build --no-link --print-out-paths $WORK/config#nixosConfigurations.\"desk\".config.system.build.destroyFormatMount" ]
+    [ "$(calls '^disko')" = 'disko --yes-wipe-all-disks' ]
+}
+
+@test "run_disko: a script that can't be built is a failure like any other, and nothing is wiped" {
+    fails nix-disk-script 1
+    ANSWERS='n' sys 'HOST=desk DISK=/dev/vda; run_disko'
+    [ "$status" -eq 1 ]
+    [[ $output == *"Stopped after disko failed;"* ]]
+    [ -z "$(calls '^disko')" ]
 }
 
 @test "run_disko: a failure can be run again, or stopped at" {
@@ -293,7 +311,7 @@ summary='HOST=desk USERNAME=tester SOURCE_DESC="the stick"; load_modules; init_s
     ANSWERS='' sys 'HOST=desk DISK=/dev/vda; run_disko'
     [ "$status" -eq 0 ]
     [[ $output == *"disko failed. (A mistyped passphrase confirmation stops it too.)"* ]]
-    [ "$(calls '^nix run' | wc -l)" -eq 2 ]
+    [ "$(calls '^disko' | wc -l)" -eq 2 ]
     fails nix-disko 1
     ANSWERS='n' sys 'HOST=desk DISK=/dev/vda; run_disko'
     [ "$status" -eq 1 ]

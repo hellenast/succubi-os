@@ -26,8 +26,7 @@ let
 
   #    And the script that partitions each one's disk, which disko builds
   #    from the machine's configuration before anything is installed
-  #    (fresh-install.sh's `nix run .#disko -- --flake`), with every tool
-  #    it runs.
+  #    (fresh-install.sh's disko_once), with every tool it runs.
   diskScript = parts:
     let build = (lib.nixosSystem ({ inherit system; } // machineParts parts)).config.system.build;
     in build._cliDestroyFormatMount or build.destroyFormatMount;

@@ -8,6 +8,13 @@
 # its core system and the script that partitions its disk.
 # tests/offline-install.py then follows both down to what the ISO holds.
 #
+# That config repo also has an input of its own, which nothing can fetch,
+# and a module that imports from it: what a real one may have, and what
+# the stick can't hold. The module isn't one of the core's, so neither of
+# the two may need the input, and the lock the installer writes has to
+# keep it as the config locked it (fresh-install.sh's build_lock) for Nix
+# not to go looking for it.
+#
 # What it catches: a package the install would have to download because
 # the ISO only held what the OS's own machines use (the partitioning
 # script wanted ZFS's tools, which a live session without ZFS didn't
@@ -32,7 +39,32 @@ mkdir "$work/repo" "$work/strangers"
 git -C "$repo" ls-files -z | tar -C "$repo" --null -T - -cf - | tar -C "$work/repo" -xf -
 cp -r "$work/repo/templates/config/." "$work/strangers/"
 mkdir "$work/strangers/hosts"
-"${nix[@]}" eval --raw "path:$work/repo#lib.configLock" >"$work/strangers/flake.lock"
+"${nix[@]}" eval --raw "path:$work/repo#lib.configLock" >"$work/os.lock"
+
+sed -i 's|^  inputs.succubi-os.url = .*|&\n  inputs.elsewhere.url = "github:nobody/nothing";|' "$work/strangers/flake.nix"
+grep -q 'inputs.elsewhere.url' "$work/strangers/flake.nix" || { echo "!! The config template's flake.nix has no succubi-os input line to add one after." >&2; exit 1; }
+mkdir "$work/strangers/modules"
+echo '{ imports = [ ./elsewhere.nix ]; }' >"$work/strangers/modules/default.nix"
+echo '{ configInputs, ... }: { imports = [ configInputs.elsewhere.nixosModules.default ]; }' >"$work/strangers/modules/elsewhere.nix"
+cat >"$work/own.lock" <<'JSON'
+{
+  "nodes": {
+    "elsewhere": {
+      "locked": { "lastModified": 1, "narHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "owner": "nobody", "repo": "nothing", "rev": "0000000000000000000000000000000000000000", "type": "github" },
+      "original": { "owner": "nobody", "repo": "nothing", "type": "github" }
+    },
+    "root": { "inputs": { "elsewhere": "elsewhere", "succubi-os": "succubi-os" } },
+    "succubi-os": { "original": { "owner": "hellenast", "repo": "succubi-os", "type": "github" } }
+  },
+  "root": "root",
+  "version": 7
+}
+JSON
+# The installer's own way of putting the two locks together.
+# shellcheck source=/dev/null
+source <(sed -n '/^own_inputs_locked() {$/,/^}$/p' "$repo/fresh-install.sh")
+declare -F own_inputs_locked >/dev/null || { echo "!! fresh-install.sh has no own_inputs_locked to take." >&2; exit 1; }
+own_inputs_locked "$work/os.lock" "$work/own.lock" >"$work/strangers/flake.lock"
 
 strangers=()
 for host in "$repo"/hosts/*/; do
@@ -72,7 +104,7 @@ held=$("${nix[@]}" build --impure --no-link --print-out-paths --expr '
   }')
 echo "    $(wc -l <"$held/store-paths") store paths."
 
-# The OS itself is the config's one input: an install evaluates from the
+# The OS itself is an input of the config: an install evaluates from the
 # copy on the stick, which has to be there.
 os=$(sed -n 's|.*"path": *"\(/nix/store/[^"]*\)".*|\1|p' "$work/strangers/flake.lock" | head -n 1)
 if [[ -z $os ]] || ! grep -qxF "$os" "$held/store-paths"; then
@@ -84,7 +116,7 @@ failed=0
 for stranger in "${strangers[@]}"; do
     echo "==> ${stranger#stranger-}, as someone else's machine"
     core=$("${nix[@]}" eval --raw "path:$work/strangers#coreSystems.\"$stranger\".drvPath")
-    disk=$("${nix[@]}" eval --raw "path:$work/strangers#nixosConfigurations.\"$stranger\".config.system.build.destroyFormatMount.drvPath")
+    disk=$("${nix[@]}" eval --raw "path:$work/strangers#coreDiskSetup.\"$stranger\".drvPath")
     python3 "$repo/tests/offline-install.py" "$held/store-paths" "$core" "$disk" | sed 's/^/    /' || failed=1
 done
 if ((failed)); then

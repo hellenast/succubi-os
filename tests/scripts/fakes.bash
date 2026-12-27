@@ -286,12 +286,13 @@ nix_host_eval() {
 # (one JSON file over another), nix-inputs, nix-fetch, nix-lock (the
 # flake.lock that pins the OS), nix-toplevel (the
 # evaluation), nix-core (the core's evaluation), nix-build-core (the core
-# built into the new disk), nix-age, nix-disko, nix-git.
+# built into the new disk), nix-age, nix-disk-script (disko's script for
+# the machine's disk, built; running it is `disko`, below), nix-git.
 fake_nix() {
     local expr='' kind arg
     local -a args=("$@")
     case "$1 $*" in
-        run*'#disko'*) kind=disko ;;
+        build*coreDiskSetup*|build*destroyFormatMount*) kind=disk-script ;;
         run*'nixpkgs#git'*) kind=git ;;
         build*'nixpkgs#age'*) kind=age ;;
         eval*nixosConfigurations*) kind=toplevel ;;
@@ -346,11 +347,13 @@ fake_nix() {
             ln -sf "$(PATH=$REAL_PATH command -v age-keygen)" "$ROOTFS/nix/store/age/bin/age-keygen"
             echo "/nix/store/age"
             ;;
-        disko)
-            # shellcheck disable=SC2153 # TARGET is the tests' (system.bash), not this function's target
-            mkdir -p "$TARGET/etc" "$TARGET/boot" "$TARGET/home"
-            echo "$TARGET|/dev/mapper/root|btrfs|rw|rw" >>"$T/mounts"
-            echo "$TARGET/boot|${BOOT_PARTITION-/dev/vda1}|${BOOT_FSTYPE-vfat}|rw,fmask=0077|rw" >>"$T/mounts"
+        disk-script)
+            # A store path with disko's script in it, as `nix build`
+            # prints: one program in bin/, which is `disko` here.
+            mkdir -p "$T/disk-script/bin"
+            printf '#!%s\nsource %q\nfake disko "$@"\n' "$BASH" "${BASH_SOURCE[0]}" >"$T/disk-script/bin/disko-destroy-format-mount"
+            chmod +x "$T/disk-script/bin/disko-destroy-format-mount"
+            echo "$T/disk-script"
             ;;
         git)
             while [[ ${args[0]} != -- ]]; do args=("${args[@]:1}"); done
@@ -360,6 +363,21 @@ fake_nix() {
 }
 
 # --- The commands that change the machine ---------------------------------
+# disko's script for the machine's disk (the one program the store path
+# `nix build` gave holds): the disk wiped, and the new system's
+# filesystems mounted at $TARGET. $T/fail/nix-disko and $T/hook/nix-disko
+# are its own, under the name they had when `nix run` started disko.
+fake_disko() {
+    count_call nix-disko
+    # shellcheck source=/dev/null
+    if [[ -f $T/hook/nix-disko ]]; then source "$T/hook/nix-disko"; fi
+    planned_status nix-disko || return 1
+    # shellcheck disable=SC2153 # TARGET is the tests' (system.bash), not this function's target
+    mkdir -p "$TARGET/etc" "$TARGET/boot" "$TARGET/home"
+    echo "$TARGET|/dev/mapper/root|btrfs|rw|rw" >>"$T/mounts"
+    echo "$TARGET/boot|${BOOT_PARTITION-/dev/vda1}|${BOOT_FSTYPE-vfat}|rw,fmask=0077|rw" >>"$T/mounts"
+}
+
 
 # install without -o/-g: there's no root here to hand files to.
 fake_install() {

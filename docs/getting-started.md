@@ -44,7 +44,7 @@ What all of them share goes at the top of the repo instead of in each machine's 
   - `succubios.sync.command` and `.source` — a program that brings files kept outside the repo (wallpapers on a cloud drive, say), and what to call where they come from. `deploy` runs it after every switch, and the bar counts what's waiting ([deploying.md](deploying.md#whats-not-deployed-yet)). Run with `--check`, it changes nothing and prints what it would do as JSON: `{"added": ["Wallpapers/a.jpg"], "changed": [], "removed": []}`.
   - `succubios.health.checks` — more checks for the bar's health icon, each a program that prints lines of `name<TAB>level<TAB>text`, the level being `ok`, `warn`, `error` or `off` ([snapshots.md](snapshots.md#more-checks-and-a-backup)). A backup of your own belongs there.
 - **Secrets.** `secrets/secrets.yaml` and `.sops.yaml`, encrypted for an age key of yours ([secrets.md](secrets.md)). A new config has none, so `system/secrets.nix` and what needs it start out left out.
-- **Inputs and outputs.** `flake.nix` is yours: add inputs next to `succubi-os`, and merge more outputs into what `lib.mkFlake` returns (a server's configuration, packages).
+- **Inputs and outputs.** `flake.nix` is yours: add inputs next to `succubi-os`, and merge more outputs into what `lib.mkFlake` returns (a server's configuration, packages). An install keeps those inputs at the commits `flake.lock` names, and only fetches them with the first deploy, when the modules that use them arrive.
 
 ## Your own wallpapers
 
