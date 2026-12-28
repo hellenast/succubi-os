@@ -313,6 +313,38 @@ pkgs.testers.runNixOSTest {
             failed = machine.succeed(f"cat {logs} | grep -a -E 'ReferenceError|of undefined' | sed 's/^[^@]*//' | sort -u || true").strip()
             assert not failed, f"the shell's log has lines that failed:\n{failed}"
 
+        with subtest("the settings command switches a module and the low-end setting in the machine's own settings"):
+            # A config repo of the user's with this machine in it, set up
+            # as the OS's example is: what an install leaves in
+            # ~/.succubi-os. The command takes the modules and their rules
+            # from the OS the system was built from (the installer's
+            # script, /etc/succubios/os) and asks nix what the machine's
+            # settings say: the real ones, where its own tests have
+            # stand-ins (tests/scripts/succubi-settings.bats).
+            repo = "/home/${user}/.succubi-os"
+            variables = f"{repo}/hosts/{machine.succeed('cat /proc/sys/kernel/hostname').strip()}/variables.nix"
+            machine.succeed(
+                f"install -d -o ${user} -g users {repo} {repo}/hosts $(dirname {variables})",
+                f"${pkgs.jq}/bin/jq 'del(.overridden, .lowMemory, .disabledModules)' /run/current-system/etc/succubios/user.json > {repo}/user.json",
+                f"cp /run/current-system/etc/succubios/os/hosts/example/variables.nix {variables}",
+                f"chown ${user}:users {repo}/user.json {variables} && chmod 644 {variables}",
+            )
+            jq = "${pkgs.jq}/bin/jq"
+            # Every module that can be left out, and none that can't.
+            listed = machine.succeed(as_user("succubi-settings modules --json") + f" | {jq} -c '[(.modules | length > 30), (.modules | map(.key) | index(\"system/boot.nix\")), (.modules[] | select(.key == \"gaming/steam.nix\") | .on)]'").strip()
+            assert listed == "[true,null,true]", f"the modules listed: {listed}"
+            machine.succeed(as_user("succubi-settings module off gaming/steam"))
+            machine.succeed(f"grep -q '^ *\"gaming/steam.nix\"' {variables}")
+            machine.succeed(as_user("succubi-settings low-end on"))
+            machine.succeed(f"grep -qx '  lowMemory = true;' {variables}")
+            # Saved, and not what this system was built with.
+            state = machine.succeed(as_user("succubi-settings show --json") + f" | {jq} -c '[.lowMemory, (.disabledModules | index(\"gaming/steam.nix\") != null), (.pending | index(\"lowMemory\") != null), (.pending | index(\"modules\") != null)]'").strip()
+            assert state == "[true,true,true,true]", f"what the command says is saved: {state}"
+            # And back, the file as it was but for what's on again.
+            machine.succeed(as_user("succubi-settings module on gaming/steam"), as_user("succubi-settings low-end off"))
+            machine.succeed(f"! grep -q 'gaming/steam.nix' {variables}", f"grep -qx '  lowMemory = false;' {variables}")
+            machine.succeed(f"rm -r {repo}")
+
         with subtest("a config repo's check is one of the health icon's"):
             machine.succeed("systemctl start system-health.service")
             machine.succeed(

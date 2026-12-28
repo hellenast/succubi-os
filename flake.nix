@@ -229,7 +229,12 @@
         # modules find its inputs in `configInputs`, and its folder in
         # `configRoot` (where the modules here look for what belongs to
         # the machines: secrets/, hosts/).
-        args = { inherit inputs configInputs; configRoot = root; } // removeAttrs vars [ "disabledModules" ];
+        # The modules left out are handed over under another name
+        # (disabledModules is NixOS's own word, for something else): what
+        # this system is built without, for the command that compares it
+        # with what's saved (system/settings.nix).
+        args = { inherit inputs configInputs; configRoot = root; modulesLeftOut = vars.disabledModules ++ leftOut; }
+          // removeAttrs vars [ "disabledModules" ];
 
         # The modules left out, as paths: the files under modules/, the
         # home/ ones from home-manager's module list. A name is looked for
@@ -584,6 +589,14 @@
       # A tray icon's menu while its entries, and then the icon, go away:
       # none of the menu's lines fails (tests/tray-menu.nix).
       tray-menu = import ./tests/tray-menu.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The settings window's "This computer" and "Modules" pages: the
+      # low-end switch and the deploy it asks for, a switch for every
+      # module (tests/settings-pages.nix).
+      settings-pages = import ./tests/settings-pages.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };

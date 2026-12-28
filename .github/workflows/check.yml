@@ -487,6 +487,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.install-window
 
+      # The settings window's This computer and Modules pages
+      # (tests/settings-pages.nix). Here for the same reason.
+      - name: Test the settings window's pages
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.settings-pages
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

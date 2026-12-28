@@ -416,3 +416,160 @@ NIX
     [[ $output == *'"apps/mine.nix"  # needs system/secrets'* ]]
     [[ $output != *'"apps/plain.nix"'* ]]
 }
+
+# --- An installed machine's settings (succubi-settings) ---------------
+
+# settings HOST CODE: runs CODE with the installer loaded on the copy and
+# HOST picked, as `succubi-settings` does on an installed machine, which
+# has its age key. NOKEY=1 for a machine without one.
+settings() {
+    local host=$1 code=$2 key="\$T/key"
+    if [[ -n ${NOKEY-} ]]; then key="\$T/no-key"; fi
+    run bash -c "source \"\$FRESH_INSTALL\"; source '$BATS_TEST_DIRNAME/installer-stubs.bash'
+                 WORK=\$T CONFIG_DIR=\$T/config OS_DIR=\$T/config HOST=$host INSTALLED_AGE_KEY=$key
+                 $code"
+}
+
+disabled() { awk '/disabledModules = \[/,/\];/' "$T/config/hosts/$1/variables.nix" | grep -oE '"[^"]+"' | tr -d '"' | paste -sd' ' -; }
+
+@test "settings_modules: the ones that can be left out, with what the machine has of them" {
+    machine '    "gaming/steam.nix"
+    "gaming/vr.nix"
+'
+    settings test settings_modules
+    [ "$status" -eq 0 ]
+    d() { jq -r "$1" <<<"$output"; }
+    # None that's always installed, and every other one.
+    [ "$(d 'map(select(.key == "system/boot.nix" or .key == "home/hyprland.nix")) | length')" = 0 ]
+    all=$(cat "$T/config/modules/default.nix" "$T/config/modules/home/default.nix" | grep -cE '^[[:space:]]*\./[^#]+\.nix')
+    always=$(bash -c "source \"\$FRESH_INSTALL\"; echo \${#REQUIRED_MODULES[@]}")
+    [ "$(d length)" = "$((all - always))" ]
+    [ "$(d '.[] | select(.key == "gaming/steam.nix") | [.group, .on, .own, .locked, (.description | startswith("Steam"))] | join("|")')" = 'Gaming|false|false||true' ]
+    [ "$(d '.[] | select(.key == "gaming/vr.nix") | [.on, (.needs | join(" "))] | join("|")')" = 'false|gaming/steam.nix' ]
+    [ "$(d '.[] | select(.key == "gaming/protonplus.nix") | .on')" = true ]
+    [ "$(d 'map(select(.locked != "")) | length')" = 0 ]
+}
+
+@test "settings_modules: without an age key, the secrets and what needs them say why they stay off" {
+    NOKEY=1 settings all settings_modules
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.[] | select(.key == "system/secrets.nix") | .locked' <<<"$output")" = "this computer has no age key ($T/no-key)" ]
+    [ "$(jq -r '.[] | select(.key == "network/protonvpn.nix") | .locked' <<<"$output")" = 'needs system/secrets' ]
+    [ "$(jq -r 'map(select(.locked != "")) | length' <<<"$output")" = 2 ]
+}
+
+@test "settings_switch: off takes what needs the module, and says which" {
+    settings all 'settings_switch gaming/steam.nix off'
+    [ "$status" -eq 0 ]
+    [ "$output" = 'gaming/trainers.nix
+gaming/vr.nix' ]
+    [ "$(disabled all)" = 'gaming/steam.nix gaming/trainers.nix gaming/vr.nix' ]
+}
+
+@test "settings_switch: on brings what the module needs, and says which" {
+    machine '    "gaming/steam.nix"                 # no games here
+    "gaming/vr.nix"
+    "gaming/trainers.nix"
+'
+    settings test 'settings_switch gaming/vr.nix on'
+    [ "$status" -eq 0 ]
+    [ "$output" = 'gaming/steam.nix' ]
+    # What needed it too stays off: it wasn't asked for.
+    [ "$(disabled test)" = 'gaming/trainers.nix' ]
+}
+
+@test "settings_switch: a module that's already so changes nothing, to the letter" {
+    cp "$T/config/hosts/example/variables.nix" "$T/before"
+    settings example 'settings_switch gaming/steam.nix on'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    settings example 'settings_switch gaming/vr.nix off'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    cmp "$T/config/hosts/example/variables.nix" "$T/before"
+}
+
+@test "settings_switch: a module that's always installed, or isn't one, or neither on nor off" {
+    cp "$T/config/hosts/all/variables.nix" "$T/before"
+    settings all 'settings_switch system/boot.nix off'
+    [ "$status" -eq 1 ]
+    [[ $output == *"system/boot is always installed: the system doesn't work without it."* ]]
+    settings all 'settings_switch gaming/nothing.nix on'
+    [ "$status" -eq 1 ]
+    [[ $output == *'"gaming/nothing.nix" isn'"'"'t a module of SuccubiOS or of this config'* ]]
+    settings all 'settings_switch gaming/steam.nix sideways'
+    [ "$status" -eq 1 ]
+    [[ $output == *'A module is switched on or off, not "sideways".'* ]]
+    cmp "$T/config/hosts/all/variables.nix" "$T/before"
+}
+
+@test "settings_switch: a module something always installed needs can't be left out" {
+    cp "$T/config/hosts/all/variables.nix" "$T/before"
+    settings all 'MODULE_NEEDS[system/boot.nix]=desktop/audio.nix; settings_switch desktop/audio.nix off'
+    [ "$status" -eq 1 ]
+    [[ $output == *"desktop/audio can't be left out: a module that's always installed needs it."* ]]
+    cmp "$T/config/hosts/all/variables.nix" "$T/before"
+}
+
+@test "settings_switch: without an age key, the secrets and what needs them stay off, each for its reason" {
+    machine '    "system/secrets.nix"
+    "network/protonvpn.nix"
+'
+    cp "$T/config/hosts/test/variables.nix" "$T/before"
+    NOKEY=1 settings test 'settings_switch network/protonvpn.nix on'
+    [ "$status" -eq 1 ]
+    [[ $output == *"network/protonvpn can't be installed: it needs system/secrets (this computer has no age key ($T/no-key))."* ]]
+    NOKEY=1 settings test 'settings_switch system/secrets.nix on'
+    [ "$status" -eq 1 ]
+    [[ $output == *"system/secrets can't be installed: this computer has no age key ($T/no-key)."* ]]
+    cmp "$T/config/hosts/test/variables.nix" "$T/before"
+    # Off, they can go: a machine that had them and lost its key.
+    NOKEY=1 settings all 'settings_switch system/secrets.nix off'
+    [ "$status" -eq 0 ]
+    [ "$output" = 'network/protonvpn.nix' ]
+    # No reason next to an entry that was asked for.
+    ! grep -q 'no age key' "$T/config/hosts/all/variables.nix"
+    # And with the key, both come.
+    settings test 'settings_switch network/protonvpn.nix on'
+    [ "$status" -eq 0 ]
+    [ "$output" = 'system/secrets.nix' ]
+    [ -z "$(disabled test)" ]
+}
+
+@test "settings_disabled: the machine's list, one a line" {
+    machine '    "gaming/steam.nix"
+    "gaming/vr.nix"
+'
+    settings test settings_disabled
+    [ "$output" = 'gaming/steam.nix
+gaming/vr.nix' ]
+}
+
+@test "settings_low_end: what the machine says, set either way, and left alone when it's already so" {
+    low() { grep -E '^[[:space:]]*lowMemory = ' "$T/config/hosts/example/variables.nix"; }
+    settings example settings_low_end
+    [ "$status" -eq 0 ]
+    [ "$output" = false ]
+    cp "$T/config/hosts/example/variables.nix" "$T/before"
+    settings example 'settings_low_end off'
+    [ "$status" -eq 0 ]
+    cmp "$T/config/hosts/example/variables.nix" "$T/before"
+    settings example 'settings_low_end on'
+    [ "$status" -eq 0 ]
+    [ "$(low)" = '  lowMemory = true;' ]
+    settings example settings_low_end
+    [ "$output" = true ]
+    settings example 'settings_low_end off'
+    [ "$(low)" = '  lowMemory = false;' ]
+    cmp "$T/config/hosts/example/variables.nix" "$T/before"
+    settings example 'settings_low_end maybe'
+    [ "$status" -eq 1 ]
+    [[ $output == *'The low-end settings are switched on or off, not "maybe".'* ]]
+}
+
+@test "settings_low_end: a machine whose file has no line for it gets one, under isLaptop's" {
+    sed -i '/^  lowMemory = /d' "$T/config/hosts/example/variables.nix"
+    settings example 'settings_low_end on'
+    [ "$status" -eq 0 ]
+    [ "$(grep -A1 -E '^  isLaptop = ' "$T/config/hosts/example/variables.nix" | tail -n 1)" = '  lowMemory = true;' ]
+}

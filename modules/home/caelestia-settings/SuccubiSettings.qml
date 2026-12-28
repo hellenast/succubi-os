@@ -5,11 +5,12 @@ import Quickshell
 import Quickshell.Io
 
 // Who uses this machine (name, time zone, language, the SSH keys let in),
-// read and changed through `succubi-settings` (modules/system/settings.nix
-// in ~/.succubi-os), which checks each value and saves it in ~/.succubi-os. Nothing
-// here knows the rules: a value the command refuses comes back as its own
-// words. What's saved reaches the machine at the next deploy; `pending`
-// is what's waiting for one.
+// whether it's set up as a low-end PC and which modules it has, read and
+// changed through `succubi-settings` (modules/system/settings.nix), which
+// checks each value and saves it in ~/.succubi-os. Nothing here knows the
+// rules: a value the command refuses comes back as its own words. What's
+// saved reaches the machine at the next deploy; `pending` is what's
+// waiting for one.
 Singleton {
     id: root
 
@@ -26,6 +27,21 @@ Singleton {
     property list<string> overridden: []
     // Saved, and not what the system was built with.
     property list<string> pending: []
+    // Whether the machine is set up as a low-end PC, as saved. null
+    // where the command can't say (a system from before it could).
+    property var lowMemory: null
+
+    // Every module the machine can leave out (`succubi-settings modules
+    // --json`): { key, group, description, needs, own, on, locked,
+    // deployed }. Read when a page asks (reloadModules), and again after
+    // every change from then on.
+    property bool modulesLoaded: false
+    property list<var> modules: []
+    // On or off as saved, and not as the system was built.
+    property list<string> modulesPending: []
+    // Why there's no list, in the command's words.
+    property string modulesProblem
+    property bool modulesWanted: false
     readonly property bool busy: changeProc.running
 
     // The changes asked for while one was being made.
@@ -42,6 +58,15 @@ Singleton {
     // A reload asked for while one was running: what it read may be from
     // before the change.
     property bool again: false
+    property bool modulesAgain: false
+
+    function reloadModules(): void {
+        modulesWanted = true;
+        if (modulesProc.running)
+            modulesAgain = true;
+        else
+            modulesProc.running = true;
+    }
 
     // change(["timezone", "Europe/Lisbon"], (ok, why) => ...): one of the
     // command's changes. `why` is what it said when it refused.
@@ -94,6 +119,8 @@ Singleton {
                     // The field that asked is gone: its page was closed.
                 }
                 root.reload();
+                if (root.modulesWanted)
+                    root.reloadModules();
                 root.next();
             });
         }
@@ -110,7 +137,7 @@ Singleton {
                     root.host = data.host ?? "";
                     // Only what changed: a list set again, though the
                     // same, has its rows made again.
-                    for (const name of ["saved", "applied", "overridden", "pending"]) {
+                    for (const name of ["saved", "applied", "overridden", "pending", "lowMemory"]) {
                         if (JSON.stringify(root[name]) !== JSON.stringify(data[name] ?? null))
                             root[name] = data[name] ?? null;
                     }
@@ -125,6 +152,40 @@ Singleton {
                 root.again = false;
                 Qt.callLater(root.reload);
             }
+        }
+    }
+
+    Process {
+        id: modulesProc
+
+        command: ["succubi-settings", "modules", "--json"]
+        stdout: StdioCollector {
+            id: modulesOut
+        }
+        stderr: StdioCollector {
+            id: modulesError
+        }
+        onExited: code => {
+            Qt.callLater(() => {
+                try {
+                    const data = JSON.parse(modulesOut.text);
+                    // Only what changed: a list set again, though the
+                    // same, has its rows made again.
+                    if (JSON.stringify(root.modules) !== JSON.stringify(data.modules))
+                        root.modules = data.modules;
+                    if (JSON.stringify(root.modulesPending) !== JSON.stringify(data.pending))
+                        root.modulesPending = data.pending;
+                    root.modulesProblem = "";
+                    root.modulesLoaded = true;
+                } catch (e) {
+                    root.modulesLoaded = false;
+                    root.modulesProblem = root.reason(modulesError.text ?? "");
+                }
+                if (root.modulesAgain) {
+                    root.modulesAgain = false;
+                    root.reloadModules();
+                }
+            });
         }
     }
 }

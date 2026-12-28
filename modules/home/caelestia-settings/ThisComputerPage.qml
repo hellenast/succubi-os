@@ -10,11 +10,14 @@ import qs.services
 import qs.modules.nexus.common
 
 // The settings window's "This computer" page: who uses the machine (name,
-// time zone, language, the SSH keys let in), from ~/.succubi-os's user.json.
-// Each field saves when it's left, through `succubi-settings` (the
-// SuccubiSettings service), and what it refuses shows under the field in
-// its own words. Saving changes ~/.succubi-os only: the row at the top says
-// what's waiting for a deploy, and deploys it.
+// time zone, language, the SSH keys let in), from ~/.succubi-os's user.json,
+// and whether it's set up as a low-end PC, from the machine's own
+// variables.nix there. Each field saves when it's left, through
+// `succubi-settings` (the SuccubiSettings service), and what it refuses
+// shows under the field in its own words. Saving changes ~/.succubi-os
+// only: the row at the top says what's waiting for a deploy, and deploys
+// it. The low-end switch asks for that deploy itself, right under it: its
+// change is to the whole desktop, and nothing shows of it until then.
 PageBase {
     id: root
 
@@ -26,8 +29,15 @@ PageBase {
             userDescription: "Name",
             timeZone: "Time zone",
             defaultLocale: "Language",
-            sshAuthorizedKeys: "SSH keys"
+            sshAuthorizedKeys: "SSH keys",
+            lowMemory: "Low-end PC",
+            modules: "Modules"
         })
+    // The low-end switch was just flipped: the question under it is up
+    // until it's answered, or there's nothing left to deploy.
+    property bool askDeploy
+    readonly property bool lowEndKnown: SuccubiSettings.loaded && SuccubiSettings.lowMemory !== null
+    readonly property bool lowEndWaiting: SuccubiSettings.pending.includes("lowMemory")
 
     // A key by the name after it ("maria@desktop"), or by its start.
     function keyName(key: string): string {
@@ -139,6 +149,100 @@ PageBase {
             locked: true
         }
 
+        // Performance
+        SectionHeader {
+            visible: root.lowEndKnown
+            text: "Performance"
+        }
+
+        DescribedSwitchRow {
+            id: lowEnd
+
+            property string problem
+
+            visible: root.lowEndKnown
+            first: true
+            last: !deployQuestion.visible
+            text: "Low-end PC"
+            subtext: "For a computer with little memory (4 GB or so) or slow graphics: no animations, blur, shadows or transparency, and memory settings that keep it responsive. It looks plainer and runs lighter."
+            note: problem || (root.lowEndWaiting && !deployQuestion.visible ? (SuccubiSettings.lowMemory ? "On with the next deploy" : "Off with the next deploy") : "")
+            failed: problem !== ""
+            checked: SuccubiSettings.lowMemory === true
+            disabled: SuccubiSettings.busy || SuccubiUpdates.deploying
+            onToggled: wanted => {
+                SuccubiSettings.change(["low-end", wanted ? "on" : "off"], (ok, why) => {
+                    lowEnd.problem = why;
+                    root.askDeploy = ok;
+                });
+            }
+        }
+
+        // Asked as soon as the switch is flipped, and there until it's
+        // answered: Deploy rebuilds the system now, Later leaves it to
+        // the row at the top.
+        ConnectedRect {
+            id: deployQuestion
+
+            Layout.fillWidth: true
+            visible: root.lowEndKnown && root.askDeploy && root.lowEndWaiting && !SuccubiUpdates.deploying
+            last: true
+            implicitHeight: question.implicitHeight + Tokens.padding.medium * 2
+
+            RowLayout {
+                id: question
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Tokens.padding.largeIncreased
+                anchors.rightMargin: Tokens.padding.medium
+                spacing: Tokens.spacing.medium
+
+                MaterialIcon {
+                    text: "rocket_launch"
+                    color: Colours.palette.m3primary
+                    fontStyle: Tokens.font.icon.medium
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: "Deploy now to apply it?"
+                        font: Tokens.font.body.small
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: `The low-end settings go ${SuccubiSettings.lowMemory ? "on" : "off"} with a deploy, which rebuilds the system and asks for the password. Restart afterwards for all of it.`
+                        wrapMode: Text.Wrap
+                        color: Colours.palette.m3outline
+                        font: Tokens.font.label.small
+                    }
+                }
+
+                TextButton {
+                    type: TextButton.Text
+                    isRound: true
+                    text: "Later"
+                    onClicked: root.askDeploy = false
+                }
+
+                TextButton {
+                    type: TextButton.Filled
+                    isRound: true
+                    text: "Deploy"
+                    onClicked: {
+                        root.askDeploy = false;
+                        SuccubiUpdates.deploy(true);
+                    }
+                }
+            }
+        }
+
         // Remote access
         SectionHeader {
             visible: SuccubiSettings.loaded
@@ -213,7 +317,7 @@ PageBase {
             Layout.leftMargin: Tokens.padding.small
             visible: SuccubiSettings.loaded
             wrapMode: Text.WordWrap
-            text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/user.json. Nothing changes until it's deployed.`
+            text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/user.json (the low-end setting in its variables.nix). Nothing changes until it's deployed.`
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
         }

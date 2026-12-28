@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# In place of `succubi-settings` for the settings pages' test
+# (tests/settings-pages.nix): a computer with five modules it can leave
+# out, whose low-end setting and modules are kept in $STATE. It answers
+# what the pages ask the real command (modules/system/settings.nix), in
+# the same JSON and with the same words when it refuses.
+set -euo pipefail
+mkdir -p "$STATE"
+[ -f "$STATE/low" ] || echo false >"$STATE/low"
+# What the running system was built with, and what's saved now.
+applied='["system/secrets.nix","network/protonvpn.nix"]'
+[ -f "$STATE/off" ] || echo "$applied" >"$STATE/off"
+
+modules() {
+    jq -n --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" '
+        [ { key: "system/secrets.nix", group: "System", description: "Secrets, read with this computer'"'"'s age key.", needs: [],
+            locked: "this computer has no age key (/var/lib/sops-nix/key.txt)" },
+          { key: "desktop/audio.nix", group: "Desktop session", description: "Sound.", needs: [], locked: "" },
+          { key: "gaming/steam.nix", group: "Gaming", description: "Steam, with Proton.", needs: [], locked: "" },
+          { key: "gaming/vr.nix", group: "Gaming", description: "VR, through SteamVR.", needs: ["gaming/steam.nix"], locked: "" },
+          { key: "network/protonvpn.nix", group: "Network", description: "A VPN.", needs: ["system/secrets.nix"],
+            locked: "needs system/secrets" } ]
+        | map(.key as $key | . + { own: false, on: ($off | index($key) | not), deployed: ($applied | index($key) | not) }) as $all
+        | { host: "box", modules: $all, pending: ($all | map(select(.deployed != .on) | .key)) }'
+}
+
+case "$*" in
+"show --json")
+    jq -n --argjson low "$(cat "$STATE/low")" --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" '
+        { username: "ana", userDescription: "Ana", timeZone: "Europe/Lisbon", defaultLocale: "en_US.UTF-8", sshAuthorizedKeys: [] } as $user
+        | { host: "box", saved: $user, applied: ($user + { lowMemory: false, disabledModules: $applied }), overridden: [],
+            lowMemory: $low, disabledModules: $off,
+            pending: ((if $low then ["lowMemory"] else [] end) + (if ($off | unique) != ($applied | unique) then ["modules"] else [] end)) }'
+    ;;
+"low-end on") echo true >"$STATE/low" ;;
+"low-end off") echo false >"$STATE/low" ;;
+"modules --json") modules ;;
+"module off desktop/audio.nix")
+    echo "succubi-settings: desktop/audio can't be left out: a module that's always installed needs it." >&2
+    exit 1
+    ;;
+"module off gaming/steam.nix")
+    jq -c '. + ["gaming/steam.nix", "gaming/vr.nix"] | unique' "$STATE/off" >"$STATE/off.new"
+    mv "$STATE/off.new" "$STATE/off"
+    ;;
+"module on gaming/vr.nix")
+    jq -c '. - ["gaming/steam.nix", "gaming/vr.nix"]' "$STATE/off" >"$STATE/off.new"
+    mv "$STATE/off.new" "$STATE/off"
+    ;;
+*)
+    echo "succubi-settings: the pages' test knows no '$*'." >&2
+    exit 1
+    ;;
+esac

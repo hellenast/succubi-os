@@ -113,7 +113,7 @@ The window is a front for the script below: it runs `fresh-install --describe` t
 
 The window's **Low-end PC** switch (on the Machine page) and the terminal installer's "Set it up as a low-end machine?" are the same choice, for a computer with little memory (4 GB or so) or slow graphics. Yes sets `lowMemory = true;` in the machine's own `hosts/<name>/variables.nix`, and the machine runs lighter and looks plainer: no animations, blur, shadows, transparency or rounded corners, which is the desktop as the shell's game mode sets it, all the time ([gaming.md](gaming.md#the-shells-game-mode-homecaelestianix)), and memory settings that keep it responsive when RAM runs short ([machines.md](machines.md) lists all of it, under `lowMemory`).
 
-For a new machine the answer starts as yes on a computer with under 6 GB of memory and as no otherwise, whatever the machine it's copied from has; for a machine the config already has, it starts as that machine's settings say. Changing it later is that one line and a `deploy`.
+For a new machine the answer starts as yes on a computer with under 6 GB of memory and as no otherwise, whatever the machine it's copied from has; for a machine the config already has, it starts as that machine's settings say. Changing it later is the settings window's Low-end PC switch (This computer), or `succubi-settings low-end on`, and a deploy ([machines.md](machines.md#changing-the-modules-and-the-low-end-setting)).
 
 ## In a terminal: `fresh-install`
 

@@ -507,7 +507,8 @@ Language    en_US.UTF-8
 SSH keys    1) tester@laptop
 Username    tester
 
-1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key   d) Deploy   q) Quit" ]
+1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key
+6) Low-end PC   7) Modules   d) Deploy   q) Quit" ]
     [ ! -e "$LOG/deploy" ]
 }
 
@@ -542,7 +543,7 @@ Username    tester
 }
 
 @test "menu: what isn't a choice is said, and asked again" {
-    menu x 7 q
+    menu x 9 q
     [ "$status" -eq 0 ]
     [ "$(grep -c '^Not one of the choices\.$' <<<"$output")" -eq 2 ]
     [ "$(grep -c '^1) Name' <<<"$output")" -eq 3 ]
@@ -590,4 +591,243 @@ Username    tester
     [ "$output" = "Saved for this machine (~/succubi-os/hosts/$host/user.json). Run \`deploy\` to apply it." ]
     [ "$(own)" = '{"timeZone":"America/Sao_Paulo"}' ]
     [ ! -e "$HOME/nixos/hosts/$host/user.json" ]
+}
+
+# --- The low-end setting and the modules ---
+
+# with_machine: this machine has settings of its own in the repo, as
+# hosts/example has in the OS, and the system says which OS it was built
+# from: the OS's module lists and the installer's script, whose rules the
+# command reads. `nix` answers what the installer asks about a machine as
+# its tests' stand-in does (fakes.bash), and the machine has its age key.
+with_machine() {
+    os=$FAKE_RUN/current-system/etc/succubios/os
+    variables=$repo/hosts/$host/variables.nix
+    mkdir -p "$os" "$T"/{fail,out,hook}
+    cp -r --no-preserve=mode "$REPO/." "$os/"
+    sed "s#^INSTALLED_AGE_KEY=.*#INSTALLED_AGE_KEY=$T/age-key#" "$FRESH_INSTALL" >"$os/fresh-install.sh"
+    grep -q "^INSTALLED_AGE_KEY=$T/age-key" "$os/fresh-install.sh"
+    cp --no-preserve=mode "$REPO/hosts/example/variables.nix" "$variables"
+    : >"$T/age-key"
+    stub nix "source '$BATS_TEST_DIRNAME/fakes.bash'; fake nix \"\$@\""
+}
+
+# The machine's disabledModules, on one line.
+left_out() { awk '/disabledModules = \[/,/\];/' "$variables" | grep -oE '"[^"]+"' | tr -d '"' | paste -sd' ' -; }
+low_line() { grep -E '^[[:space:]]*lowMemory = ' "$variables"; }
+# What hosts/example leaves out, which the running system was built with.
+example_off() { awk '/disabledModules = \[/,/\];/' "$REPO/hosts/example/variables.nix" | grep -oE '"[^"]+"' | jq -Rnc '[inputs | fromjson]'; }
+as_example() { deployed ". + { lowMemory: false, disabledModules: $(example_off) }"; }
+
+@test "low-end on: the machine's own lowMemory, and waiting for a deploy" {
+    with_machine
+    as_example
+    run "$settings" low-end on
+    [ "$status" -eq 0 ]
+    [ "$output" = "Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` to apply it." ]
+    [ "$(low_line)" = '  lowMemory = true;' ]
+    run "$settings" show --json
+    [ "$(jq -c '[.lowMemory, .pending]' <<<"$output")" = '[true,["lowMemory"]]' ]
+    run "$settings" show
+    [[ $output == *"Low-end PC  on"* ]]
+    [[ $output == *"Not deployed yet: Low-end PC. Run \`deploy\` to apply."* ]]
+    # And off again: nothing left to deploy.
+    run "$settings" low-end off
+    [ "$status" -eq 0 ]
+    [ "$(low_line)" = '  lowMemory = false;' ]
+    run "$settings" show --json
+    [ "$(jq -c '[.lowMemory, .pending]' <<<"$output")" = '[false,[]]' ]
+}
+
+@test "low-end: already so says so and writes nothing; anything but on or off is refused" {
+    with_machine
+    cp "$variables" "$T/before"
+    run "$settings" low-end off
+    [ "$status" -eq 0 ]
+    [ "$output" = "The low-end settings are already off." ]
+    run "$settings" low-end maybe
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: it's \`low-end on\` or \`low-end off\`." ]
+    run "$settings" low-end
+    [ "$status" -eq 1 ]
+    cmp "$variables" "$T/before"
+}
+
+@test "low-end on: a machine whose file has no line for it gets one" {
+    with_machine
+    sed -i '/^  lowMemory = /d' "$variables"
+    run "$settings" low-end on
+    [ "$status" -eq 0 ]
+    [ "$(grep -A1 -E '^  isLaptop = ' "$variables" | tail -n 1)" = '  lowMemory = true;' ]
+}
+
+@test "module off: out with what needs it, and said so; on: in with what it needs" {
+    with_machine
+    as_example
+    run "$settings" module on gaming/trainers
+    [ "$status" -eq 0 ]
+    run "$settings" module off gaming/steam
+    [ "$status" -eq 0 ]
+    [ "$output" = "Also switched off, as it needs gaming/steam: gaming/trainers
+Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` to apply it." ]
+    [[ " $(left_out) " == *" gaming/steam.nix "* ]]
+    [[ " $(left_out) " == *" gaming/trainers.nix "* ]]
+    # With the .nix or without: the same module.
+    run "$settings" module on gaming/vr.nix
+    [ "$status" -eq 0 ]
+    [ "$output" = "Also switched on, as gaming/vr needs it: gaming/steam
+Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` to apply it." ]
+    [[ " $(left_out) " != *" gaming/steam.nix "* ]]
+    [[ " $(left_out) " != *" gaming/vr.nix "* ]]
+    run "$settings" show --json
+    [ "$(jq -c .pending <<<"$output")" = '["modules"]' ]
+    run "$settings" show
+    [[ $output == *"Modules     $(left_out | wc -w) left out (\`succubi-settings modules\` lists them)"* ]]
+    [[ $output == *"Not deployed yet: Modules. Run \`deploy\` to apply."* ]]
+}
+
+@test "module: already so says so and writes nothing" {
+    with_machine
+    cp "$variables" "$T/before"
+    run "$settings" module on gaming/steam
+    [ "$status" -eq 0 ]
+    [ "$output" = "gaming/steam is already on." ]
+    run "$settings" module off gaming/vr
+    [ "$output" = "gaming/vr is already off." ]
+    cmp "$variables" "$T/before"
+}
+
+@test "module: one that's always installed, one that isn't a module, and a word that's neither on nor off" {
+    with_machine
+    cp "$variables" "$T/before"
+    run "$settings" module off system/boot
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: system/boot is always installed: the system doesn't work without it." ]
+    run "$settings" module on gaming/nothing
+    [ "$status" -eq 1 ]
+    [ "$output" = 'succubi-settings: "gaming/nothing.nix" isn'"'"'t a module of SuccubiOS or of this config (as in "gaming/steam.nix").' ]
+    run "$settings" module sideways gaming/steam
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: it's \`module on NAME\` or \`module off NAME\`." ]
+    run "$settings" module on
+    [ "$status" -eq 1 ]
+    cmp "$variables" "$T/before"
+}
+
+@test "module on: what needs the secrets, on a machine with no age key, is refused by that" {
+    with_machine
+    rm "$T/age-key"
+    cp "$variables" "$T/before"
+    run "$settings" module on network/protonvpn
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: network/protonvpn can't be installed: it needs system/secrets (this computer has no age key ($T/age-key))." ]
+    cmp "$variables" "$T/before"
+    # With the key, both.
+    : >"$T/age-key"
+    run "$settings" module on network/protonvpn
+    [ "$status" -eq 0 ]
+    [[ $output == "Also switched on, as network/protonvpn needs it: system/secrets"* ]]
+    [[ " $(left_out) " != *" system/secrets.nix "* ]]
+}
+
+@test "modules --json: each with what's saved and what the system runs, and the ones that differ" {
+    with_machine
+    as_example
+    run "$settings" module off gaming/steam
+    run "$settings" module on gaming/heroic
+    run "$settings" modules --json
+    [ "$status" -eq 0 ]
+    d() { jq -c "$1" <<<"$output"; }
+    [ "$(d .host)" = "\"$host\"" ]
+    [ "$(d '.modules[] | select(.key == "gaming/steam.nix") | [.on, .deployed, .group, (.description | startswith("Steam"))]')" = '[false,true,"Gaming",true]' ]
+    [ "$(d '.modules[] | select(.key == "gaming/heroic.nix") | [.on, .deployed]')" = '[true,false]' ]
+    [ "$(d '.modules[] | select(.key == "gaming/vr.nix") | [.on, .deployed, .needs]')" = '[false,false,["gaming/steam.nix"]]' ]
+    [ "$(d .pending)" = '["gaming/steam.nix","gaming/heroic.nix"]' ]
+    # Nothing that's always installed.
+    [ "$(d '.modules | map(select(.key == "system/boot.nix")) | length')" = 0 ]
+}
+
+@test "modules --json: on a system that doesn't say what it was built with, none is known to differ" {
+    with_machine
+    deployed
+    run "$settings" modules --json
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '[.pending, (.modules | map(.deployed) | unique)]' <<<"$output")" = '[[],[null]]' ]
+    run "$settings" show --json
+    [ "$(jq -c .pending <<<"$output")" = '[]' ]
+}
+
+@test "modules: the list by group, with what's off and what isn't deployed marked" {
+    with_machine
+    as_example
+    run "$settings" module off gaming/steam
+    run "$settings" modules
+    [ "$status" -eq 0 ]
+    [[ $output == *"
+Gaming
+  [ ] gaming/steam  (not deployed yet)
+"* ]]
+    [[ $output == *"  [ ] gaming/vr
+"* ]]
+    [[ $output == *"  [x] desktop/audio
+"* ]]
+    [[ $output == *"
+Not deployed yet: 1 of them. Run \`deploy\` to apply." ]]
+    # The groups in the lists' order: the system's before the home's.
+    [[ $output == *"desktop/audio"*"gaming/steam"*"home/"* ]]
+}
+
+@test "the low-end setting and the modules: not on a system from before it carried the installer's rules" {
+    with_machine
+    rm -r "$os"
+    run "$settings" low-end on
+    [ "$status" -eq 1 ]
+    [[ $output == "succubi-settings: this system doesn't have the installer's rules yet"*"run \`deploy\` once, then this again." ]]
+    run "$settings" modules
+    [ "$status" -eq 1 ]
+    # Who uses the machine is still there to see, without the two lines.
+    run "$settings" show
+    [ "$status" -eq 0 ]
+    [[ $output != *"Low-end PC"* ]]
+    [[ $output != *"Modules"* ]]
+    run "$settings" show --json
+    [ "$(jq -c '[.lowMemory, .disabledModules]' <<<"$output")" = '[null,null]' ]
+}
+
+@test "the low-end setting and the modules: not on a machine with no settings of its own in the repo" {
+    with_machine
+    rm "$variables"
+    run "$settings" module off gaming/steam
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: this machine ($host) has no variables.nix in ~/succubi-os/hosts/$host." ]
+}
+
+@test "show: a variables.nix that doesn't evaluate still shows who uses the machine" {
+    with_machine
+    echo '# BROKEN' >>"$variables"
+    run --separate-stderr "$settings" show
+    [ "$status" -eq 0 ]
+    [[ $output == *"Name        Tester"* ]]
+    [[ $output != *"Low-end PC"* ]]
+    # And nothing is said of the file: no complaint of a tool's own.
+    [ -z "$stderr" ]
+    run "$settings" low-end on
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: hosts/$host/variables.nix doesn't evaluate." ]
+}
+
+@test "menu: 6 sets the low-end settings, 7 lists the modules and switches one" {
+    with_machine
+    menu 6 on 7 gaming/steam off 7 '' q
+    [ "$status" -eq 0 ]
+    [ "$(low_line)" = '  lowMemory = true;' ]
+    [[ " $(left_out) " == *" gaming/steam.nix "* ]]
+    [[ $output == *"6) Low-end PC   7) Modules   d) Deploy   q) Quit"* ]]
+    [[ $output == *"  [x] gaming/steam"* ]]
+    [[ $output == *"Low-end PC  on"* ]]
+    # What's refused is said, and the menu goes on.
+    menu 6 maybe 7 system/boot off q
+    [ "$status" -eq 0 ]
+    [[ $output == *"it's \`low-end on\` or \`low-end off\`."* ]]
+    [[ $output == *"system/boot is always installed"* ]]
 }

@@ -34,6 +34,9 @@ let
   #                             the chord as PWSP wrote it
   #   pwsp-hotkeys play CHORD   plays every slot on that chord, as the
   #                             daemon's listener did
+  #   pwsp-hotkeys watch        stays, and has Hyprland make the binds
+  #                             again after every save of the page's
+  #                             (pwsp-hotkeys.service, below)
   #
   # Only chords of the shape the window records are bound (modifiers, then
   # a letter, a digit or an F key): the chord ends up in a command line.
@@ -43,7 +46,7 @@ let
   # would have to build the soundboard first.
   hotkeys = pkgs.writeShellApplication {
     name = "pwsp-hotkeys";
-    runtimeInputs = [ pkgs.jq pkgs.findutils ];
+    runtimeInputs = [ pkgs.jq pkgs.findutils pkgs.coreutils pkgs.inotify-tools ];
     text = ''
       file="''${XDG_CONFIG_HOME:-$HOME/.config}/pwsp/hotkeys.json"
 
@@ -66,8 +69,26 @@ let
             .slots[]? | select(.key_chord == $chord) | .slot | strings | . + "\u0000"
           ' "$file" | xargs -0 -r -n 1 pwsp-cli action play-hotkey --
           ;;
+        watch)
+          # The folder and not the file, which isn't there until the
+          # first hotkey is set.
+          mkdir -p "''${file%/*}"
+          # Once before the first save: one made between Hyprland
+          # reading its config and this starting is bound too.
+          systemctl --user start pwsp-hotkeys.service || true
+          inotifywait --monitor --format %f \
+              --event close_write --event moved_to --event create --event delete \
+              "''${file%/*}" |
+            while read -r _; do
+              # A save is several events: one run for those already here.
+              while read -r -t 0.2 _; do :; done
+              # Waits for the run to end. A save made meanwhile is the
+              # next line here, and so the next run: none is missed.
+              systemctl --user start pwsp-hotkeys.service || true
+            done
+          ;;
         *)
-          echo "usage: pwsp-hotkeys binds | play CHORD" >&2
+          echo "usage: pwsp-hotkeys binds | play CHORD | watch" >&2
           exit 64
           ;;
       esac
@@ -113,18 +134,23 @@ in
   # For its tests to get at (tests/scripts.nix).
   system.build.soundpadHotkeys = hotkeys;
 
-  # The binds follow the Hotkeys page: whenever something in PWSP's config
-  # folder is saved, Hyprland makes them again from hotkeys.json (the
-  # function above). The folder and not the file, which isn't there until
-  # the first hotkey is set: a watch on a file that doesn't exist yet
-  # misses the write that creates it.
-  systemd.user.paths.pwsp-hotkeys = {
+  # The binds follow the Hotkeys page: after every save in PWSP's config
+  # folder, Hyprland makes them again from hotkeys.json (the function
+  # above).
+  #
+  # A program that stays and reads every save, and not a systemd path
+  # unit: that one doesn't watch while its service runs, so of two saves
+  # one right after the other (a sound, then its key) the second was
+  # missed, and the key did nothing until something else was saved.
+  systemd.user.services.pwsp-hotkeys-watch = {
     description = "Watch the soundboard's hotkeys";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
-    pathConfig = {
-      PathChanged = "%E/pwsp";
-      MakeDirectory = true;
+    serviceConfig = {
+      ExecStart = "${hotkeys}/bin/pwsp-hotkeys watch";
+      # The folder was deleted: watch the new one.
+      Restart = "always";
+      RestartSec = 3;
     };
   };
   systemd.user.services.pwsp-hotkeys = {

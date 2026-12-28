@@ -155,7 +155,106 @@ it's; touch $T/ran
 @test "anything else is refused, with how it's used" {
     run "$hotkeys"
     [ "$status" -eq 64 ]
-    [[ $output == *"usage: pwsp-hotkeys binds | play CHORD"* ]]
+    [[ $output == *"usage: pwsp-hotkeys binds | play CHORD | watch"* ]]
     run "$hotkeys" stop
     [ "$status" -eq 64 ]
+}
+
+# --- watch: Hyprland makes the binds again after every save ---
+#
+# The stand-in for `systemctl` writes a line a run to $LOG/systemctl:
+# what it was asked, a bar, and the chords the file had right then. A run
+# takes $RUN_TAKES seconds, as the real one takes Hyprland a moment.
+
+# start_watch: `pwsp-hotkeys watch` behind, in a process group of its
+# own for teardown to stop, once it has made its first run.
+start_watch() {
+    stub systemctl '
+printf "%s|%s\n" "$*" "$(jq -c "[.slots[]?.key_chord]" "$XDG_CONFIG_HOME/pwsp/hotkeys.json" 2>/dev/null)" >>"$LOG/systemctl"
+sleep "${RUN_TAKES:-0}"'
+    setsid "$hotkeys" watch 3>&- >"$LOG/watch" 2>&1 &
+    watch=$!
+    runs 1
+    # A save before the watch is there isn't seen: inotifywait says when.
+    local waited=0
+    until grep -q 'Watches established' "$LOG/watch"; do
+        sleep 0.05
+        if ((++waited >= 200)); then
+            echo "the watch never started:"
+            cat "$LOG/watch"
+            return 1
+        fi
+    done
+}
+
+# runs N [CHORDS]: waits until there have been N runs (and the last one
+# read CHORDS, as JSON), ten seconds at most.
+runs() {
+    local waited=0
+    until [ "$(wc -l <"$LOG/systemctl" 2>/dev/null || echo 0)" -ge "$1" ] &&
+        { [ -z "${2-}" ] || [ "$(tail -n 1 "$LOG/systemctl")" = "--user start pwsp-hotkeys.service|$2" ]; }; do
+        sleep 0.05
+        if ((++waited >= 200)); then
+            echo "the runs so far:"
+            cat "$LOG/systemctl" || true
+            return 1
+        fi
+    done
+}
+
+teardown() {
+    [ -z "${watch-}" ] || kill -- "-$watch" 2>/dev/null || true
+}
+
+@test "watch: the binds are made once as it starts, then after a save" {
+    start_watch
+    [ "$(cat "$LOG/systemctl")" = "--user start pwsp-hotkeys.service|" ]
+
+    slots bonk Alt+A
+    runs 2 '["Alt+A"]'
+}
+
+@test "watch: a save made while the binds are being made is bound too" {
+    # A sound, then its key, as the window's page saves them: the second
+    # save landed while the first one's run was going, and was missed.
+    export RUN_TAKES=1
+    start_watch
+    slots bonk -
+    runs 2 '[null]'
+    slots bonk Alt+A
+    runs 3 '["Alt+A"]'
+}
+
+@test "watch: saves one right after the other make one run, of the last one" {
+    start_watch
+    slots bonk -
+    runs 2 '[null]'
+    # Made somewhere else, so that each is one write here.
+    first=$(file=$T/draft && slots bonk Alt+A && cat "$file")
+    second=$(file=$T/draft && slots bonk Alt+B && cat "$file")
+    printf '%s' "$first" >"$file"
+    printf '%s' "$second" >"$file"
+    runs 3 '["Alt+B"]'
+    sleep 1
+    [ "$(wc -l <"$LOG/systemctl")" -eq 3 ]
+}
+
+@test "watch: the config folder is made when it isn't there yet" {
+    rm -r "$XDG_CONFIG_HOME/pwsp"
+    start_watch
+    [ -d "$XDG_CONFIG_HOME/pwsp" ]
+    slots bonk Ctrl+Shift+F9
+    runs 2 '["Ctrl+Shift+F9"]'
+}
+
+@test "watch: a run that fails doesn't end the watch" {
+    start_watch
+    stub systemctl '
+printf "%s|failed\n" "$*" >>"$LOG/systemctl"
+exit 1'
+    slots bonk -
+    runs 2
+    slots bonk Alt+A
+    runs 3
+    kill -0 "$watch"
 }

@@ -675,17 +675,28 @@ in
             --replace-fail '@zenity@' '${pkgs.zenity}/bin/zenity'
 
           # The settings window's "This computer" page (who uses the
-          # machine: name, time zone, language, SSH keys), first under
-          # System. The window finds a page's content by its place in the
-          # list, so both lists get it at the same place.
+          # machine: name, time zone, language, SSH keys, and whether it's
+          # set up as a low-end PC), first under System, and after it
+          # "Modules" (the ones the machine can leave out, each with a
+          # switch), before Updates. The window finds a page's content by
+          # its place in the list, so both lists get them at the same
+          # place.
           cp ${./caelestia-settings/SuccubiSettings.qml} services/SuccubiSettings.qml
+          cp ${./caelestia-settings/DescribedSwitchRow.qml} modules/nexus/common/DescribedSwitchRow.qml
           cp ${./caelestia-settings/ThisComputerPage.qml} modules/nexus/pages/ThisComputerPage.qml
+          cp ${./caelestia-settings/ModulesPage.qml} modules/nexus/pages/ModulesPage.qml
           substituteInPlace modules/nexus/PageRegistry.qml \
             --replace-fail '        // System' '        // System
                   {
                       label: "This computer",
                       icon: "computer",
-                      description: "User, time zone, language, remote access",
+                      description: "User, time zone, low-end PC, remote access",
+                      category: "system"
+                  },
+                  {
+                      label: "Modules",
+                      icon: "extension",
+                      description: "What this computer has installed",
                       category: "system"
                   },'
           substituteInPlace modules/nexus/PageCompRegistry.qml \
@@ -695,6 +706,14 @@ in
                       StackPage {
                           Component {
                               ThisComputerPage {}
+                          }
+                      }
+                  },
+                  Component {
+                      // Modules
+                      StackPage {
+                          Component {
+                              ModulesPage {}
                           }
                       }
                   },'

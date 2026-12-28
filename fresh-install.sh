@@ -1273,6 +1273,19 @@ set_host_setting() {
     sed -i -E "s|^([[:space:]]*)isLaptop = .*;[[:space:]]*$|&\\n\\1$name = $value;|" "$file"
 }
 
+# low_memory_says — whether the machine's settings make it a low-end one
+# (lowMemory, docs/machines.md): true or false.
+low_memory_says() { host_eval 'if v.lowMemory or false then "true" else "false"'; }
+
+# set_low_memory true|false — the machine's own lowMemory, and a look at
+# what its settings say afterwards: a line the file sets some other way
+# (inside an expression, say) isn't one this can change.
+set_low_memory() {
+    set_host_setting lowMemory "$1"
+    [[ $(low_memory_says) == "$1" ]] \
+        || die "hosts/$HOST/variables.nix still doesn't say lowMemory = $1; set it there by hand."
+}
+
 # pin_host_key — makes the new system's SSH host key now, instead of
 # leaving it to sshd's first start, and pins it as the machine's
 # sshHostKey: what logs in to it checks it by that key
@@ -1652,7 +1665,7 @@ check_machine() {
     # A low-end machine (lowMemory, docs/machines.md). The answer offered
     # is what the machine's settings say; a new machine's are a copy of
     # another's, so there it's what this one's memory says.
-    says=$(host_eval 'if v.lowMemory or false then "true" else "false"') || says=false
+    says=$(low_memory_says) || says=false
     answer=n
     if ((NEW_HOST)); then
         if low_memory_here; then answer=y; fi
@@ -1662,9 +1675,7 @@ check_machine() {
     info "A low-end machine (4 GB of memory or so, or slow graphics) can be set up to run lighter: no animations, blur, shadows or transparency, and memory settings that keep it responsive. It looks plainer. This one has $(($(total_mib) / 1024)) GB."
     if Q=lowMemory confirm "Set it up as a low-end machine?" "$answer"; then low=true; else low=false; fi
     if [[ $says != "$low" ]]; then
-        set_host_setting lowMemory "$low"
-        [[ $(host_eval 'if v.lowMemory or false then "true" else "false"') == "$low" ]] \
-            || die "hosts/$HOST/variables.nix still doesn't say lowMemory = $low; set it there by hand."
+        set_low_memory "$low"
         ok "hosts/$HOST: lowMemory = $low."
     fi
 
@@ -2638,6 +2649,118 @@ module_changes() {
     done
     if [[ -z $off ]]; then off='none left out'; else off="left out: $off"; fi
     printf '%s%s\n' "$off" "${back:+; back in: $back}"
+}
+
+# --- An installed machine's settings ---
+#
+# What `succubi-settings` (modules/system/settings.nix) changes on a
+# machine that's already installed, besides who uses it: the modules it
+# leaves out, and whether it's a low-end one. That command sources this
+# script for the rules above (which modules there are, which are always
+# installed, which needs which, how a machine's variables.nix is written)
+# and calls these, with OS_DIR, CONFIG_DIR, HOST and WORK set: the OS the
+# system was built from, the machine's config repo, its name there, and a
+# folder for a file on the way. No root, and nothing of an install.
+
+# Where an installed machine's age key is (system/secrets.nix).
+INSTALLED_AGE_KEY=/var/lib/sops-nix/key.txt
+
+# settings_load — the machine's modules as its config repo has them. On a
+# machine with no age key, the secrets and what needs them are locked:
+# they can't be switched on, since the system couldn't read them.
+settings_load() {
+    local module
+    load_modules
+    MOD_LOCKED=()
+    for module in "${MOD_KEYS[@]}"; do
+        MOD_ON[$module]=${MOD_REPO[$module]}
+        if is_required "$module"; then MOD_ON[$module]=1; fi
+    done
+    if [[ ! -e $INSTALLED_AGE_KEY && -n ${MOD_FILE[$SECRETS_MODULE]-} ]]; then
+        while IFS= read -r module; do
+            if [[ $module == "$SECRETS_MODULE" ]]; then
+                MOD_LOCKED[$module]="this computer has no age key ($INSTALLED_AGE_KEY)"
+            else
+                MOD_LOCKED[$module]="needs $(short "$SECRETS_MODULE")"
+            fi
+        done < <(dependents_of "$SECRETS_MODULE")
+    fi
+}
+
+# settings_modules — every module that can be left out, as JSON, in the
+# lists' order: its key, group and description, what it needs, whether
+# the config repo has it as its own, whether the machine has it (`on`),
+# and why it can't be switched on, if it can't (`locked`).
+settings_modules() {
+    local module
+    settings_load
+    for module in "${MOD_KEYS[@]}"; do
+        if is_required "$module"; then continue; fi
+        printf '%s\n' "$module$SEP${MOD_GROUP[$module]}$SEP${MOD_DESC[$module]-}$SEP${MODULE_NEEDS[$module]-}$SEP${MOD_OWN[$module]-0}$SEP${MOD_ON[$module]}$SEP${MOD_LOCKED[$module]-}"
+    done | jq -Rnc '[inputs | split("\u001f") | {
+        key: .[0], group: .[1], description: .[2], needs: (.[3] | split(" ") | map(select(. != ""))),
+        own: (.[4] == "1"), on: (.[5] == "1"), locked: .[6] }]'
+}
+
+# settings_disabled — the machine's disabledModules as its config repo
+# has them, one a line.
+settings_disabled() {
+    host_eval 'builtins.concatStringsSep "\n" v.disabledModules' \
+        || die "Couldn't read disabledModules from hosts/$HOST/variables.nix."
+}
+
+# settings_switch MODULE on|off — the module in or out of the machine's
+# disabledModules, with what has to follow it: what it needs comes on
+# with it, and what needs it goes off with it. Prints the others that
+# followed, one a line.
+settings_switch() {
+    local module=$1 want other
+    local -A before=()
+    case ${2-} in
+        on) want=1 ;;
+        off) want=0 ;;
+        *) die "A module is switched on or off, not \"${2-}\"." ;;
+    esac
+    settings_load
+    [[ -n ${MOD_FILE[$module]-} ]] || die "\"$module\" isn't a module of SuccubiOS or of this config (as in \"gaming/steam.nix\")."
+    if is_required "$module"; then die "$(short "$module") is always installed: the system doesn't work without it."; fi
+    for other in "${MOD_KEYS[@]}"; do before[$other]=${MOD_ON[$other]}; done
+    switch_module "$module" "$want" quiet
+    if [[ ${MOD_ON[$module]} != "$want" ]]; then
+        if [[ $want == 0 ]]; then die "$(short "$module") can't be left out: a module that's always installed needs it."; fi
+        # The module it needs that's locked, rather than itself (locked
+        # only because of that one).
+        while IFS= read -r other; do
+            if [[ -n ${MOD_LOCKED[$other]-} && $other != "$module" ]]; then
+                die "$(short "$module") can't be installed: it needs $(short "$other") (${MOD_LOCKED[$other]})."
+            fi
+        done < <(needs_of "$module")
+        die "$(short "$module") can't be installed: ${MOD_LOCKED[$module]-it stayed off}."
+    fi
+    if [[ ${before[$module]} == "$want" ]]; then return 0; fi
+    # No reason written next to an entry: it's off because it was asked to be.
+    MOD_LOCKED=()
+    apply_modules
+    for other in "${MOD_KEYS[@]}"; do
+        if [[ $other != "$module" && ${before[$other]} != "${MOD_ON[$other]}" ]]; then printf '%s\n' "$other"; fi
+    done
+}
+
+# settings_low_end [on|off] — whether the machine's settings make it a
+# low-end one (true or false); with on or off, they're made to.
+settings_low_end() {
+    local says low
+    says=$(low_memory_says) || die "hosts/$HOST/variables.nix doesn't evaluate."
+    case ${1-} in
+        '')
+            printf '%s\n' "$says"
+            return 0
+            ;;
+        on) low=true ;;
+        off) low=false ;;
+        *) die "The low-end settings are switched on or off, not \"$1\"." ;;
+    esac
+    if [[ $says != "$low" ]]; then set_low_memory "$low"; fi
 }
 
 # --- Checks before the wipe ---

@@ -1,10 +1,13 @@
 # Sourced after fresh-install.sh by the module tests (fresh-install-modules.bats),
-# where there's no nix to ask: host_eval answers the one question
+# where there's no nix to ask: host_eval answers the question
 # load_modules has, the machine's disabledModules, by reading the list
-# from its variables.nix. Anything else fails, as a variables.nix that
-# doesn't evaluate would.
+# from its variables.nix, and the one about lowMemory by its line there.
+# Anything else fails, as a variables.nix that doesn't evaluate would.
 host_eval() {
     case $1 in
+        *v.lowMemory*)
+            if grep -qE '^[[:space:]]*lowMemory = true;' "$(host_file)"; then printf true; else printf false; fi
+            ;;
         *v.disabledModules*)
             awk '/^[[:space:]]*disabledModules = \[/ { on = 1 } on { print } on && /\];/ { exit }' "$(host_file)" |
                 sed 's/#.*//' | grep -oE '"[^"]+"' | tr -d '"' || true

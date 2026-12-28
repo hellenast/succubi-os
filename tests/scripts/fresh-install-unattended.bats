@@ -7,6 +7,8 @@
 
 load helpers
 load system
+# `run --separate-stderr`, below.
+bats_require_minimum_version 1.5.0
 
 setup() {
     common_setup
