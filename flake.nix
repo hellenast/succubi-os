@@ -673,6 +673,20 @@
           "git's helper for GitHub, without the user's secrets, is: ${helper}";
         nixpkgs.legacyPackages.${system}.runCommand "dev-without-secrets" { } "touch $out";
 
+      # The version and the branch a new machine follows go together: a
+      # stable version (0.0.2) follows the repo's own branch, main, and an
+      # unstable one (0.0.2-unstable) dev. Releasing a version changes
+      # both (docs/deploying.md), and a machine installed from an ISO with
+      # one of them left behind would go to the other branch's OS at its
+      # first update. Evaluating this is the test.
+      channel = let
+        version = lib.removeSuffix "\n" (builtins.readFile ./VERSION);
+        unstable = lib.hasSuffix "-unstable" version;
+        follows = (builtins.fromJSON (builtins.unsafeDiscardStringContext inputs.self.lib.configLock)).nodes.succubi-os.original.ref or "main";
+      in assert lib.assertMsg (builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+(-unstable)?" version != null) "VERSION is ${version}, not like 0.0.2 or 0.0.2-unstable";
+        assert lib.assertMsg (follows == (if unstable then "dev" else "main")) "VERSION is ${version}, and templates/config/flake.nix follows ${follows}";
+        nixpkgs.legacyPackages.${system}.runCommand "channel" { } "touch $out";
+
       # The .nix files, read by two linters (tests/lint.nix): arguments
       # and bindings nothing uses, and code Nix has a plainer way to
       # write.

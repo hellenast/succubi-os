@@ -612,6 +612,23 @@ JSON
     grep -q 'an-older-os' "$WORK/repo/flake.lock"
 }
 
+@test "build_lock: a config on the other branch than the stick's asks for the OS as it did, at the stick's commit" {
+    config
+    stick_lock
+    jq '.nodes["succubi-os"].original = { type: "github", repo: "succubi-os", ref: "dev" }' "$T/stick.lock" >"$T/unstable.lock"
+    own() { jq -n --argjson original "$1" '{ nodes: { root: { inputs: { "succubi-os": "succubi-os" } }, "succubi-os": { locked: { rev: "an-older-os" }, original: $original } }, root: "root", version: 7 }' >"$WORK/repo/flake.lock"; }
+    # A config on the stable version, installed from an unstable stick.
+    own '{ "type": "github", "repo": "succubi-os" }'
+    sys 'STICK_REPO=$OS_DIR STICK_LOCK=$T/unstable.lock; build_lock'
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '.nodes["succubi-os"] | [.original, .locked.rev]' "$WORK/config/flake.lock")" = '[{"type":"github","repo":"succubi-os"},"on-the-stick"]' ]
+    # And the other way round.
+    own '{ "type": "github", "repo": "succubi-os", "ref": "dev" }'
+    sys 'STICK_REPO=$OS_DIR STICK_LOCK=$T/stick.lock; build_lock'
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '.nodes["succubi-os"] | [.original.ref, .locked.rev]' "$WORK/config/flake.lock")" = '["dev","on-the-stick"]' ]
+}
+
 @test "build_lock: a config with the OS as its one input, or a lock that can't be read, gets the stick's as it is" {
     config
     stick_lock

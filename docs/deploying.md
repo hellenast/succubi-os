@@ -42,7 +42,7 @@ Every machine counts the commits it isn't running yet: SuccubiOS's new ones on G
 **Files to sync count too**: where the config repo names a sync program (`succubios.sync`), the same check asks it what it would do (`succubi-sync --check`), without downloading anything. Files added, changed or deleted at the source add to the badge, and the popout says how many. With only those waiting (no commit to deploy), Deploy just brings them down: no rebuild, no password.
 
 - `succubi-updates` (`modules/system/nix.nix`) counts them: every two hours from a user timer (it fetches from GitHub first), and at the end of each `deploy`, which waits for the count: when the prompt comes back, the badge is already gone. **Check now**, or `systemctl --user start succubi-updates`, counts now.
-- The OS's commits are counted in a copy of this repo's history kept for that, commits only (a few MiB, `~/.local/state/succubi-updates/os.git`), which the first check that reaches GitHub makes. Where the OS is worked on (`osCheckout`), they're counted in that clone instead, so commits made there and not pushed count too, and Deploy pulls the clone and leaves `flake.lock` alone.
+- The OS's commits are counted in a copy of this repo's history kept for that, commits only (a few MiB, `~/.local/state/succubi-updates/os.git`, or `os-dev.git` for the branch a config names), which the first check that reaches GitHub makes. Where the OS is worked on (`osCheckout`), they're counted in that clone instead, so commits made there and not pushed count too, and Deploy pulls the clone and leaves `flake.lock` alone.
 - It counts from what the running system was built from, so booting an older generation or deploying another way counts right too. An install builds from a copy without `.git`, so its first system names no commit: `fresh-install.sh` writes down the one it installed in the same place `deploy` does (`~/.local/state/succubi-updates/deployed`), and the count starts there until the first `deploy`.
 - Uncommitted changes aren't counted, only commits. When the running system was built with some, the popout says "Running uncommitted changes".
 - The icon is a patch to the shell (`modules/home/caelestia.nix`, its QML in `modules/home/caelestia-succubi-updates/`), not a `statusIcons` entry in shell.json, so it's there whatever a machine's shell.json holds.
@@ -63,7 +63,7 @@ The bar's count copes too: when the running system's commit is gone from the his
 
 This part is for work on SuccubiOS itself, in a clone of this repo ([getting-started.md](getting-started.md#working-on-the-os-itself)); the commands below are run in that clone.
 
-`deploy` only builds the machine it runs on. Whether a change still works for everyone else's is checked on GitHub at every push to main and on every pull request (`.github/workflows/check.yml`, the "Check" run on the commit), on the example machines: `hosts/example` (a desktop with AMD graphics and the modules a new machine starts with), `example-laptop-intel`, `example-laptop-nvidia`, and `example-everything`, the desktop with every module on. A red cross on a commit names the machine and the step that failed. It runs these jobs:
+`deploy` only builds the machine it runs on. Whether a change still works for everyone else's is checked on GitHub at every push to `dev` or `main` and on every pull request (`.github/workflows/check.yml`, the "Check" run on the commit), on the example machines: `hosts/example` (a desktop with AMD graphics and the modules a new machine starts with), `example-laptop-intel`, `example-laptop-nvidia`, and `example-everything`, the desktop with every module on. A red cross on a commit names the machine and the step that failed. It runs these jobs:
 
 - **Evaluate every machine** (a few minutes): works out each machine's whole system without building any of it, which catches a typo, a missing file or option, a package that no longer exists, a failed assertion.
 - **Build \<machine\>** (one per machine, side by side, so one failure doesn't hide another's): builds the whole system, as `deploy` would. This catches a package that no longer compiles and the repo's patches that no longer apply after an update (the `--replace-fail` patches fail the build on purpose when upstream changes the line they patch). Each job first clears the runner's preinstalled toolchains to make room ([nothing-but-nix](https://github.com/wimpysworld/nothing-but-nix): about 115-120 GiB for the store, against the 14 GB GitHub promises), and its summary says how big the system came out (with every module on, about 35 GiB). Almost everything downloads from cache.nixos.org; unfree packages and this repo's own build there.
@@ -182,13 +182,30 @@ tests/random-machine.sh 2003     # the machine with seed 2003, again
 
 Each machine is named by its seed, and the same seed makes the same machine as long as the repo's modules and machines haven't changed. One that doesn't evaluate prints the end of the error, its `variables.nix` and the command that makes it again; on GitHub, when one fails, the run's machines (each one's `variables.nix` and evaluation log) are an artifact of the run ("random-machines"). The fix is usually one of two: make the module work without the other (an `or` default, a `lib.mkIf`), or, when it can't, say that it needs it, in `MODULE_NEEDS` in `fresh-install.sh` and next to its line in `modules/default.nix`.
 
+## Versions and branches
+
+`dev` is where work goes; `main` is the last version released, and what every machine follows unless its config names `dev` ([getting-started.md](getting-started.md#stable-or-unstable)). Nothing is committed on `main` directly, so it can always be moved forward to `dev`.
+
+- On `dev`, `VERSION` is the next version with `-unstable` after it (`0.0.2-unstable`), and `templates/config/flake.nix` names `/dev`, so a machine installed from an unstable ISO goes on getting unstable updates. `checks.channel` fails when the two don't match.
+- **An unstable ISO**: Actions > Release the live ISO > Run workflow, on `dev` (or `gh workflow run release-iso.yml --ref dev`). It's published as the pre-release `v0.0.2-unstable`, in place of the one before. A merged bump of the inputs starts one too.
+- **Releasing a version**: with "Check" green on `dev`, commit there `VERSION` without the `-unstable` and the template's address without the `/dev`. Once "Check" is green on that commit, move `main` to it and start the next version:
+
+  ```
+  git push origin dev:main      # stable machines get it; the ISO is built and published as v0.0.2, "Latest"
+  ```
+
+  Then, on `dev`, `VERSION` becomes `0.0.3-unstable` and the template names `/dev` again. The pre-release of the version that's out can be deleted.
+- **An urgent fix for stable** goes to `dev` first, and out with a version of its own, released the same way.
+
+While an ISO is being built, don't push a change to `.github/workflows` on that branch: GitHub may then refuse to publish it. The release that's up stays up when that happens; run the workflow again.
+
 ## Flake input bumps
 
 Every Monday (`.github/workflows/update-flake.yml`, also by hand from the Actions page: "Update flake inputs" > "Run workflow"), GitHub runs `nix flake update` and, if anything moved, runs all of the checks above on the new `flake.lock`: every machine's build and the boot test. Then it opens a pull request named "Bump flake inputs", or updates last week's if it's still open. Its description lists every input that moved, from which commit and date to which (with a link to the changes on GitHub), and how each check went, with a link to the run. Its commit has a check, "Flake update: build + boot test", green or red.
 
 The checks run before the pull request exists, in the same run, rather than on the pull request: a pull request opened by a workflow doesn't start other workflows, so "Check" wouldn't run on it by itself. This way needs no personal access token in the repo.
 
-**A green pull request** is safe to merge: every example machine's system builds, and the desktop boots to the shell. Merging it is what gives every machine out there the new versions, at its next Deploy. Merging also runs "Check" again on main.
+**A green pull request** is safe to merge: every example machine's system builds, and the desktop boots to the shell. It goes to `dev`: merging it gives the machines on the unstable version the new packages at their next Deploy, and the others get them with the next stable version. Merging also runs "Check" again on dev, and builds the unstable ISO.
 
 **A red one** (its title ends in "(checks failed)") means the bump breaks something: don't merge it as it is. The description says which check failed; its log has the error, and for the boot test the screenshots show where it stopped. Usually it's one of:
 
@@ -196,7 +213,7 @@ The checks run before the pull request exists, in the same run, rather than on t
 - An option that was renamed or removed: the evaluation's error names it.
 - In the boot test: a unit that fails, or the shell not starting. The log lists the failed units with their journal.
 
-Fix it on main (an update to one input on its own is `nix flake update <input>` in the clone, then `deploy` on a machine built from it, to try it). Next Monday's run starts from main again and replaces the pull request's branch, so fixes made on the branch itself would be lost. Or just wait: when it's upstream's problem, a later bump usually goes green by itself. "Run workflow" on the Actions page runs a new bump right away.
+Fix it on dev (an update to one input on its own is `nix flake update <input>` in the clone, then `deploy` on a machine built from it, to try it). Next Monday's run starts from dev again and replaces the pull request's branch, so fixes made on the branch itself would be lost. Or just wait: when it's upstream's problem, a later bump usually goes green by itself. "Run workflow" on the Actions page runs a new bump right away.
 
 Two settings on GitHub make this work (Settings > Actions > General): **"Allow GitHub Actions to create and approve pull requests"** must be on, or the run fails at opening the pull request. And GitHub turns off scheduled workflows after 60 days without a commit to the repo; the "Update flake inputs" page then has an "Enable workflow" button.
 

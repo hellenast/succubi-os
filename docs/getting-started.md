@@ -50,9 +50,20 @@ What all of them share goes at the top of the repo instead of in each machine's 
 
 The wallpaper picker shows what's in `~/Pictures/Wallpapers`; a new install has SuccubiOS's own there and starts on it. Put yours in that folder, and name one in `defaultWallpaper` to have a machine start on it ([theming.md](theming.md#wallpapers)).
 
+## Stable or unstable
+
+A machine follows the stable version unless its config says otherwise: the bar and `deploy` bring what's on SuccubiOS's `main` branch, which only changes when a version is released. The unstable one is the `dev` branch, where each change goes first. The input's address in `flake.nix` says which:
+
+```nix
+inputs.succubi-os.url = "github:hellenast/succubi-os";      # stable
+inputs.succubi-os.url = "github:hellenast/succubi-os/dev";  # unstable
+```
+
+To change it, edit that line, then `nix flake update succubi-os`, commit both files and `deploy`. Going from unstable back to stable installs older versions of things, and a program may not open what its newer version saved: wait for the next stable version if you can. A machine installed from an unstable ISO starts on `dev`.
+
 ## Working on the OS itself
 
-Changing SuccubiOS (a module, the installer) is done in a clone of this repo, anywhere you like. To build your machine with that clone instead of the commit `flake.lock` pins, say where it is in your config repo's `variables.nix`:
+Changing SuccubiOS (a module, the installer) is done in a clone of this repo, anywhere you like, on its `dev` branch ([deploying.md](deploying.md#versions-and-branches)). To build your machine with that clone instead of the commit `flake.lock` pins, say where it is in your config repo's `variables.nix`:
 
 ```nix
 { osCheckout = "~/src/succubi-os"; }

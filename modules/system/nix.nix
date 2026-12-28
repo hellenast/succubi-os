@@ -662,13 +662,23 @@ let
             problem=offline
           fi
         else
+          # The branch the config follows, when its flake.nix names one
+          # (dev, the unstable version): its commits are the ones to
+          # count. A copy for each, so that changing branch starts a new
+          # one, whose HEAD is that branch.
           mirror="$state/os.git"
+          branch=()
+          ref=$(jq -r '.nodes."succubi-os".original.ref // empty' "$repo/flake.lock" 2> /dev/null || true)
+          if [ -n "$ref" ]; then
+            mirror="$state/os-''${ref//\//-}.git"
+            branch=(--branch "$ref")
+          fi
           url=$(jq -r '.nodes."succubi-os".locked | if .type == "github" then "https://github.com/\(.owner)/\(.repo)" elif .type == "git" then .url else empty end' "$repo/flake.lock" 2> /dev/null || true)
           if [ -z "$url" ]; then
             :
           elif [ ! -e "$mirror" ]; then
             rm -rf "$mirror.new"
-            if GIT_TERMINAL_PROMPT=0 timeout 120 git clone --quiet --bare --filter=blob:none "$url" "$mirror.new" 2> /dev/null; then
+            if GIT_TERMINAL_PROMPT=0 timeout 120 git clone --quiet --bare --filter=blob:none "''${branch[@]}" "$url" "$mirror.new" 2> /dev/null; then
               mv "$mirror.new" "$mirror"
             else
               rm -rf "$mirror.new"

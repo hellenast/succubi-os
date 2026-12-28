@@ -13,8 +13,16 @@
 # From a commit, the node says where GitHub has it, like any lock. From a
 # tree with changes that aren't committed there is no commit to name: it
 # points at the copy in the store, which only this machine has.
+#
+# `original` is what the config's flake.nix asks for, and Nix looks the
+# input up again when the two differ. So it's read from the template's: the
+# branch a new machine follows (none for the stable version, dev for the
+# unstable one) is said there and nowhere else.
 { lock, self }:
 let
+  url = (import ../templates/config/flake.nix).inputs.succubi-os.url;
+  asked = builtins.match "github:hellenast/succubi-os(/([^/]+))?" url;
+  ref = if asked == null then throw "templates/config/flake.nix names another SuccubiOS than this one: ${url}" else builtins.elemAt asked 1;
   moved = input: if builtins.isList input then [ "succubi-os" ] ++ input else input;
   inputsMoved = node: node // (if node ? inputs then { inputs = builtins.mapAttrs (_: moved) node.inputs; } else { });
   nodes = builtins.mapAttrs (_: inputsMoved) (removeAttrs lock.nodes [ lock.root ]);
@@ -31,7 +39,7 @@ builtins.toJSON {
         then { type = "github"; owner = "hellenast"; repo = "succubi-os"; inherit (self) rev; }
         else { type = "path"; path = self.outPath; }
       );
-      original = { type = "github"; owner = "hellenast"; repo = "succubi-os"; };
+      original = { type = "github"; owner = "hellenast"; repo = "succubi-os"; } // (if ref == null then { } else { inherit ref; });
     };
   };
 }

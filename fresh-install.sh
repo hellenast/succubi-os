@@ -1187,6 +1187,9 @@ LOCK_PINNED=0
 # succubi-os and every node below them, as OWN locks them. A node whose
 # name LOCK already uses gets another; a `follows` is a path of input
 # names from the root, which stay the same, so those need no change.
+# The OS stays LOCK's, but asked for as OWN asks for it (`original`: the
+# stable or the unstable branch), as the config's flake.nix does too: where
+# the two differ, Nix looks the OS up again, which takes a network.
 own_inputs_locked() {
     jq -n --slurpfile lock "$1" --slurpfile own "$2" '
         def below($nodes): . as $seen
@@ -1202,6 +1205,8 @@ own_inputs_locked() {
           $l
         | .nodes += ([ $kept[] | { key: $names[.], value: ($nodes[.] | if .inputs then .inputs |= map_values(renamed) else . end) } ] | from_entries)
         | .nodes[.root].inputs += ($others | map_values(renamed))
+        | ($nodes[$nodes[$o.root].inputs["succubi-os"]].original) as $asked
+        | if $asked then .nodes["succubi-os"].original = $asked else . end
     '
 }
 build_lock() {

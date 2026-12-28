@@ -82,6 +82,9 @@ cat >"$work/own.lock" <<'JSON'
   "version": 7
 }
 JSON
+# (The OS as the template's flake.nix asks for it: its branch, if any.)
+jq --slurpfile os "$work/os.lock" '.nodes["succubi-os"].original = $os[0].nodes["succubi-os"].original' "$work/own.lock" >"$work/own.lock.new"
+mv "$work/own.lock.new" "$work/own.lock"
 # The installer's own way of putting the two locks together.
 # shellcheck source=/dev/null
 source <(sed -n '/^own_inputs_locked() {$/,/^}$/p' "$repo/fresh-install.sh")

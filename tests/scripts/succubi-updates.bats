@@ -251,6 +251,32 @@ os_commit() { commit "$os" "$1"; git -C "$os" push --quiet 2>/dev/null; }
     [[ $(field '.commits[0]') == *" fourth" ]]
 }
 
+@test "succubi-updates: a config repo that follows dev counts dev's commits, and main's again once it follows that" {
+    config_setup
+    git -C "$os" switch --quiet -c dev
+    git -C "$os" push --quiet -u origin dev 2>/dev/null
+    follow() {
+        jq --arg ref "$1" '.nodes["succubi-os"].original = (if $ref == "" then {} else { ref: $ref } end)' "$config/flake.lock" >"$T/lock"
+        cp "$T/lock" "$config/flake.lock"
+    }
+    follow dev
+    os_commit on-dev
+    run "$updates"
+    [ "$status" -eq 0 ]
+    [ "$(field .count)" = 1 ]
+    [[ $(field '.commits[0]') == *" on-dev" ]]
+    [ "$(field .problem)" = null ]
+    # And the next check, which fetches into the copy it made.
+    os_commit on-dev-too
+    run "$updates"
+    [ "$(field .count)" = 2 ]
+    # What's only on dev is nothing to a machine on the stable version.
+    follow ""
+    run "$updates"
+    [ "$(field .count)" = 0 ]
+    [ "$(field .problem)" = null ]
+}
+
 @test "succubi-updates: a config repo: its own commits count too, after SuccubiOS's" {
     config_setup
     os_commit from-the-os

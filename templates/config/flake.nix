@@ -5,7 +5,9 @@
   # the commit this machine runs, and through it nixpkgs and the rest, as
   # that commit was tested. The bar's Deploy moves it to the latest
   # (`nix flake update succubi-os` does the same by hand).
-  inputs.succubi-os.url = "github:hellenast/succubi-os";
+  # "github:hellenast/succubi-os" is the stable version, and with "/dev" at
+  # the end the unstable one, where the next version is made.
+  inputs.succubi-os.url = "github:hellenast/succubi-os/dev";
 
   # One machine per folder in hosts/, named after it. More inputs and
   # outputs of your own can go next to these.
