@@ -373,7 +373,7 @@ Username    tester" ]
 
 # --- The files ---
 
-@test "a new file is made known to git, and nothing is committed" {
+@test "in the OS's own repo, a new file is made known to git, and nothing is committed" {
     git -C "$repo" init --quiet
     git -C "$repo" add user.json
     git -C "$repo" commit --quiet -m first
@@ -381,6 +381,71 @@ Username    tester" ]
     [ "$status" -eq 0 ]
     [ "$(git -C "$repo" status --porcelain)" = " A hosts/$host/user.json" ]
     [ "$(git -C "$repo" rev-list --count HEAD)" = 1 ]
+}
+
+# A config repo as the installer leaves one: committed, SuccubiOS in its
+# lock, and no name for git to commit as.
+config_repo() {
+    echo '{ "nodes": { "succubi-os": { "locked": { "rev": "0" } } } }' >"$repo/flake.lock"
+    unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+    git -C "$repo" init --quiet
+    git -C "$repo" add -A
+    git -C "$repo" -c user.name=root -c user.email=root@localhost commit --quiet -m "as installed"
+}
+subject() { git -C "$repo" log -1 --format='%s|%an'; }
+
+# The bar said "Running uncommitted changes" for good after any setting
+# was changed and deployed: nothing ever committed it.
+@test "in a config repo, a setting is committed, and nothing is left uncommitted" {
+    config_repo
+    run "$settings" timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [ "$output" = "Saved for this machine (~/succubi-os/hosts/$host/user.json). Run \`deploy\` to apply it." ]
+    [ "$(git -C "$repo" status --porcelain)" = "" ]
+    [ "$(subject)" = "Settings: time zone|SuccubiOS" ]
+    run "$settings" --all name "Someone Else"
+    [ "$status" -eq 0 ]
+    [ "$(git -C "$repo" status --porcelain)" = "" ]
+    [ "$(subject)" = "Settings: name|SuccubiOS" ]
+    [ "$(git -C "$repo" rev-list --count HEAD)" = 3 ]
+}
+
+@test "the commit has the setting's file only, under the user's own name if git has one" {
+    config_repo
+    git -C "$repo" config user.name Maria
+    git -C "$repo" config user.email maria@example.org
+    echo mine >"$repo/staged"
+    echo mine >"$repo/untracked"
+    echo '{ }' >"$repo/known.nix"
+    git -C "$repo" add staged
+    git -C "$repo" add -N known.nix
+    echo ' ' >>"$repo/flake.lock"
+    run "$settings" timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [ "$(subject)" = "Settings: time zone|Maria" ]
+    [ "$(git -C "$repo" show --format= --name-only HEAD)" = "hosts/$host/user.json" ]
+    [ "$(git -C "$repo" status --porcelain | sort)" = "$(printf '%s\n' ' A known.nix' ' M flake.lock' '?? untracked' 'A  staged' | sort)" ]
+}
+
+@test "with commitSettings off, nothing is committed in a config repo either" {
+    config_repo
+    grep -qx 'commit_settings=1' "$settings"
+    sed -i 's/^commit_settings=1$/commit_settings=0/' "$settings"
+    run "$settings" timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [ "$(git -C "$repo" status --porcelain)" = " A hosts/$host/user.json" ]
+    [ "$(git -C "$repo" rev-list --count HEAD)" = 1 ]
+}
+
+@test "a commit that fails is said, and the setting is saved all the same" {
+    config_repo
+    printf '#!%s\necho "no commits today"; exit 1\n' "$BASH" >"$repo/.git/hooks/pre-commit"
+    chmod +x "$repo/.git/hooks/pre-commit"
+    run "$settings" timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [[ $output == *"couldn't be committed in ~/succubi-os"*"no commits today"* ]]
+    [[ $output == *"Saved for this machine"* ]]
+    [ "$(own .timeZone)" = '"Asia/Tokyo"' ]
 }
 
 @test "a ~/succubi-os git can't be told about is no reason to stop" {
@@ -793,6 +858,20 @@ Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` 
     [ "$(d .pending)" = '["gaming/steam.nix","gaming/heroic.nix"]' ]
     # Nothing that's always installed.
     [ "$(d '.modules | map(select(.key == "system/boot.nix")) | length')" = 0 ]
+}
+
+@test "low-end and module: the machine's variables.nix is committed in a config repo" {
+    with_machine
+    as_example
+    config_repo
+    run "$settings" low-end on
+    [ "$status" -eq 0 ]
+    [ "$(subject)" = "Settings: low-end PC on|SuccubiOS" ]
+    run "$settings" module off gaming/steam
+    [ "$status" -eq 0 ]
+    [ "$(subject)" = "Settings: gaming/steam off|SuccubiOS" ]
+    [ "$(git -C "$repo" show --format= --name-only HEAD)" = "hosts/$host/variables.nix" ]
+    [ "$(git -C "$repo" status --porcelain)" = "" ]
 }
 
 @test "modules --json: also with no shared user.json, as on a new install" {

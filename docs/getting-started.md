@@ -12,7 +12,7 @@ Installing SuccubiOS ([installing.md](installing.md)) leaves a machine with a sm
 | `flake.nix` | Says the machines here are built with SuccubiOS. |
 | `flake.lock` | The SuccubiOS commit this machine runs. |
 
-The OS itself isn't there: `flake.nix` names this repo as an input, and `flake.lock` pins the commit. It's a git repository with one commit, made by the installer; committing after that is up to you.
+The OS itself isn't there: `flake.nix` names this repo as an input, and `flake.lock` pins the commit. It's a git repository with one commit, made by the installer; what you change in the settings window is committed for you (`commitSettings`, [machines.md](machines.md)), and committing the rest is up to you.
 
 ## Changing the machine
 

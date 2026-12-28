@@ -1,4 +1,4 @@
-{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, modulesLeftOut, ... }:
+{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, modulesLeftOut, commitSettings, ... }:
 
 # Who uses the machine (user.json: name, time zone, language, the SSH keys
 # let in), whether it's a low-end one and which modules it leaves out,
@@ -19,8 +19,9 @@
 # disabledModules, in its hosts/<name>/variables.nix, written the way the
 # installer writes them: the command reads the installer's rules for it
 # (fresh-install.sh, from the copy of the OS this system was built from).
-# Nothing changes on the machine until the next `deploy`. See
-# docs/machines.md.
+# What's saved is committed in the config repo, unless commitSettings
+# (variables.nix) says not to. Nothing changes on the machine until the
+# next `deploy`. See docs/machines.md.
 let
   # Sets $repo, this repo's folder, and $where, as messages name it.
   repoDir = import ./repo-dir.nix;
@@ -168,6 +169,31 @@ let
         fi
       }
 
+      # commit FILE WHAT: a setting just saved in FILE, committed in the
+      # config repo (commitSettings, variables.nix), so that the system
+      # it's deployed to isn't one of "uncommitted changes" for good. That
+      # file only: whatever else is changed or staged there stays so. Under
+      # a name of its own when git has none to commit as, as in a repo the
+      # installer made. Not in the OS's own repo with the machine in it
+      # (from before config repos): that history isn't the user's. The
+      # setting is saved whether or not this works.
+      commit_settings=${if commitSettings then "1" else "0"}
+      commit() {
+        local file=$1 what=$2 as=() said
+        if ((!commit_settings)) || [ ! -e "$repo/.git" ] \
+          || ! jq -e '.nodes."succubi-os"' "$repo/flake.lock" >/dev/null 2>&1; then
+          return 0
+        fi
+        if [ -z "$(git -C "$repo" config user.email || true)" ]; then
+          as=(-c user.name=SuccubiOS -c user.email=succubios@localhost)
+        fi
+        if ! said=$({ git -C "$repo" add -- "$file" \
+          && { git -C "$repo" diff --cached --quiet -- "$file" \
+            || git -C "$repo" "''${as[@]}" commit --quiet -m "Settings: $what" -- "$file"; }; } 2>&1 </dev/null); then
+          echo "It couldn't be committed in $where, which changes nothing else: $said" >&2
+        fi
+      }
+
       # put KEY JSON-VALUE: the setting, saved. Git is told a new file
       # exists (-N, nothing more), since `deploy` builds what git knows.
       put() {
@@ -183,6 +209,12 @@ let
         chmod 644 "$tmp"
         mv "$tmp" "$file"
         if [ -e "$repo/.git" ]; then git -C "$repo" add -N -- "$file" 2>/dev/null || true; fi
+        case $key in
+          userDescription) commit "$file" "name" ;;
+          timeZone) commit "$file" "time zone" ;;
+          defaultLocale) commit "$file" "language" ;;
+          sshAuthorizedKeys) commit "$file" "SSH keys" ;;
+        esac
         if ((all)); then
           echo "Saved for every machine that has no value of its own ($where/user.json). Run \`deploy\` to apply it."
         else
@@ -332,6 +364,7 @@ let
           return 0
         fi
         installer settings_low_end "$1"
+        commit "$repo/hosts/$host/variables.nix" "low-end PC $1"
         saved_to_variables
       }
 
@@ -396,6 +429,7 @@ let
             echo "Also switched off, as it needs ''${module%.nix}: $(module_names "$followed")"
           fi
         fi
+        commit "$repo/hosts/$host/variables.nix" "''${module%.nix} $want"
         saved_to_variables
       }
 

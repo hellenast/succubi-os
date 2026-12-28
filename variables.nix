@@ -73,6 +73,14 @@
   # the OS from, which is nearly all of them.
   osCheckout = "";
 
+  # Whether a setting saved from the settings window, or with
+  # `succubi-settings`, is committed in the config repo right away: the
+  # file it was saved in and nothing else, on this machine only (nothing
+  # is pushed). Most people never commit anything there themselves, and
+  # the bar would go on saying the system runs uncommitted changes. false
+  # for someone who'd rather write their own commits.
+  commitSettings = true;
+
   # --- Browser ---
   # The spaces Zen is given, in sidebar order: none, so a new install's
   # browser is as Zen ships it, with nothing pinned. A config repo's

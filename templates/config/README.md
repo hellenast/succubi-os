@@ -21,7 +21,7 @@ You can also add a `modules/` folder with NixOS modules of your own (`modules/de
 1. Edit a file here, for example take a module out of `disabledModules` to install it. The modules are listed in the OS's [docs/modules.md](https://github.com/hellenast/succubi-os/blob/main/docs/modules.md).
 2. Run `deploy` in a terminal.
 
-It's a git repository, and `deploy` builds what git knows about: a new file needs a `git add` first. Committing is up to you; the bar shows commits that aren't deployed yet.
+It's a git repository, and `deploy` builds what git knows about: a new file needs a `git add` first. What you change in the settings window is committed for you; what you change by hand is yours to commit. The bar shows commits that aren't deployed yet.
 
 ## Updating
 
