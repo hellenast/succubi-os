@@ -1,5 +1,5 @@
 # Checks the example machines (hosts/, and flake.nix's example-everything,
-# the desktop with every module on), on every push to main and every pull
+# the desktop with every module on), on every push to main or dev and every pull
 # request: that each configuration still evaluates, that its whole system
 # still builds, and that the desktop still boots to its desktop in a VM.
 # Nobody runs these machines; between them they stand for what people
@@ -37,7 +37,7 @@ name: Check
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
   # Called by update-flake.yml on a bumped flake.lock. Pushes and pull

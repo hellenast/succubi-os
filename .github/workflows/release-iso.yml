@@ -10,31 +10,62 @@
 # from in a comment, then the ISO's SHA-256, then each part's): the
 # scripts check every part, join them and check the whole.
 #
+# Two kinds of release, by the branch it runs on (docs/deploying.md):
+#
+# - From main, a stable version (VERSION is 0.0.2): v0.0.2, the "latest"
+#   release. Made when a new VERSION lands on main.
+# - From dev, the unstable one (0.0.2-unstable): v0.0.2-unstable, a
+#   pre-release. Made when VERSION changes there, after every weekly bump
+#   of the flake's inputs, since that's when nearly everything in the ISO
+#   changes, and by hand (Actions → Release the live ISO → Run workflow,
+#   on dev).
+#
 # One release per version, replaced each time: its address stays the same,
 # and its notes (installer/release-notes.md) are written again with the
-# new ISO's commit, size and checksum. Started by
-# hand (Actions → Release the live ISO → Run workflow), and after every
-# weekly bump of the flake's inputs lands on main, since that's when
-# nearly everything in the ISO changes.
+# new ISO's commit, size and checksum.
 name: Release the live ISO
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: [flake.lock]
+    branches: [main, dev]
+    paths: [VERSION, flake.lock]
 
 permissions:
   contents: write
 
-# A newer run makes the older one's ISO stale before it's published.
+# A newer run makes the older one's ISO stale before it's published. Each
+# branch has its own release.
 concurrency:
-  group: release-iso
+  group: release-iso-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  # A stable version comes from main and an unstable one from dev. The
+  # commit that releases a version is on dev first, with nothing to publish
+  # from there: main publishes it. An unstable version on main is a
+  # mistake. (That a new machine follows the right branch is
+  # checks.channel, in flake.nix.)
+  version:
+    name: Is there a version to release from this branch
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(cat VERSION)
+          case "$GITHUB_REF_NAME:$version" in
+            main:*-unstable) echo "::error::main has the unstable version $version."; exit 1 ;;
+            main:* | dev:*-unstable) echo "release=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::notice::Nothing to release: $version isn't published from $GITHUB_REF_NAME." ;;
+          esac
+
   release:
     name: Build and publish the live ISO
+    needs: version
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
     # Three machines' desktops (their cores) are fetched or built, then
     # packed: an hour or two, most of it on the first run.
@@ -121,16 +152,42 @@ jobs:
           size=$(awk -v b="$bytes" 'BEGIN { printf "%.1f GiB (%.1f GB)", b / 1024 / 1024 / 1024, b / 1000 / 1000 / 1000 }')
           parts=$(find /nix/release -name "$name.part*" | wc -l)
           sha256=$(awk -v n="$name" '$2 == n { print $1 }' "/nix/release/$name.sha256")
+          case "$version" in
+            *-unstable) state="**Unstable:** what will be version ${version%-unstable}, as it is so far. Things may break from one build to the next, and a machine installed from it gets every change as it's made. For everyday use, take the latest stable release instead. " ;;
+            *) state="" ;;
+          esac
           sed -e "s/@SHORT@/${GITHUB_SHA::7}/g" -e "s/@SHA@/$GITHUB_SHA/g" \
-            -e "s/@SIZE@/$size/" -e "s/@PARTS@/$parts/" -e "s/@SHA256@/$sha256/" \
+            -e "s/@STATE@/$state/" -e "s/@SIZE@/$size/" -e "s/@PARTS@/$parts/" -e "s/@SHA256@/$sha256/" \
             installer/release-notes.md > notes.md
           if grep -q '@[A-Z0-9]*@' notes.md; then
             echo "::error::installer/release-notes.md has a placeholder this step doesn't fill."
             exit 1
           fi
-          # The old one goes first, tag and all: the tag follows the commit.
-          # A pre-release, and said to be one in its title, until the
-          # version is one to rely on.
-          gh release delete "$tag" --yes --cleanup-tag || true
-          gh release create "$tag" /nix/release/* \
-            --target "$GITHUB_SHA" --title "SuccubiOS $version (pre-alpha)" --notes-file notes.md --prerelease
+          case "$version" in
+            *-unstable) title="SuccubiOS ${version%-unstable} (unstable)" kind=(--prerelease --latest=false) ;;
+            *) title="SuccubiOS $version" kind=(--prerelease=false --latest) ;;
+          esac
+
+          # The old release stays up until the new one is whole: uploaded
+          # as a draft, which nobody sees, under a tag name of its own. The
+          # tag is moved next, since GitHub may refuse that (a workflow
+          # file changed on the branch while the ISO was being built):
+          # it stops here then, with the old release still there. Only then
+          # does the old one go and the draft take its place.
+          next=$tag-next
+          gh release delete "$next" --yes 2>/dev/null || true
+          gh release create "$next" /nix/release/* --draft \
+            --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          gh release delete "$tag" --yes 2>/dev/null || true
+          for try in 1 2 3 4 5; do
+            if gh release edit "$next" --tag "$tag" --draft=false "${kind[@]}"; then exit 0; fi
+            echo "Publishing it failed (try $try)."
+            sleep 15
+          done
+          echo "::error::The new release is uploaded and still a draft, and the old one is gone: publish the draft $next by hand, as $tag."
+          exit 1

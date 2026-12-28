@@ -15,8 +15,12 @@
 # itself (as a reusable workflow) on the bumped tree, waits for it, and only
 # then opens or updates the pull request, with the results in its
 # description and as a status check ("Flake update: build + boot test") on
-# its commit. That commit is exactly the tree that was tested: the main
+# its commit. That commit is exactly the tree that was tested: the dev
 # commit this run started from, plus the new flake.lock.
+#
+# It's dev that gets the bump (docs/deploying.md): stable machines get it
+# with the next version. GitHub starts a schedule on the default branch
+# only, main, so that run does nothing but start this one on dev.
 name: Update flake inputs
 
 on:
@@ -39,8 +43,20 @@ env:
   BRANCH: flake-update
 
 jobs:
+  on-dev:
+    name: Start it on dev
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-flake.yml --repo "$GITHUB_REPOSITORY" --ref dev
+
   update:
     name: nix flake update
+    if: github.event_name != 'schedule' && github.ref_name == 'dev'
     runs-on: ubuntu-24.04
     outputs:
       changed: ${{ steps.update.outputs.changed }}
@@ -169,7 +185,7 @@ jobs:
             echo
             echo "## Checks"
             echo
-            echo "On the main commit this branch starts from, with the new \`flake.lock\` ([the run]($RUN_URL)):"
+            echo "On the dev commit this branch starts from, with the new \`flake.lock\` ([the run]($RUN_URL)):"
             echo
             # Every job check.yml ran in this run, with how it ended. The
             # boot test's screenshots are an artifact of the run.
@@ -181,11 +197,11 @@ jobs:
             cat flake-update.md
             echo
             echo "---"
-            echo "Opened by \`.github/workflows/update-flake.yml\`. Next week's run replaces this branch with a fresh bump from main: fixes belong on main."
+            echo "Opened by \`.github/workflows/update-flake.yml\`. Next week's run replaces this branch with a fresh bump from dev: fixes belong on dev."
           } > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
-      # The branch is this run's main commit plus the new flake.lock,
+      # The branch is this run's dev commit plus the new flake.lock,
       # force-pushed over last week's. Pushed with the GITHUB_TOKEN, so it
       # starts no other workflow; the checks already ran above.
       - name: Push the branch
@@ -211,11 +227,11 @@ jobs:
           else
             title="Bump flake inputs (checks failed)"
           fi
-          number=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
+          number=$(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           else
-            gh pr create --head "$BRANCH" --base main --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            gh pr create --head "$BRANCH" --base dev --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
 
       # A check on the pull request, green or red, like the ones check.yml

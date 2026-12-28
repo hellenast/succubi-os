@@ -1,4 +1,4 @@
-**Pre-alpha.** SuccubiOS as an ISO: the desktop itself (Hyprland with the caelestia shell), running from a USB stick so you can look around before deciding anything, with a window that installs it. Built from @SHORT@.
+@STATE@SuccubiOS as an ISO: the desktop itself (Hyprland with the caelestia shell), running from a USB stick so you can look around before deciding anything, with a window that installs it. Built from @SHORT@.
 
 It has had little use so far: it has been installed in virtual machines and on a few real computers, and started from Ventoy on others. Expect rough edges, and read the warning before you install.
 
