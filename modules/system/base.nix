@@ -71,6 +71,10 @@
   # of the time before the build itself starts. search.nixos.org has the
   # same, for the current release. Package man pages stay.
   documentation.nixos.enable = false;
+  # Nor the packages' HTML and info manuals (PipeWire's alone are 50 MiB),
+  # which nothing here opens, and which the install stick would carry.
+  documentation.doc.enable = false;
+  documentation.info.enable = false;
 
   # --- Time / locale ---
   time.timeZone = timeZone;
