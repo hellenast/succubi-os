@@ -65,8 +65,44 @@ let
       echo "Prisma engines $commit ($target) in $cache/current"
     '';
   };
+
+  # `gh-git-credential ENVFILE get|store|erase`: git's helper for GitHub
+  # (below). gh signs in with GH_TOKEN (or GITHUB_TOKEN), which comes from
+  # the user's secrets (home/secrets.nix) but is exported by fish alone.
+  # git run by anything else, such as the bar's Deploy, succubi-updates or
+  # an editor, had no token and failed with "could not read Username": a
+  # private config repo couldn't be pulled or counted from there. So a
+  # token that isn't in the environment is read from the decrypted env
+  # file itself, the way fish reads it: KEY=value, optionally after
+  # "export ", spaces around "=" and quotes around the value dropped, the
+  # last line for a key winning. A token already set is left as it is.
+  ghGitCredential = pkgs.writeShellApplication {
+    name = "gh-git-credential";
+    runtimeInputs = [ pkgs.gh ];
+    text = ''
+      envfile=$1
+      shift
+      if [[ -z ''${GH_TOKEN-} && -z ''${GITHUB_TOKEN-} && -r $envfile ]]; then
+        re='^[[:space:]]*(export[[:space:]]+)?(GH_TOKEN|GITHUB_TOKEN)[[:space:]]*=[[:space:]]*(.*)$'
+        while IFS= read -r line || [[ -n $line ]]; do
+          [[ $line =~ $re ]] || continue
+          key=''${BASH_REMATCH[2]}
+          value=''${BASH_REMATCH[3]}
+          value=''${value%"''${value##*[![:space:]]}"}
+          if [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]]; then
+            value=''${BASH_REMATCH[1]}
+          fi
+          export "$key=$value"
+        done <"$envfile"
+      fi
+      exec gh auth git-credential "$@"
+    '';
+  };
 in
 {
+  # For the scripts' tests (tests/scripts.nix).
+  system.build.ghGitCredential = ghGitCredential;
+
   # --- Languages: version managers, not fixed versions ---
   # Each project picks its own versions, so none are installed from
   # nixpkgs. mise installs and switches Node, Python, Go, Bun, pnpm,
@@ -243,7 +279,7 @@ in
 
   # --- The user's half ---
   # A function, for home-manager's own lib (lib.hm, below).
-  home-manager.users.${username} = { lib, ... }: {
+  home-manager.users.${username} = { config, lib, ... }: {
     # Installs mise's defaults (/etc/mise/config.toml, above) and any tool
     # in ~/.config/mise/config.toml that's missing, and gives rustup a
     # default toolchain if it has none. Needs the network; without it,
@@ -287,15 +323,18 @@ in
     };
 
     # git over HTTPS to GitHub signs in through gh, with GH_TOKEN from the
-    # secrets (docs/secrets.md). It's what `gh auth setup-git` writes, but
+    # secrets (docs/secrets.md), through gh-git-credential (above) so it
+    # also works outside fish. It's what `gh auth setup-git` writes, but
     # that writes gh's store path into ~/.gitconfig, which stops working
     # once an update replaces gh and the old path is garbage-collected.
     # The empty helper first drops any other helper for these hosts.
-    programs.git = {
+    programs.git = let
+      helper = "!${ghGitCredential}/bin/gh-git-credential ${lib.escapeShellArg config.sops.secrets.env.path}";
+    in {
       enable = true;
       settings.credential = {
-        "https://github.com".helper = [ "" "!${pkgs.gh}/bin/gh auth git-credential" ];
-        "https://gist.github.com".helper = [ "" "!${pkgs.gh}/bin/gh auth git-credential" ];
+        "https://github.com".helper = [ "" helper ];
+        "https://gist.github.com".helper = [ "" helper ];
       };
     };
 

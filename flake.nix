@@ -383,6 +383,9 @@
     in build.deployTools // { inherit (build) steamGamemode succubiSettings; }
       # The soundboard is a module the example leaves out.
       // { inherit (inputs.self.nixosConfigurations.example-everything.config.system.build) soundpadHotkeys; }
+      # git's GitHub helper, from the development tools (apps/dev.nix),
+      # which the example leaves out too.
+      // { inherit (inputs.self.nixosConfigurations.example-everything.config.system.build) ghGitCredential; }
       # A machine whose config repo syncs files (succubios.sync), which no
       # example does: `succubi-sync` around a program the tests stand in
       # for. And the first login's wallpaper pick, which every machine

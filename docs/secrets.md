@@ -74,7 +74,7 @@ Tokens that belong to a person rather than to the machines — a private npm reg
 1. `secrets init` makes the key (`~/.config/sops/age/keys.txt`) and the encrypted file (`~/.config/sops/secrets.yaml`). If there's an `~/.npmrc` already, it becomes the file's `npmrc` entry, and the plain file is removed once the encrypted copy has been read back and matches it.
 2. `secrets key` prints the key. Keep a copy outside this machine (Bitwarden): without it, the file can't be read again.
 3. `secrets edit` opens the file decrypted in `$EDITOR` (nano if unset) and re-encrypts it on save. It has two entries:
-   - **`env`**: `KEY=value` lines, exported in every fish shell. For example `GH_TOKEN` (used by `gh`, and by git over HTTPS to GitHub through gh), `SONAR_TOKEN` (sonar-scanner), `NPM_TOKEN`, `AZURE_DEVOPS_EXT_PAT`.
+   - **`env`**: `KEY=value` lines, exported in every fish shell. For example `GH_TOKEN` (used by `gh`, and by git over HTTPS to GitHub through gh; git reads it from the decrypted file when it isn't exported, so pulling a private config repo also works from the bar's Deploy), `SONAR_TOKEN` (sonar-scanner), `NPM_TOKEN`, `AZURE_DEVOPS_EXT_PAT`.
    - **`npmrc`**: the whole of `~/.npmrc`, registries and tokens included. It's linked to `~/.npmrc`, so npm finds it where it always does.
 
    On a machine with environments ([environments.md](environments.md)), each has a section with the same two entries under its name. Those are in use only inside the environment's folders: its `env` on top of the main one, its `npmrc` instead of `~/.npmrc`.
