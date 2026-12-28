@@ -393,6 +393,9 @@
           pkgs = nixpkgs.legacyPackages.${system};
           own = "succubios.png";
         };
+        # And the pointer's acceleration, the same on every machine too
+        # (home/pointer.nix).
+        succubiPointer = import ./modules/home/pointer.nix { pkgs = nixpkgs.legacyPackages.${system}; };
       };
 
     # The install stick's two ISOs (installer/): what both are built from.
@@ -599,6 +602,23 @@
       settings-pages = import ./tests/settings-pages.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The launcher's list while keys are typed at random: every line
+      # the result for its place, with animations moving, held still by
+      # game mode, and off in the settings (tests/launcher-list.nix).
+      launcher-list = import ./tests/launcher-list.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The utilities panel: its toggle for the mouse's acceleration,
+      # next to game mode's and on a low-end machine, which has none,
+      # and a recording's play button (tests/utilities-panel.nix).
+      utilities-panel = import ./tests/utilities-panel.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+        lowEndShell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).programs.caelestia.package;
       };
 
       # The install window's switch for a low-end machine: what it starts

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# `succubi-pointer` for the utilities panel's test (tests/utilities-panel.nix):
+# the choice is a file in $STATE, every change asked for is a line of
+# $STATE/asked, and the third change is refused as the real command refuses
+# one Hyprland didn't take.
+case ${1-} in
+    get)
+        cat "$STATE/profile"
+        ;;
+    set)
+        echo "$2" >>"$STATE/asked"
+        if [ "$(wc -l <"$STATE/asked")" -ge 3 ]; then
+            echo "succubi-pointer: saved, but Hyprland didn't take it (no). It applies at the next login." >&2
+            exit 1
+        fi
+        echo "$2" >"$STATE/profile"
+        echo "$2"
+        ;;
+    *)
+        exit 64
+        ;;
+esac

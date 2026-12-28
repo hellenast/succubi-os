@@ -345,6 +345,72 @@ pkgs.testers.runNixOSTest {
             machine.succeed(f"! grep -q 'gaming/steam.nix' {variables}", f"grep -qx '  lowMemory = false;' {variables}")
             machine.succeed(f"rm -r {repo}")
 
+        with subtest("the pointer's acceleration is the one picked, at once and after Hyprland reads its config again"):
+            # `succubi-pointer` (home/pointer.nix), which the utilities
+            # panel's toggle runs: the real one and the real Hyprland,
+            # where its own tests have stand-ins
+            # (tests/scripts/succubi-pointer.bats).
+            def accel(profile: str) -> str:
+                return hyprctl("getoption input:accel_profile") + f" | grep -qx 'str: {profile}'"
+
+            pointer = "HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -n 1) succubi-pointer"
+            # Adaptive on a new install, and said so in the config: not
+            # left to each device's own default.
+            machine.succeed(accel("adaptive"))
+            picked = machine.succeed(as_user(f"{pointer} toggle")).strip()
+            assert picked == "flat", f"the toggle from adaptive gave: {picked}"
+            machine.succeed(accel("flat"))
+            # A reload starts from the config's own values: the choice is
+            # read again.
+            machine.succeed(hyprctl("reload config-only"))
+            machine.wait_until_succeeds(accel("flat"), timeout=30)
+            # What the config gives each touchpad (this machine has none),
+            # in the words Hyprland takes.
+            took = machine.succeed(hyprctl('eval "hl.device({ name = [[made-up-touchpad]], accel_profile = [[adaptive]] })"')).strip()
+            assert took == "ok", f"a touchpad's own setting: {took}"
+            picked = machine.succeed(as_user(f"{pointer} set adaptive")).strip()
+            assert picked == "adaptive", f"set adaptive gave: {picked}"
+            machine.succeed(accel("adaptive"))
+            # And the config, the pointer's lines included, read without
+            # a complaint.
+            errors = machine.succeed(hyprctl("configerrors")).strip()
+            assert errors == "", f"Hyprland's config has errors: {errors}"
+
+        with subtest("recording the screen asks for no password"):
+            # The recorder (the utilities panel's "Record screen",
+            # `caelestia record`) starts its helper itself when the
+            # helper's file has CAP_SYS_ADMIN, and through pkexec, a
+            # password prompt at every recording, when it doesn't
+            # (desktop/caelestia.nix). The helper it finds is the first in
+            # the PATH its own start script sets.
+            helper = machine.succeed(as_user("${pkgs.writeShellScript "recorders-helper" ''
+              # The start script but for its last line, which starts the
+              # recorder: the PATH it would have.
+              eval "$(grep -v '^exec ' "$(readlink -f "$(command -v gpu-screen-recorder)")")"
+              command -v gsr-kms-server
+            ''}")).strip()
+            assert helper == "/run/wrappers/bin/gsr-kms-server", f"the helper the recorder starts: {helper}"
+            caps = machine.succeed(f"${pkgs.libcap}/bin/getcap {helper}").strip()
+            assert "cap_sys_admin" in caps and caps.endswith("ep"), f"the helper's capabilities: {caps}"
+
+        with subtest("a recording's play button opens it in the video player"):
+            # The button runs `xdg-open` with the recording (the shell's
+            # player when its settings name none, home/caelestia.nix; that
+            # the button runs it is tests/utilities-panel.nix). Here: that
+            # xdg-open, in this session, starts what plays videos, VLC
+            # (home/apps/media.nix).
+            def vlc(there: bool = True) -> str:
+                test = "any(.[]; .class == \"vlc\")"
+                return f"{hyprctl('clients -j')} | ${pkgs.jq}/bin/jq -e '{test if there else test + ' | not'}'"
+
+            machine.succeed(vlc(there=False))
+            machine.succeed(f"install -D -o ${user} -m 644 /dev/null {home}/Videos/Recordings/recording_20260101_12-00-00.mp4")
+            # Left running: xdg-open stays for as long as the player does.
+            machine.succeed(as_user(f"xdg-open {home}/Videos/Recordings/recording_20260101_12-00-00.mp4 >/dev/null 2>&1 &"))
+            machine.wait_until_succeeds(vlc(), timeout=60)
+            machine.succeed(f"{hyprctl('clients -j')} | ${pkgs.jq}/bin/jq '.[] | select(.class == \"vlc\") | .pid' | sort -u | xargs kill")
+            machine.wait_until_succeeds(vlc(there=False), timeout=30)
+
         with subtest("a config repo's check is one of the health icon's"):
             machine.succeed("systemctl start system-health.service")
             machine.succeed(

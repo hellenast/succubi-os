@@ -36,9 +36,18 @@ An overlay over the game with the frame rate, the frame times and their graph, t
 ## The shell's game mode (`home/caelestia.nix`)
 
 - The game mode toggle in the shell's utilities panel (or `caelestia shell gameMode toggle`) turns off what the desktop spends on looks: Hyprland's animations, blur, shadows, gaps and rounded corners, and it allows tearing. Here it also makes windows opaque (kitty's background too), removes the gaps around a window that's alone on its workspace, squares the frame around the screen (which upstream means to, and doesn't) and with it the panels that hang from it (the launcher, the dashboard, the bar's popouts), and turns off the shell's own animations, every one of them, as `lowMemory` does (the lengths they all take read 0 while it's on, whatever animation speed the shell's settings have, which it leaves alone): drawers, popouts, menus, lists, switches and the lock screen change at once, without the slight stretch the shell gives a panel that moves, and hides the power menu's and media player's GIFs. It also tells apps to cut theirs (GTK's animations setting, which apps take as a request for reduced motion): Zen does, live, and turns them back on when game mode goes off.
+- The shell's lists (the launcher's results, the notifications) put their lines in place at once while it's on, with no transition: one that takes no time could leave a line of an earlier search drawn over another.
 - Turning it off reloads Hyprland's config, which puts everything back.
 - The shell doesn't remember it: after a deploy that restarts the bar, or a new login, it's off.
 - On a machine with `lowMemory` all of this is on all the time ([machines.md](machines.md)): game mode is on from the start and can't be turned off. Its toggle isn't in the utilities panel, and `caelestia shell gameMode disable` or `toggle` leaves it on.
+
+## The mouse's acceleration (`home/pointer.nix`)
+
+- The mouse toggle in the shell's utilities panel, to the left of game mode's, picks how the pointer follows the mouse. Off is **adaptive**, what a new install has: a fast move takes the pointer further than a slow one of the same length. On is **flat**: the same distance at any speed, what most games are played with.
+- It applies at once, with no deploy, and it's remembered: the choice is the user's (`~/.local/state/succubios/pointer-accel`), read again at every login and every reload of Hyprland's config.
+- Touchpads stay adaptive either way. A flat touchpad takes several strokes to cross the screen.
+- From a terminal: `succubi-pointer get`, `succubi-pointer set flat` (or `adaptive`), `succubi-pointer toggle`. Over SSH or on a console it's saved for the next login.
+- It's there on a machine with `lowMemory` too, which has no toggle for game mode.
 
 ## NVIDIA (`system/gpu.nix`)
 

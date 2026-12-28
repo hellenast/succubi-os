@@ -56,6 +56,7 @@ in
     ./apps/zapzap.nix
     ./apps/beeper.nix
     ./apps/media.nix
+    ./apps/kdenlive.nix
     ./apps/qbittorrent.nix
     ./apps/calculator.nix
   ];

@@ -45,6 +45,19 @@
     }
   ];
 
+  # The utilities panel's "Record screen" and `caelestia record` run
+  # gpu-screen-recorder, which reads the screen through a helper of its
+  # own, gsr-kms-server. The helper needs a capability (CAP_SYS_ADMIN, to
+  # be handed the frame the screen shows), and where its file doesn't have
+  # it the recorder starts it through pkexec instead: a password prompt
+  # at the start of every recording. This gives the helper the capability,
+  # as a wrapper in /run/wrappers/bin, which is where the recorder looks
+  # first.
+  #
+  # With it, any program the user runs can record the screen without
+  # asking, which is what recording with no prompt comes to.
+  programs.gpu-screen-recorder.enable = true;
+
   environment.systemPackages = with pkgs; [
     # In the system profile so the bare command name resolves through
     # sudo's PATH (see above).

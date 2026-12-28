@@ -493,6 +493,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.settings-pages
 
+      # The launcher's list, typed into at random
+      # (tests/launcher-list.nix). Here for the same reason.
+      - name: Test the launcher's list
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.launcher-list
+
+      # The utilities panel's toggle for the mouse's acceleration and a
+      # recording's play button (tests/utilities-panel.nix). Here for
+      # the same reason.
+      - name: Test the utilities panel
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.utilities-panel
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

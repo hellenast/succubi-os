@@ -18,6 +18,10 @@ let
   # What picks it, at every login: ./first-wallpaper.nix.
   firstWallpaper = import ./first-wallpaper.nix { inherit pkgs; own = ownWallpaper; };
 
+  # Whether the pointer speeds up with the mouse or follows it evenly,
+  # which the shell's utilities panel has a toggle for: ./pointer.nix.
+  pointer = import ./pointer.nix { inherit pkgs; };
+
   # The dots' Hyprland config, with two patches.
   #
   # rules.lua: Vesktop is dropped from the "communication_app" tag, whose
@@ -142,6 +146,30 @@ in
     hl.env("XCURSOR_SIZE", "${toString cursorSize}")
     hl.env("HYPRCURSOR_THEME", "${cursorTheme}")
     hl.env("HYPRCURSOR_SIZE", "${toString cursorSize}")
+
+    -- The pointer's acceleration (home/pointer.nix): "adaptive", where a
+    -- fast move of the mouse takes the pointer further, or "flat", the
+    -- one the user picked last with the utilities panel's toggle. Run at
+    -- every (re)load of this config, and by `succubi-pointer set`.
+    function succubios_pointer()
+      local profile = "adaptive"
+      local saved = io.popen("${pointer}/bin/succubi-pointer get")
+      if saved then
+        if saved:read("l") == "flat" then profile = "flat" end
+        saved:close()
+      end
+      hl.config({ input = { accel_profile = profile } })
+    end
+    succubios_pointer()
+    -- The touchpads keep theirs: a device's own setting comes before the
+    -- one above.
+    local succubios_touchpads = io.popen("${pointer}/bin/succubi-pointer touchpads")
+    if succubios_touchpads then
+      for name in succubios_touchpads:lines() do
+        pcall(hl.device, { name = name, accel_profile = "adaptive" })
+      end
+      succubios_touchpads:close()
+    end
 
     -- Wallpaper folder (see home/caelestia.nix).
     hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/Pictures/Wallpapers")
@@ -291,6 +319,7 @@ in
 
   home.packages = [
     firstWallpaper
+    pointer
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
   ];

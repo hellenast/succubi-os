@@ -133,8 +133,23 @@ let
   # own kept moving (a button's ripple, the switches, the launcher's list,
   # a notification coming in, the lock screen, the settings' pages), which
   # a lowMemory machine never showed.
+  #
+  # The plugin also has the programs the shell starts for a few things,
+  # for a shell.json that names none (general.apps; the settings window's
+  # Apps page changes them). Two of its own aren't on this system, and
+  # what they were for did nothing:
+  #
+  # - terminal: foot. The launcher starts terminal programs (btop, say)
+  #   and the calculator's result in it. kitty here (home/terminal.nix).
+  # - playback: mpv. The play button on a recording in the utilities
+  #   panel. xdg-open here: whatever plays videos on this machine, VLC
+  #   with home/apps/media.nix.
   stillPlugin = plugin: plugin.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
+      substituteInPlace plugin/src/Caelestia/Config/generalconfig.hpp \
+        --replace-fail 'CONFIG_PROPERTY(QStringList, terminal, { u"foot"_s })' 'CONFIG_PROPERTY(QStringList, terminal, { u"kitty"_s })' \
+        --replace-fail 'CONFIG_PROPERTY(QStringList, playback, { u"mpv"_s })' 'CONFIG_PROPERTY(QStringList, playback, { u"xdg-open"_s })'
+
       substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.hpp \
         --replace-fail 'class AnimDurations : public settings::ObjectNode {' 'class AnimStill : public QObject {
           Q_OBJECT
@@ -550,16 +565,72 @@ in
           # second notification going) could leave that item where it was
           # for good, drawn over the one that took its place. It goes at
           # once now, and the others still slide into place. In the
-          # launcher the list turns its own fade-out on after the first
-          # search, which is taken out too.
+          # launcher the list turns its two transitions on itself after
+          # the first search, by hand, which would also undo what the
+          # next patch gives them: that goes, and its fade-in is on from
+          # the start.
           substituteInPlace modules/launcher/AppList.qml \
-            --replace-fail 'targets: [root.add, root.remove]' 'targets: [root.add]' \
+            --replace-fail '            PropertyAction {
+                          targets: [root.add, root.remove]
+                          property: "enabled"
+                          value: true
+                      }
+          ' "" \
+            --replace-fail '    add: Transition {
+                  enabled: !root.state
+          ' '    add: Transition {
+          ' \
             --replace-fail '    remove: Transition {
                   enabled: !root.state' '    remove: Transition {
                   enabled: false'
           substituteInPlace modules/lock/NotifDock.qml \
             --replace-fail 'remove: Transition {' 'remove: Transition {
                           enabled: false'
+
+          # And no transition at all in a list while animations have no
+          # length (game mode, lowMemory: the scale in effect is 0). A
+          # list moves its items with transitions, and one that takes no
+          # time ends before the list has noted it started: an item the
+          # change moved out of sight was then never taken away, and
+          # stayed where it had been, drawn over the one now there (in
+          # the launcher: type a letter, delete it, and an app from the
+          # first results sat on top of another). Without a transition
+          # the list puts each item where it goes itself, which is what
+          # an animation of no length was meant to look like.
+          #
+          # Every list of the shell's with transitions, and each of
+          # their transitions but the two fade-outs taken out above.
+          moving='GlobalConfig.appearance.anim.durations.effectiveScale > 0'
+          lists="components/filedialog/FolderContents.qml modules/bar/components/Tray.qml modules/bar/popouts/kblayout/KbLayout.qml
+            modules/launcher/AppList.qml modules/lock/NotifDock.qml modules/nexus/common/ItemList.qml modules/nexus/common/ListEditor.qml
+            modules/notifications/Content.qml modules/utilities/cards/RecordingList.qml"
+          for list in $lists; do
+            grep -q '^import Caelestia.Config$' "$list" || { echo "$list doesn't import Caelestia.Config, which the patch below needs" >&2; exit 1; }
+            awk -v moving="$moving" '
+              { line[NR] = $0 }
+              END {
+                for (i = 1; i <= NR; i++) {
+                  print line[i]
+                  if (line[i] ~ /^ *(add|remove|move|displaced|addDisplaced|removeDisplaced|moveDisplaced|populate): Transition \{$/ && line[i + 1] !~ /^ *enabled:/) {
+                    match(line[i], /^ */)
+                    printf "%*s    enabled: %s\n", RLENGTH, "", moving
+                  }
+                }
+              }' "$list" > "$list.new"
+            mv "$list.new" "$list"
+          done
+          given=$(cat $lists | grep -cF "enabled: $moving")
+          all=$(cat $lists | grep -cE '^ *(add|remove|move|displaced|addDisplaced|removeDisplaced|moveDisplaced|populate): Transition \{$')
+          if [ "$given" != 29 ] || [ "$all" != 31 ]; then
+            echo "The shell's lists have $all transitions, $given of them now off with the animations: not the 31 and 29 this patch knows." >&2
+            exit 1
+          fi
+          # A list with transitions that isn't among those: the shell has a new one.
+          others=$(grep -rlE '^ *(add|remove|move|displaced|addDisplaced|removeDisplaced|moveDisplaced|populate): Transition \{$' --include='*.qml' . | sed 's|^\./||' | grep -vxF "$(printf '%s\n' $lists)" || true)
+          if [ -n "$others" ]; then
+            echo "Lists with transitions this patch doesn't know: $others" >&2
+            exit 1
+          fi
 
           # The lock screen's notifications, one line each under their
           # app's name: the lines of one app were drawn on top of each
@@ -673,6 +744,50 @@ in
           cp ${./caelestia-file-dialog/FileDialog.qml} components/filedialog/FileDialog.qml
           substituteInPlace components/filedialog/FileDialog.qml \
             --replace-fail '@zenity@' '${pkgs.zenity}/bin/zenity'
+
+          # The utilities panel gets a toggle for the mouse's acceleration,
+          # to the left of game mode's: on is "flat" (the pointer follows
+          # the mouse evenly, what most games are played with), off is
+          # "adaptive" (it goes further on a fast move). The choice is
+          # `succubi-pointer`'s (home/pointer.nix), which the shell reaches
+          # through a service of its own, and applies at once.
+          #
+          # It isn't one of the shell's own toggles, which shell.json
+          # lists: it's put into that list as the panel reads it, before
+          # game mode's place there (a list without one: at the end), so
+          # it's there whatever the list says and with a shell.json from
+          # before it.
+          cp ${./caelestia-pointer/SuccubiPointer.qml} services/SuccubiPointer.qml
+          substituteInPlace modules/utilities/cards/Toggles.qml \
+            --replace-fail '        return Config.utilities.quickToggles.values.filter(item => {' '        const listed = Config.utilities.quickToggles.values;
+                            const pointer = {
+                                id: "pointerAccel",
+                                enabled: true
+                            };
+                            const all = [];
+                            let placed = false;
+                            for (let i = 0; i < listed.length; i++) {
+                                if (!placed && listed[i].id === "gameMode") {
+                                    all.push(pointer);
+                                    placed = true;
+                                }
+                                all.push(listed[i]);
+                            }
+                            if (!placed)
+                                all.push(pointer);
+
+                            return all.filter(item => {' \
+            --replace-fail '                DelegateChoice {
+                              roleValue: "gameMode"' '                DelegateChoice {
+                              roleValue: "pointerAccel"
+                              delegate: Toggle {
+                                  icon: "mouse"
+                                  checked: SuccubiPointer.flat
+                                  onClicked: SuccubiPointer.toggle()
+                              }
+                          }
+                          DelegateChoice {
+                              roleValue: "gameMode"'
 
           # The settings window's "This computer" page (who uses the
           # machine: name, time zone, language, SSH keys, and whether it's
@@ -1012,7 +1127,7 @@ in
       wl-clipboard         # wl-copy/wl-paste
       libnotify            # notify-send
       app2unit             # launches toggled apps
-      gpu-screen-recorder  # backs `caelestia record`
+      gpu-screen-recorder  # backs `caelestia record` (no password: desktop/caelestia.nix)
     ];
   };
 }
