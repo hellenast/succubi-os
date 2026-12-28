@@ -652,6 +652,19 @@
         tools = scriptTools;
       };
 
+      # The development tools on a machine that leaves the user's secrets
+      # out: git's GitHub helper took the path of the secrets' env file
+      # from a module that isn't there, and the machine didn't evaluate.
+      # Evaluating this is the test.
+      dev-without-secrets = let
+        without = everythingWith { disabledModules = [ "home/secrets.nix" ]; };
+        machine = lib.nixosSystem { inherit (without) specialArgs modules; };
+        home = builtins.head (builtins.attrValues machine.config.home-manager.users);
+        helper = lib.last home.programs.git.settings.credential."https://github.com".helper;
+      in assert lib.assertMsg (lib.hasInfix "/bin/gh-git-credential " helper && lib.hasInfix "/dev/null" helper)
+          "git's helper for GitHub, without the user's secrets, is: ${helper}";
+        nixpkgs.legacyPackages.${system}.runCommand "dev-without-secrets" { } "touch $out";
+
       # The .nix files, read by two linters (tests/lint.nix): arguments
       # and bindings nothing uses, and code Nix has a plainer way to
       # write.

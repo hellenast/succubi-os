@@ -328,8 +328,11 @@ in
     # that writes gh's store path into ~/.gitconfig, which stops working
     # once an update replaces gh and the old path is garbage-collected.
     # The empty helper first drops any other helper for these hosts.
+    # A machine may leave the user's secrets out (home/secrets.nix): it has
+    # no env file, and gh signs in with what `gh auth login` saved.
     programs.git = let
-      helper = "!${ghGitCredential}/bin/gh-git-credential ${lib.escapeShellArg config.sops.secrets.env.path}";
+      envFile = config.sops.secrets.env.path or "/dev/null";
+      helper = "!${ghGitCredential}/bin/gh-git-credential ${lib.escapeShellArg envFile}";
     in {
       enable = true;
       settings.credential = {
