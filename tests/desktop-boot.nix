@@ -221,6 +221,30 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds("systemctl list-jobs --no-legend | wc -l | grep -qx 0", timeout=300)
             check_no_failed_units()
 
+        with subtest("udev leaves the VPN tunnel's interface alone"):
+            # The rule that sets IPv6 temporary addresses on every new
+            # interface ran for the tunnel's too, and logged a failure when
+            # the tunnel had already moved into its namespace: only on some
+            # starts, so what udev would run is asked instead of waited for
+            # (network/protonvpn.nix). Another interface still gets it.
+            # Both are made out here, the tunnel's own being in the
+            # namespace.
+            #
+            # Only the list at the end is what would run: above it, each
+            # rule is shown as it's read, those a later one replaces too.
+            def udev_runs(name: str, kind: str) -> str:
+                machine.succeed(f"ip link add {name} type {kind}")
+                out = machine.succeed(f"udevadm test --action=add /sys/class/net/{name} 2>&1")
+                machine.succeed(f"ip link del {name}")
+                assert "Queued commands:" in out, f"udevadm test has no list of what it would run:\n{out}"
+                return out.split("Queued commands:")[1]
+
+            other = udev_runs("other0", "dummy")
+            assert "ipv6/conf/other0/use_tempaddr" in other, f"the IPv6 privacy rule isn't among what udev runs, so this test proves nothing:\n{other}"
+            tunnel = udev_runs("protonvpn", "wireguard")
+            assert "use_tempaddr" not in tunnel, f"udev still sets temporary addresses on the tunnel:\n{tunnel}"
+            assert "systemd-sysctl" in tunnel, f"systemd's own rule no longer runs for the tunnel:\n{tunnel}"
+
         with subtest("a new install's colours are made from its wallpaper"):
             # The first login picks the wallpaper (home/hyprland.nix), and
             # the scheme a new install starts with is "dynamic", the one

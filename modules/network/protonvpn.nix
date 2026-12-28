@@ -203,6 +203,17 @@ in
   # Only its `strip` is used, which prints the config without the lines
   # that are wg-quick's own (Address, DNS); the addresses are read from the
   # config and set here.
+  #
+  # NixOS's IPv6 privacy rule (98-ipv6-privacy-extensions.rules) sets
+  # use_tempaddr on every new interface, from the host. By the time it runs
+  # this one may have moved into the namespace already, and then it failed
+  # with a warning. What it runs is replaced for this interface only (in
+  # 99-local.rules, after it): WireGuard has no IPv6 autoconfiguration, so
+  # there's no temporary address to prefer anyway. systemd's own rule,
+  # which comes after, still runs.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="net", KERNEL=="${wgInterface}", RUN="${pkgs.coreutils}/bin/true"
+  '';
   systemd.services.protonvpn-wg = {
     description = "ProtonVPN: WireGuard tunnel inside network namespace";
     # network-online only matters for a config whose Endpoint is a name,
