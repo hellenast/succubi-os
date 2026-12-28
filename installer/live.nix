@@ -33,6 +33,11 @@ in
   # What an install copies and builds from, next to the live system itself.
   isoImage.storeContents = offlineContents;
 
+  # Packed in blocks of 1 MiB, not squashfs's 128 KiB: a fourteenth
+  # smaller, and as fast to unpack. (xz is a tenth smaller still, and four
+  # times slower to read, for the session and the install both.)
+  isoImage.squashfsCompression = "zstd -Xcompression-level 19 -b 1M";
+
   # How fresh-install.sh knows it runs from this stick, and so that the
   # install needs no internet. What the file says is how many store paths
   # the largest of the core systems has: what the install window's

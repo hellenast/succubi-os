@@ -201,8 +201,8 @@ get_iso() {
             attr=installer-iso-minimal
             echo "==> Building the minimal installer ISO from $REPO (the first time: ~75 MiB of downloads, a few minutes)"
         else
-            echo "==> Building the live ISO from $REPO: the whole desktop, and an ISO of about 6 GiB. What"
-            echo "    this machine's own system doesn't already have is downloaded (up to some 15 GiB), and"
+            echo "==> Building the live ISO from $REPO: the whole desktop, and an ISO of about 3 GiB. What"
+            echo "    this machine's own system doesn't already have is downloaded (up to some 9 GiB), and"
             echo "    packing it takes ten minutes or so. --release downloads it ready-made; --minimal builds"
             echo "    the small text-only one."
         fi

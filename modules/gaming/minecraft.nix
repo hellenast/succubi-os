@@ -3,6 +3,10 @@
 # Minecraft, both editions. Sign-in and game downloads happen inside the
 # launchers on first use — see docs/gaming.md.
 {
+  # For 32-bit games and launchers under Proton and Wine.
+  hardware.graphics.enable32Bit = true;
+  services.pipewire.alsa.support32Bit = true;
+
   environment.systemPackages = [
     # Java Edition: Prism Launcher (FOSS, MultiMC-derived). Brings its own
     # JRE and per-instance mod loaders (Fabric/Forge/...), so no JDK needed.

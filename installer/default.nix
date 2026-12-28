@@ -14,15 +14,24 @@ let
   # and compiles nothing.
 
   # 1. Every machine's core system, as fresh-install.sh installs it
-  #    (flake.nix's coreSystems). A machine in hosts/ installed again on
-  #    the same hardware is then a plain copy, and any other machine finds
-  #    its packages here: the three between them cover AMD and Intel CPUs
+  #    (flake.nix's coreSystems). Any machine finds its
+  #    packages here: the three between them cover AMD and Intel CPUs
   #    and graphics, NVIDIA, laptops and desktops.
   real = hostname: {
     vars = hostVars hostname;
     hardware = ../hosts/${hostname}/hardware-configuration.nix;
   };
-  coreSystems = map (hostname: coreSystem (real hostname)) hostnames;
+  #
+  #    Without its initrd, some 60 MiB each: every install builds its own,
+  #    from its own disk and hardware, so nobody would ever use these. What
+  #    an initrd is built from is held with the rest (2, below).
+  withoutInitrd = parts: parts // {
+    hardware = { lib, ... }: {
+      imports = [ parts.hardware ];
+      system.build.initialRamdisk = lib.mkForce (pkgs.runCommand "no-initrd" { } "mkdir $out; touch $out/initrd");
+    };
+  };
+  coreSystems = map (hostname: coreSystem (withoutInitrd (real hostname))) hostnames;
 
   #    And the script that partitions each one's disk, which disko builds
   #    from the machine's configuration before anything is installed

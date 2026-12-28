@@ -59,6 +59,10 @@ in
     ./apps/kdenlive.nix
     ./apps/qbittorrent.nix
     ./apps/calculator.nix
+    ./apps/bitwarden.nix
+    ./apps/rustdesk.nix
+    # Its bind goes into home/hyprland.nix's Hyprland config.
+    ./apps/ocr.nix
   ];
 
   home.username = username;
@@ -101,28 +105,18 @@ in
     x11.enable = true;
   };
 
+  # Small things only: these are part of the core, which the install stick
+  # holds for every machine (installer/core-modules.nix). An app of any size
+  # gets a module of its own.
   home.packages = with pkgs; [
     cursorPackage      # cursor theme (home.pointerCursor above)
-    bitwarden-desktop  # password manager
-    rustdesk-flutter   # remote desktop (into this machine or out of it)
     deskflow           # shares this keyboard and mouse with another computer
-    tesseract          # OCR: text out of images and scans
 
     # Microsoft's core fonts (Arial, Times New Roman, Verdana, ...) and
     # Chinese/Japanese/Korean, so documents and pages that ask for them
     # render as intended.
     corefonts
     noto-fonts-cjk-sans
-
-    # Wine prefix manager, for Windows apps and games without a Linux build
-    # Each app gets its own isolated prefix. The
-    # 32-bit graphics and audio support Wine needs is already on for Steam
-    # (system/hardware.nix, desktop/audio.nix).
-    #
-    # removeWarningPopup: upstream only supports its Flatpak, so the nixpkgs
-    # build otherwise shows an "Unsupported Environment" dialog on every
-    # launch. It's only a warning; this build works fine.
-    (bottles.override { removeWarningPopup = true; })
   ];
 
   # Makes the fonts installed above visible to apps.

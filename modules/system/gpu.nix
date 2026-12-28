@@ -16,10 +16,11 @@ let
   nvidiaOnly = has "nvidia" && !hybrid;
 in
 {
-  # 32-bit support is for 32-bit games under Steam/Proton, and Wine (Bottles).
+  # The 32-bit drivers, for games and Wine, come with what runs those
+  # (gaming/steam.nix, heroic.nix, minecraft.nix, bottles.nix): they'd be a
+  # third of a GiB on the install stick, for a core that has none of it.
   hardware.graphics = {
     enable = true;
-    enable32Bit = true;
     # Hardware video decoding (VA-API) on Intel, for browsers and VLC:
     # Broadwell (2014) and newer. AMD's is part of Mesa already.
     extraPackages = lib.optionals (has "intel") [ pkgs.intel-media-driver ];

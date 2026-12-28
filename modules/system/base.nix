@@ -23,6 +23,30 @@
     };
   };
 
+  # --- Firmware ---
+  # linux-firmware without what no x86 PC has: Snapdragon chips (but for
+  # the modems among them, which come on cards), Mellanox's and Marvell's
+  # network switches, and NXP's ARM boards. Nearly half of the package,
+  # which is already compressed file by file: 380 MiB on every machine's
+  # disk, and on the install stick, where it was the largest thing.
+  nixpkgs.overlays = [ (_: prev: {
+    linux-firmware = prev.runCommand "linux-firmware-${prev.linux-firmware.version}" {
+      inherit (prev.linux-firmware) version meta;
+    } ''
+      mkdir -p $out
+      cp -r --no-preserve=mode ${prev.linux-firmware}/lib $out/
+      cd $out/lib/firmware
+      find qcom -mindepth 1 -maxdepth 1 ! -name 'sdx*' -exec rm -r {} +
+      rm -r mellanox mrvl/prestera dpaa2
+      # Links to what's gone.
+      find . -xtype l -delete
+      # What a PC's Wi-Fi, graphics and processor take is still there.
+      for kept in amdgpu i915 nvidia intel ath11k mediatek rtw89 brcm amd-ucode; do
+        [ -n "$(ls -A "$kept")" ] || { echo "linux-firmware has no $kept"; exit 1; }
+      done
+    '';
+  }) ];
+
   # dbus-broker instead of the reference D-Bus daemon: the same protocol,
   # faster and lighter, and what Fedora and Arch ship. Takes over at the
   # next boot; the running bus isn't swapped under the session.

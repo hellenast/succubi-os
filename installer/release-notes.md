@@ -13,7 +13,7 @@ It has had little use so far: it has been installed in virtual machines and on a
 
 It is @SIZE@, in @PARTS@ parts, because GitHub takes no file over 2 GiB.
 
-**Windows:** download only `Get-SuccubiOS-ISO.cmd`, put it in a folder with 12 GB free, and double-click it. It downloads the parts, joins them, checks the result and leaves `succubios-live-x86_64-linux.iso` in that folder. Windows may show "Windows protected your PC" first: "More info", then "Run anyway". It has been run on Windows and works; if it fails for you, please open an issue with what the window said.
+**Windows:** download only `Get-SuccubiOS-ISO.cmd`, put it in a folder with 7 GB free, and double-click it. It downloads the parts, joins them, checks the result and leaves `succubios-live-x86_64-linux.iso` in that folder. Windows may show "Windows protected your PC" first: "More info", then "Run anyway". It has been run on Windows and works; if it fails for you, please open an issue with what the window said.
 
 **Linux or macOS:** download the `.part` files into one folder, then join them:
 
@@ -26,7 +26,7 @@ The result has to be `@SHA256@`, the ISO's line in the `.sha256` file (the first
 
 ## Putting it on a stick
 
-**Ventoy works:** copy the ISO to the Ventoy stick. It starts both in Ventoy's normal mode and in GRUB2 mode (Ctrl+R in Ventoy's menu). The Ventoy partition has to be exFAT or NTFS: the file is over 4 GiB.
+**Ventoy works:** copy the ISO to the Ventoy stick. It starts both in Ventoy's normal mode and in GRUB2 mode (Ctrl+R in Ventoy's menu).
 
 Any tool that writes an ISO to a USB stick works too (`dd`, Rufus in DD mode, balenaEtcher, GNOME Disks).
 

@@ -43,7 +43,7 @@ Topic pages:
 
 - Mission Center's first start shows "Enabling Additional Values", offering to set up CPU power draw, per-process network usage and fan speeds. **Close** it: the module already sets up the first two, fan speeds show for every sensor the kernel loaded on its own, and the **Run Additional Setup** button can't work on NixOS (it fails with "Error executing /tmp/missioncenter-magpie-setup: No such file or directory").
 
-## Bottles (`home/default.nix`)
+## Bottles (`gaming/bottles.nix`)
 
 - Each Windows app needs its own bottle, created in the Bottles GUI, with the app's `.exe` run inside it to install.
 - Bottle data (prefixes, installed apps) lives in `~/.local/share/bottles` — covered by backing up `/home`.

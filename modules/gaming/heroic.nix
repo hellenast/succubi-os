@@ -5,6 +5,10 @@
 # Signing in to the stores and installing games happen inside it — see
 # docs/gaming.md.
 {
+  # For 32-bit games and launchers under Proton and Wine.
+  hardware.graphics.enable32Bit = true;
+  services.pipewire.alsa.support32Bit = true;
+
   environment.systemPackages = [
     # Heroic runs in an environment of its own, like Steam's, and looks in
     # there for what a game's settings can turn on: GameMode

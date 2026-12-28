@@ -9,7 +9,8 @@
   services.pipewire = {
     enable = true;
     alsa.enable = true;
-    alsa.support32Bit = true; # 32-bit games (Steam/Proton) and Wine
+    # (32-bit support comes with what needs it, as for graphics:
+    # system/gpu.nix.)
     pulse.enable = true;
   };
 }

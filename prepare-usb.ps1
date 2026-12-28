@@ -8,7 +8,7 @@ The stick gets:
   partitions 1-2  the live ISO: the desktop itself to look around in,
                   with a window that installs it, in minutes and without
                   internet. Windows can't build it, so it's downloaded from
-                  the releases on GitHub, in parts (about 6 GB in all),
+                  the releases on GitHub, in parts (about 3 GB in all),
                   each checked against its SHA-256. When none is published,
                   or with -Minimal, NixOS's own minimal installer ISO instead
                   (text only; it downloads what it installs, and the script
@@ -668,15 +668,15 @@ function Get-LiveIso([string]$Dir) {
 # Save-LiveIso DIR [ROOM]: -IsoOnly. The live ISO in DIR, whole and
 # checked, and what to do with it. ROOM is the free space it wants there
 # first: the parts and the ISO they're joined into are both on the disk
-# for a moment, about 11 GB, and running out half way would leave someone
+# for a moment, about 6 GB, and running out half way would leave someone
 # with a download to start over.
-function Save-LiveIso([string]$Dir, [long]$Room = 12GB) {
+function Save-LiveIso([string]$Dir, [long]$Room = 7GB) {
     $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
     New-Item -ItemType Directory -Force -Path $full | Out-Null
     $free = ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($full))).AvailableFreeSpace
     $name = 'succubios-live-x86_64-linux.iso'
     if (-not (Test-Path (Join-Path $full $name)) -and $free -lt $Room) {
-        Die "$full has $([int]($free / 1GB)) GB free, and the download needs $([int]($Room / 1GB)) GB while it's being put together (the ISO itself is under 6 GB). Make room, or move this file to a folder on another disk and run it there."
+        Die "$full has $([int]($free / 1GB)) GB free, and the download needs $([int]($Room / 1GB)) GB while it's being put together (the ISO itself is about 3 GB). Make room, or move this file to a folder on another disk and run it there."
     }
     Step "The live ISO, from $ReleaseUrl, into $full"
     $path = Get-LiveIso $full

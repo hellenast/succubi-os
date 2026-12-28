@@ -65,6 +65,7 @@
     # Proton and Wine builds for those two: only useful with
     # gaming/steam.nix or gaming/heroic.nix.
     ./gaming/protonplus.nix
+    ./gaming/bottles.nix
     ./gaming/minecraft.nix
     ./gaming/roblox.nix
     # Its anti-AFK toggle is for Roblox, and only there with

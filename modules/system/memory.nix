@@ -1,4 +1,4 @@
-{ config, lib, lowMemory, ... }:
+{ config, pkgs, lib, lowMemory, ... }:
 
 # Memory pressure handling: compressed swap in RAM ahead of the disk, and
 # staying responsive if something eats all the RAM anyway. Nothing here
@@ -102,6 +102,12 @@
   # swap, with nothing connected. With a timeout it exits a
   # minute after its last client leaves, and the socket starts it again
   # when one comes back.
+  #
+  # And without MBROLA, another speech synthesizer that eSpeak can borrow
+  # voices from: its voices are 650 MiB, the most of anything on the
+  # install stick, and eSpeak's own, which are what speaks unless one of
+  # those is asked for by name, don't need them.
+  services.speechd.package = pkgs.speechd.override { espeak = pkgs.espeak.override { mbrolaSupport = false; }; };
   systemd.user.services.speech-dispatcher.serviceConfig.ExecStart = lib.mkIf config.services.speechd.enable [
     ""
     "${config.services.speechd.package}/bin/speech-dispatcher -s -t 60"

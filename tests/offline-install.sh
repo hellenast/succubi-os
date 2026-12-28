@@ -40,6 +40,14 @@
 # into and that is checked as it's built (the wallpaper's name was, in a
 # script the linter then had to be there for).
 #
+# And that the stick holds no more than that: over a limit, it lists the
+# largest things in it. An app of some size put among the core's packages
+# (modules/home/default.nix once had Bottles and an Electron app) is
+# easily missed, since everything still works. Nor any package that only
+# comes after the first login, with the modules outside the core: one of
+# those may be there because something in the core is built on it, never
+# for itself.
+#
 # It builds what the ISO holds (not the ISO itself), so it takes as long
 # as that does the first time: .github/workflows/release-iso.yml runs it
 # before publishing. Here:
@@ -154,6 +162,52 @@ held=$("${nix[@]}" build --impure --no-link --print-out-paths --expr '
     rootPaths = live.config.isoImage.storeContents ++ [ live.config.system.build.toplevel ];
   }')
 echo "    $(wc -l <"$held/store-paths") store paths."
+
+# Before compression, which makes about a third of it. It was 8.4 GiB when
+# this was written: raise the limit if what grew belongs on the stick.
+limit_gib=9
+sizes=$(xargs "${nix[@]}" path-info --size <"$held/store-paths" | sort -k2 -nr)
+total_mib=$(awk '{ sum += $2 } END { printf "%d", sum / 1048576 }' <<<"$sizes")
+echo "    $total_mib MiB in all, before compression."
+if ((total_mib > limit_gib * 1024)); then
+    echo "!! That's over $limit_gib GiB. The largest of it, in MiB:" >&2
+    awk 'NR <= 25 { printf "    %5d  %s\n", $2 / 1048576, substr($1, 45) }' <<<"$sizes" >&2
+    echo "!! What isn't needed before the first login belongs in a module outside the core (installer/core-modules.nix)." >&2
+    exit 1
+fi
+
+# What the machine with every module installs, against what's held. (The
+# live system counts for nothing as what needs a package: it's where one
+# listed for the stick by hand would show up.)
+echo "==> Packages that come after the first login"
+# shellcheck disable=SC2016 # Nix's ${...}, not the shell's
+installed=$("${nix[@]}" eval --impure --raw --expr '
+  let
+    machine = (builtins.getFlake "path:'"$work/repo"'").nixosConfigurations.example-everything;
+    inherit (machine) config;
+    inherit (machine.pkgs) lib;
+    home = builtins.head (builtins.attrValues config.home-manager.users);
+    paths = package: map (output: builtins.unsafeDiscardStringContext "${package.${output}}") (package.meta.outputsToInstall or [ "out" ]);
+  in lib.concatLines (lib.unique (lib.concatMap paths
+    (builtins.filter lib.isDerivation (config.environment.systemPackages ++ home.home.packages))))')
+if (($(wc -l <<<"$installed") < 200)); then
+    echo "!! Only $(wc -l <<<"$installed") packages in the machine with every module: this check has nothing to go by." >&2
+    exit 1
+fi
+strays=0
+while read -r package; do
+    # Held, and of any size: under a MiB are the markers and small scripts
+    # that an install puts together itself.
+    awk -v package="$package" '$1 == package && $2 >= 1048576 { found = 1 } END { exit !found }' <<<"$sizes" || continue
+    # (Not one pipe into grep -q: it stops reading at the first match, and
+    # what writes to it dies of that, which pipefail takes for a failure.)
+    needed_by=$(nix-store --query --referrers "$package" | grep -vxF "$package" | grep -v -- '-nixos-system-succubios-live-' || true)
+    grep -qxFf "$held/store-paths" <<<"$needed_by" && continue
+    echo "!! ${package#*-} is on the stick, and nothing in the core needs it." >&2
+    strays=$((strays + 1))
+done <<<"$installed"
+((strays == 0)) || exit 1
+echo "    None of them is there for itself."
 
 # The OS itself is an input of the config: an install evaluates from the
 # copy on the stick, which has to be there.

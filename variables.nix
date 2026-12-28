@@ -48,7 +48,7 @@
   defaultWallpaper = "succubios.png";
 
   # --- Text from the screen ---
-  # The languages Super+Shift+T reads (home/hyprland.nix), as tesseract
+  # The languages Super+Shift+T reads (home/apps/ocr.nix), as tesseract
   # names them, joined with "+": "deu+eng". `tesseract --list-langs` lists
   # them. One written with accents goes before English, which otherwise
   # wins every word and drops them.

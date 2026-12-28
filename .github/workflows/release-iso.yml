@@ -3,9 +3,9 @@
 # it as the release of this version of the OS (v and the VERSION file:
 # v0.0.1), which people download from, and prepare-usb.sh --release and
 # prepare-usb.ps1 too. Windows can't build it, and on Linux the build
-# wants Nix and some 15 GiB of downloads.
+# wants Nix and some 9 GiB of downloads.
 #
-# A release's files can't be larger than 2 GiB and the ISO is about 6, so
+# A release's files can't be larger than 2 GiB and the ISO is about 3, so
 # it's published in parts, with a list of them (the commit it was built
 # from in a comment, then the ISO's SHA-256, then each part's): the
 # scripts check every part, join them and check the whole.
@@ -75,7 +75,7 @@ jobs:
 
       # The runner's free disk, pooled into a big /nix (check.yml's build
       # job has the reasoning): the ISO's contents and the ISO itself
-      # take some 35 GiB.
+      # take some 20 GiB.
       - uses: wimpysworld/nothing-but-nix@v12
         with:
           hatchet-protocol: cleave

@@ -14,7 +14,10 @@ To know which: each machine comes here twice, as it is and as a "twin" with
 another user, name, disk, keyboard and initrd modules. The derivations only
 the twin has are the ones an install would build. What goes on the stick is
 what they're built from: the outputs of the derivations both have, and the
-source files they name.
+source files they name. "Both" is the twin and any of the machines, not only
+its own: what one of them has is on the stick already, built. (Machine by
+machine, the Intel one's twin, which has AMD's microcode too, brought what
+that is made from: all the firmware there is, a second time, uncompressed.)
 
 Usage: build-deps.py PAIRS.json
   PAIRS.json  [{"built": "/nix/store/...drv", "twin": "/nix/store/...drv"}, ...]
@@ -118,8 +121,9 @@ def main():
     graph = Graph()
     outputs = {}
     sources = set()
+    built = set().union(*(graph.closure(pair["built"]) for pair in pairs))
     for pair in pairs:
-        rebuilt = graph.closure(pair["twin"]) - graph.closure(pair["built"])
+        rebuilt = graph.closure(pair["twin"]) - built
         for drv in rebuilt:
             _, inputs, drv_sources = graph.drv(drv)
             sources.update(drv_sources)
