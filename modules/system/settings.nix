@@ -1,4 +1,4 @@
-{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, modulesLeftOut, commitSettings, ... }:
+{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, modulesLeftOut, commitSettings, osCheckout, ... }:
 
 # Who uses the machine (user.json: name, time zone, language, the SSH keys
 # let in), whether it's a low-end one and which modules it leaves out,
@@ -9,6 +9,7 @@
 #   succubi-settings timezone Europe/Lisbon
 #   succubi-settings low-end on
 #   succubi-settings module off gaming/steam
+#   succubi-settings channel unstable
 #
 # The shell's settings window (System > This computer and System > Modules,
 # home/caelestia.nix) changes the same things through this command, so the
@@ -19,6 +20,9 @@
 # disabledModules, in its hosts/<name>/variables.nix, written the way the
 # installer writes them: the command reads the installer's rules for it
 # (fresh-install.sh, from the copy of the OS this system was built from).
+# The channel, which version of SuccubiOS the updates bring (the Updates
+# page's), is the branch the config repo's flake.nix names for it: main,
+# the stable one, or dev.
 # What's saved is committed in the config repo, unless commitSettings
 # (variables.nix) says not to. Nothing changes on the machine until the
 # next `deploy`. See docs/machines.md.
@@ -36,8 +40,18 @@ let
   # has none of its own: installer/live.nix.)
   hostFile = configRoot + "/hosts/${hostname}/variables.nix";
   hostVariables = if builtins.pathExists hostFile then import hostFile else { };
+  # The channel, as the lock this system was built with has it. null in the
+  # OS's own repo, which is no input of itself.
+  lockFile = configRoot + "/flake.lock";
+  osInput = if builtins.pathExists lockFile then (builtins.fromJSON (builtins.readFile lockFile)).nodes.succubi-os.original or null else null;
+  channel =
+    if osInput == null then null
+    else { main = "stable"; dev = "unstable"; }.${osInput.ref or "main"} or "other";
+  # The checkout this machine is built from instead, if any (system/nix.nix).
+  checkout = if pkgs.lib.hasPrefix "~/" osCheckout then "$HOME/${pkgs.lib.removePrefix "~/" osCheckout}" else osCheckout;
+
   applied = pkgs.writeText "succubios-user.json" (builtins.toJSON {
-    inherit username userDescription timeZone defaultLocale sshAuthorizedKeys lowMemory;
+    inherit username userDescription timeZone defaultLocale sshAuthorizedKeys lowMemory channel;
     # The modules this system is built without (flake.nix's machineParts).
     disabledModules = modulesLeftOut;
     overridden = builtins.filter (key: hostVariables ? ${key}) keys;
@@ -55,7 +69,7 @@ let
 
   succubiSettings = pkgs.writeShellApplication {
     name = "succubi-settings";
-    runtimeInputs = [ pkgs.jq pkgs.git pkgs.openssh pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.coreutils config.system.build.deployTools.deploy ];
+    runtimeInputs = [ pkgs.jq pkgs.git pkgs.openssh pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.coreutils pkgs.util-linux config.nix.package config.system.build.deployTools.deploy ];
     text = ''
       ${repoDir.find}
       ${repoDir.name}
@@ -97,11 +111,15 @@ let
                               which of them it has
         module on|off NAME    install a module, or leave it out (as in
                               gaming/steam); what it needs follows
+        channel [NAME]        which SuccubiOS the updates bring: stable, or
+                              unstable (the next version, as it's made)
 
       Saved for this machine only (the repo's hosts/<name>/user.json, and
       hosts/<name>/variables.nix for the low-end setting and the modules);
       with --all, who uses it is saved for every machine that has no value
-      of its own (its user.json). Nothing changes until the next `deploy`.
+      of its own (its user.json). The channel is the repo's, the same for
+      every machine in it (its flake.nix). Nothing changes until the next
+      `deploy`.
       EOF
       }
 
@@ -169,17 +187,18 @@ let
         fi
       }
 
-      # commit FILE WHAT: a setting just saved in FILE, committed in the
+      # commit WHAT FILE...: a setting just saved in FILE, committed in the
       # config repo (commitSettings, variables.nix), so that the system
-      # it's deployed to isn't one of "uncommitted changes" for good. That
-      # file only: whatever else is changed or staged there stays so. Under
+      # it's deployed to isn't one of "uncommitted changes" for good. What
+      # it was saved in only: whatever else is changed or staged there stays so. Under
       # a name of its own when git has none to commit as, as in a repo the
       # installer made. Not in the OS's own repo with the machine in it
       # (from before config repos): that history isn't the user's. The
       # setting is saved whether or not this works.
       commit_settings=${if commitSettings then "1" else "0"}
       commit() {
-        local file=$1 what=$2 as=() said
+        local what=$1 as=() said
+        shift
         if ((!commit_settings)) || [ ! -e "$repo/.git" ] \
           || ! jq -e '.nodes."succubi-os"' "$repo/flake.lock" >/dev/null 2>&1; then
           return 0
@@ -187,9 +206,9 @@ let
         if [ -z "$(git -C "$repo" config user.email || true)" ]; then
           as=(-c user.name=SuccubiOS -c user.email=succubios@localhost)
         fi
-        if ! said=$({ git -C "$repo" add -- "$file" \
-          && { git -C "$repo" diff --cached --quiet -- "$file" \
-            || git -C "$repo" "''${as[@]}" commit --quiet -m "Settings: $what" -- "$file"; }; } 2>&1 </dev/null); then
+        if ! said=$({ git -C "$repo" add -- "$@" \
+          && { git -C "$repo" diff --cached --quiet -- "$@" \
+            || git -C "$repo" "''${as[@]}" commit --quiet -m "Settings: $what" -- "$@"; }; } 2>&1 </dev/null); then
           echo "It couldn't be committed in $where, which changes nothing else: $said" >&2
         fi
       }
@@ -210,10 +229,10 @@ let
         mv "$tmp" "$file"
         if [ -e "$repo/.git" ]; then git -C "$repo" add -N -- "$file" 2>/dev/null || true; fi
         case $key in
-          userDescription) commit "$file" "name" ;;
-          timeZone) commit "$file" "time zone" ;;
-          defaultLocale) commit "$file" "language" ;;
-          sshAuthorizedKeys) commit "$file" "SSH keys" ;;
+          userDescription) commit "name" "$file" ;;
+          timeZone) commit "time zone" "$file" ;;
+          defaultLocale) commit "language" "$file" ;;
+          sshAuthorizedKeys) commit "SSH keys" "$file" ;;
         esac
         if ((all)); then
           echo "Saved for every machine that has no value of its own ($where/user.json). Run \`deploy\` to apply it."
@@ -327,7 +346,7 @@ let
       # low-end setting and the modules are compared the same way, on a
       # system built since it says what it has of them.
       state() {
-        jq -n --arg host "$host" --argjson saved "$(saved)" --argjson applied "$(applied)" --argjson machine "$(machine)" '
+        jq -n --arg host "$host" --argjson saved "$(saved)" --argjson applied "$(applied)" --argjson machine "$(machine)" --arg channel "$(channel)" '
           ($applied.overridden // []) as $overridden
           | {
               host: $host,
@@ -336,6 +355,7 @@ let
               overridden: $overridden,
               lowMemory: (if $machine == null then null else $machine.lowMemory end),
               disabledModules: (if $machine == null then null else $machine.disabledModules end),
+              channel: (if $channel == "" then null else $channel end),
               pending: (if $applied == null then [] else
                 [ "userDescription", "timeZone", "defaultLocale", "sshAuthorizedKeys"
                   | select(. as $key | ($overridden | index($key) | not) and $saved[$key] != $applied[$key]) ]
@@ -344,8 +364,80 @@ let
                 + (if $machine != null and ($applied | has("disabledModules"))
                       and ($machine.disabledModules | unique) != ($applied.disabledModules | unique)
                    then [ "modules" ] else [] end)
+                + (if ($channel | IN("stable", "unstable")) and $applied.channel != null and $channel != $applied.channel
+                   then [ "channel" ] else [] end)
               end)
             }'
+      }
+
+      # --- The channel ---
+
+      # The checkout of the OS this machine is built from, if there is one
+      # (osCheckout, variables.nix): no channel then.
+      checkout="${checkout}"
+
+      # The address the config repo's flake.nix has for SuccubiOS. Nothing
+      # for the OS's own repo, or where it's written some other way.
+      os_url() {
+        if [ -f "$repo/flake.nix" ]; then
+          sed -nE '/^[^#]*succubi-os\.url[[:space:]]*=[[:space:]]*"/{s/^[^"]*"([^"]*)".*/\1/p;q}' "$repo/flake.nix"
+        fi
+      }
+
+      # Which channel that is: stable, unstable, "other" (another branch, a
+      # commit, somebody's own copy), "checkout", or nothing where there's
+      # no such thing.
+      channel() {
+        local url
+        url=$(os_url)
+        if [ -z "$url" ]; then return 0; fi
+        if [ -n "$checkout" ] && [ -e "$checkout/.git" ]; then
+          echo checkout
+          return 0
+        fi
+        case $url in
+          github:hellenast/succubi-os | github:hellenast/succubi-os/main) echo stable ;;
+          github:hellenast/succubi-os/dev) echo unstable ;;
+          *) echo other ;;
+        esac
+      }
+
+      # The branch in flake.nix, and that branch's newest commit in
+      # flake.lock: both or neither, so that the repo always builds. The
+      # update needs GitHub; without it, everything is put back.
+      set_channel() {
+        local want=$1 now url kept said lock="''${XDG_STATE_HOME:-$HOME/.local/state}/succubi-updates/deploy.lock"
+        case $want in
+          stable) url=github:hellenast/succubi-os ;;
+          unstable) url=github:hellenast/succubi-os/dev ;;
+          *) die "it's \`channel stable\` or \`channel unstable\`." ;;
+        esac
+        now=$(channel)
+        case $now in
+          "$want")
+            echo "The channel is already $want."
+            return 0
+            ;;
+          "") die "$where has no flake.nix that names a SuccubiOS to follow." ;;
+          checkout) die "this machine is built from the SuccubiOS in $checkout, which follows no channel." ;;
+          other) die "$where/flake.nix names a SuccubiOS of its own, $(os_url); change it there." ;;
+        esac
+        # A deploy moves the lock too.
+        if [ -e "$lock" ] && ! flock -n "$lock" true; then die "a deploy is running; try again when it's done."; fi
+
+        kept=$(mktemp -d)
+        cp "$repo/flake.nix" "$repo/flake.lock" "$kept"
+        sed -E 's|^([^#]*succubi-os\.url[[:space:]]*=[[:space:]]*")[^"]*"|\1'"$url"'"|' "$kept/flake.nix" >"$repo/flake.nix"
+        if ! said=$(nix flake update succubi-os --flake "$repo" 2>&1 </dev/null); then
+          cat "$kept/flake.nix" >"$repo/flake.nix"
+          cat "$kept/flake.lock" >"$repo/flake.lock"
+          rm -rf "$kept"
+          echo "$said" >&2
+          die "couldn't get the $want SuccubiOS from GitHub, so nothing was changed."
+        fi
+        rm -rf "$kept"
+        commit "channel $want" "$repo/flake.nix" "$repo/flake.lock"
+        echo "Saved for every machine in this repo ($where/flake.nix). Run \`deploy\` to apply it."
       }
 
       # --- The low-end setting and the modules ---
@@ -364,7 +456,7 @@ let
           return 0
         fi
         installer settings_low_end "$1"
-        commit "$repo/hosts/$host/variables.nix" "low-end PC $1"
+        commit "low-end PC $1" "$repo/hosts/$host/variables.nix"
         saved_to_variables
       }
 
@@ -429,14 +521,14 @@ let
             echo "Also switched off, as it needs ''${module%.nix}: $(module_names "$followed")"
           fi
         fi
-        commit "$repo/hosts/$host/variables.nix" "''${module%.nix} $want"
+        commit "''${module%.nix} $want" "$repo/hosts/$host/variables.nix"
         saved_to_variables
       }
 
       show() {
         state | jq -r '
           { userDescription: "Name", timeZone: "Time zone", defaultLocale: "Language", sshAuthorizedKeys: "SSH keys",
-            lowMemory: "Low-end PC", modules: "Modules" } as $labels
+            lowMemory: "Low-end PC", modules: "Modules", channel: "Channel" } as $labels
           | . as $state
           # A setting this machine sets itself shows what it uses.
           | def value($key): if $state.overridden | index($key) then $state.applied[$key] else $state.saved[$key] end;
@@ -451,6 +543,8 @@ let
           (if $state.lowMemory == null then empty else "Low-end PC  \(if $state.lowMemory then "on" else "off" end)" end),
           (if $state.disabledModules == null then empty else
             "Modules     \($state.disabledModules | if length == 0 then "none left out" else "\(length) left out (`succubi-settings modules` lists them)" end)" end),
+          (if $state.channel == null then empty else
+            "Channel     \($state | if .channel == "other" then "a SuccubiOS of its own (flake.nix)" elif .channel == "checkout" then "none (built from a checkout)" else .channel end)" end),
           (if $state.pending | length > 0 then "", "Not deployed yet: \($state.pending | map($labels[.]) | join(", ")). Run `deploy` to apply." else empty end)'
       }
 
@@ -465,7 +559,7 @@ let
           show
           echo
           echo "1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key"
-          echo "6) Low-end PC   7) Modules   d) Deploy   q) Quit"
+          echo "6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit"
           read -rp "> " choice || break
           case $choice in
             1) if read -rp "Name: " value; then try set_name "$value"; fi ;;
@@ -480,6 +574,7 @@ let
                 if read -rp "On or off: " choice; then try set_module "$choice" "$value"; fi
               fi
               ;;
+            8) if read -rp "Channel (stable or unstable): " value; then try set_channel "$value"; fi ;;
             d)
               deploy
               break
@@ -540,6 +635,13 @@ let
         module)
           if [ $# -ne 3 ]; then die "it's \`module on NAME\` or \`module off NAME\`."; fi
           set_module "$2" "$3"
+          ;;
+        channel)
+          case $# in
+            1) channel ;;
+            2) set_channel "$2" ;;
+            *) die "it's \`channel stable\` or \`channel unstable\`." ;;
+          esac
           ;;
         username)
           die "the username is chosen when installing: the home folder and everything in it carry it, so it isn't changed afterwards."

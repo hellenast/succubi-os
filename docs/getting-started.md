@@ -52,14 +52,14 @@ The wallpaper picker shows what's in `~/Pictures/Wallpapers`; a new install has 
 
 ## Stable or unstable
 
-A machine follows the stable version unless its config says otherwise: the bar and `deploy` bring what's on SuccubiOS's `main` branch, which only changes when a version is released. The unstable one is the `dev` branch, where each change goes first. The input's address in `flake.nix` says which:
+A machine follows the stable version unless its config says otherwise: the bar and `deploy` bring what's on SuccubiOS's `main` branch, which only changes when a version is released. The unstable one is the `dev` branch, where each change goes first. **Update from**, on the settings window's Updates page, changes it, and so does `succubi-settings channel unstable` (or `stable`); then `deploy`. The choice is the config's, so it goes for every machine that shares it (on the same branch of it). What it changes is the input's address in `flake.nix`, with the commit `flake.lock` pins:
 
 ```nix
 inputs.succubi-os.url = "github:hellenast/succubi-os";      # stable
 inputs.succubi-os.url = "github:hellenast/succubi-os/dev";  # unstable
 ```
 
-To change it, edit that line, then `nix flake update succubi-os`, commit both files and `deploy`. Going from unstable back to stable installs older versions of things, and a program may not open what its newer version saved: wait for the next stable version if you can. A machine installed from an unstable ISO starts on `dev`.
+By hand, that's an edit of that line, `nix flake update succubi-os`, a commit of both files and `deploy`: how to go back from a stable version that doesn't have **Update from** yet (0.0.1). Going from unstable back to stable installs older versions of things, and a program may not open what its newer version saved: wait for the next stable version if you can. A machine installed from an unstable ISO starts on `dev`.
 
 ## Working on the OS itself
 

@@ -605,6 +605,147 @@ Username    maria" ]
     [ ! -e "$own" ]
 }
 
+# --- The channel ---
+
+# channel_repo URL: a config repo that follows URL, and a `nix` that updates
+# its lock as the real one does: the branch flake.nix names, at a commit
+# of that branch's.
+channel_repo() {
+    cat >"$repo/flake.nix" <<NIX
+{
+  # inputs.succubi-os.url = "github:somebody/else"; is only a comment.
+  inputs = {
+    succubi-os.url = "$1"; # the OS
+    other.url = "github:hellenast/succubi-os";
+  };
+}
+NIX
+    config_repo
+    stub nix '
+        echo "nix $*" >>"$LOG/nix"
+        if [ -e "$LOG/offline" ]; then echo garbage >"$4/flake.lock"; echo "error: unable to download" >&2; exit 1; fi
+        ref=$(sed -nE "s|^    succubi-os.url = \"github:hellenast/succubi-os/?([^\"]*)\".*|\1|p" "${@: -1}/flake.nix")
+        jq -n --arg ref "$ref" "{nodes: {\"succubi-os\": {locked: {rev: \"new-\(\$ref)\"}, original: {ref: \$ref}}}}" >"${@: -1}/flake.lock"'
+}
+
+@test "channel unstable: the branch and its newest commit, committed together; stable: back again" {
+    channel_repo github:hellenast/succubi-os
+    deployed '.channel = "stable"'
+    cp "$repo/flake.nix" "$T/flake.before"
+    run "$settings" channel
+    [ "$output" = stable ]
+    run "$settings" channel unstable
+    [ "$status" -eq 0 ]
+    [ "$output" = "Saved for every machine in this repo (~/succubi-os/flake.nix). Run \`deploy\` to apply it." ]
+    [ "$(cat "$LOG/nix")" = "nix flake update succubi-os --flake $repo" ]
+    # That one address, and nothing else in the file.
+    [ "$(diff "$T/flake.before" "$repo/flake.nix" | grep '^>')" = '>     succubi-os.url = "github:hellenast/succubi-os/dev"; # the OS' ]
+    [ "$(diff "$T/flake.before" "$repo/flake.nix" | grep -c '^[<>]')" -eq 2 ]
+    [ "$(jq -r '.nodes["succubi-os"].locked.rev' "$repo/flake.lock")" = new-dev ]
+    [ "$(git -C "$repo" status --porcelain)" = "" ]
+    [ "$(subject)" = "Settings: channel unstable|SuccubiOS" ]
+    [ "$(git -C "$repo" show --format= --name-only HEAD | paste -sd' ' -)" = "flake.lock flake.nix" ]
+    run "$settings" show
+    [[ $output == *"Channel     unstable"* ]]
+    [ "${lines[-1]}" = 'Not deployed yet: Channel. Run `deploy` to apply.' ]
+    [ "$("$settings" show --json | jq -c '[.channel, .pending]')" = '["unstable",["channel"]]' ]
+
+    run "$settings" channel stable
+    [ "$status" -eq 0 ]
+    cmp "$T/flake.before" "$repo/flake.nix"
+    [ "$("$settings" show --json | jq -c '[.channel, .pending]')" = '["stable",[]]' ]
+}
+
+@test "channel: GitHub out of reach puts both files back, and says so" {
+    channel_repo github:hellenast/succubi-os
+    cp "$repo/flake.nix" "$repo/flake.lock" "$T"
+    touch "$LOG/offline"
+    run "$settings" channel unstable
+    [ "$status" -eq 1 ]
+    [ "${lines[-1]}" = "succubi-settings: couldn't get the unstable SuccubiOS from GitHub, so nothing was changed." ]
+    [[ $output == *"unable to download"* ]]
+    cmp "$T/flake.nix" "$repo/flake.nix"
+    cmp "$T/flake.lock" "$repo/flake.lock"
+    [ "$(git -C "$repo" rev-list --count HEAD)" = 1 ]
+}
+
+@test "channel: already so, not a channel, or one value too many changes nothing" {
+    channel_repo github:hellenast/succubi-os/dev
+    run "$settings" channel unstable
+    [ "$status" -eq 0 ]
+    [ "$output" = "The channel is already unstable." ]
+    run "$settings" channel nightly
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: it's \`channel stable\` or \`channel unstable\`." ]
+    run "$settings" channel stable now
+    [ "$status" -eq 1 ]
+    [ ! -e "$LOG/nix" ]
+}
+
+@test "channel: main by its name is stable; another branch or somebody's copy is left alone" {
+    channel_repo github:hellenast/succubi-os/main
+    [ "$("$settings" channel)" = stable ]
+    local url
+    for url in github:hellenast/succubi-os/v0.0.1 github:somebody/succubi-os; do
+        sed -i "s|^    succubi-os.url = \"[^\"]*\"|    succubi-os.url = \"$url\"|" "$repo/flake.nix"
+        [ "$("$settings" channel)" = other ]
+        run "$settings" channel stable
+        [ "$status" -eq 1 ]
+        [ "$output" = "succubi-settings: ~/succubi-os/flake.nix names a SuccubiOS of its own, $url; change it there." ]
+        run "$settings" show
+        [[ $output == *"Channel     a SuccubiOS of its own (flake.nix)"* ]]
+    done
+    [ ! -e "$LOG/nix" ]
+}
+
+@test "channel: none on a machine built from a checkout, nor in the OS's own repo" {
+    [ "$("$settings" channel)" = "" ]
+    [ "$("$settings" show --json | jq .channel)" = null ]
+    run "$settings" channel stable
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: ~/succubi-os has no flake.nix that names a SuccubiOS to follow." ]
+    channel_repo github:hellenast/succubi-os
+    mkdir -p "$T/checkout/.git"
+    os_checkout "$settings" "$T/checkout"
+    [ "$("$settings" channel)" = checkout ]
+    run "$settings" channel unstable
+    [ "$status" -eq 1 ]
+    [[ $output == *"built from the SuccubiOS in $T/checkout"* ]]
+    run "$settings" show
+    [[ $output == *"Channel     none (built from a checkout)"* ]]
+    [ ! -e "$LOG/nix" ]
+}
+
+@test "channel: not while a deploy runs" {
+    channel_repo github:hellenast/succubi-os
+    local state=${XDG_STATE_HOME:-$HOME/.local/state}/succubi-updates
+    mkdir -p "$state"
+    exec 7>"$state/deploy.lock"
+    flock 7
+    run "$settings" channel unstable
+    exec 7>&-
+    [ "$status" -eq 1 ]
+    [ "$output" = "succubi-settings: a deploy is running; try again when it's done." ]
+    [ "$("$settings" channel)" = stable ]
+    # The lock's file stays behind a deploy, held by nobody.
+    run "$settings" channel unstable
+    [ "$status" -eq 0 ]
+}
+
+@test "channel: a system that doesn't say what it was built with has nothing waiting" {
+    channel_repo github:hellenast/succubi-os/dev
+    deployed
+    [ "$("$settings" show --json | jq -c .pending)" = '[]' ]
+}
+
+@test "menu: 8 changes the channel" {
+    channel_repo github:hellenast/succubi-os
+    menu 8 nightly 8 unstable q
+    [ "$status" -eq 0 ]
+    [[ $output == *"it's \`channel stable\`"* ]]
+    [ "$("$settings" channel)" = unstable ]
+}
+
 # --- The menu ---
 
 # menu LINE...: the command with no arguments, and those lines typed.
@@ -621,7 +762,7 @@ SSH keys    1) tester@laptop
 Username    tester
 
 1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key
-6) Low-end PC   7) Modules   d) Deploy   q) Quit" ]
+6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit" ]
     [ ! -e "$LOG/deploy" ]
 }
 
@@ -958,7 +1099,7 @@ Not deployed yet: 1 of them. Run \`deploy\` to apply." ]]
     [ "$status" -eq 0 ]
     [ "$(low_line)" = '  lowMemory = true;' ]
     [[ " $(left_out) " == *" gaming/steam.nix "* ]]
-    [[ $output == *"6) Low-end PC   7) Modules   d) Deploy   q) Quit"* ]]
+    [[ $output == *"6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit"* ]]
     [[ $output == *"  [x] gaming/steam"* ]]
     [[ $output == *"Low-end PC  on"* ]]
     # What's refused is said, and the menu goes on.

@@ -2,7 +2,7 @@
 
 // What the shell starts in the settings pages' test
 // (tests/settings-pages.nix), in place of its own shell.qml: the settings
-// window's "Modules" and "This computer" pages, side by side in a window,
+// window's "Modules", "This computer" and "Updates" pages, side by side in a window,
 // and a list of steps that does what a hand would (flips a switch, clicks
 // a button) and looks at what the pages show afterwards. Before those, a
 // look at the window's own list of pages: that each of the two is what
@@ -70,6 +70,21 @@ ShellRoot {
         const title = made.currentItem?.title ?? "no page";
         made.destroy();
         return `${index - PageRegistry.pages.findIndex(page => page.label === "This computer")}: ${title}`;
+    }
+
+    // The Updates page's drop-down: what it shows, and a pick from its
+    // menu, which keeps what was clicked before the page hears of it.
+    function channelMenu(): var {
+        return shell.find(updates, item => item.menuItems !== undefined && item.stateLayer !== undefined);
+    }
+    function pick(name: string): void {
+        const menu = shell.channelMenu().menu;
+        const item = menu.items.find(item => item.text === name);
+        menu.active = item;
+        menu.itemSelected(item);
+    }
+    function channelRow(): var {
+        return shell.find(updates, item => item.label === "Update from");
     }
 
     function moduleRows(): int {
@@ -195,7 +210,44 @@ ShellRoot {
             // Deploy: the question goes, and the deploy is on its way.
             wait: "the question to go, and the page to say it's deploying",
             until: () => !shell.says(computer, "Deploy now to apply it?") && shell.says(computer, "Deploying..."),
-            then: () => shell.expect("the switch, while that's on its way", shell.state(computer, "Low-end PC"), `on, disabled, "On with the next deploy"`)
+            then: () => {
+                shell.expect("the switch, while that's on its way", shell.state(computer, "Low-end PC"), `on, disabled, "On with the next deploy"`);
+                shell.expect("the channel, while that's on its way", shell.channelRow().enabled, false);
+            }
+        },
+        {
+            wait: "that deploy to be given up on too, and the channel to be free",
+            until: () => !SuccubiUpdates.deploying && shell.channelRow().enabled,
+            then: () => {
+                shell.expect("the channel", shell.channelMenu().active.text, "Stable");
+                shell.expect("the page's Deploy, with nothing waiting", shell.button(updates, "Deploy").disabled, true);
+                shell.pick("Unstable");
+            }
+        },
+        {
+            // Saved, and waiting for a deploy no commit asks for.
+            wait: "the page to be ready to switch to unstable",
+            until: () => shell.says(updates, "Ready to switch to unstable") && shell.channelRow().enabled,
+            then: () => {
+                shell.expect("the channel", shell.channelMenu().active.text, "Unstable");
+                shell.expect("what it means", shell.says(updates, "things may break"), true);
+                shell.expect("the page's Deploy", shell.button(updates, "Deploy").disabled, false);
+                shell.pick("Stable");
+            }
+        },
+        {
+            // GitHub out of reach: why, and the drop-down back on what's saved.
+            wait: "the refusal to show under the channel",
+            until: () => shell.says(updates, "Couldn't get the stable SuccubiOS from GitHub, so nothing was changed"),
+            then: () => {
+                shell.expect("the channel", shell.channelMenu().active.text, "Unstable");
+                shell.button(updates, "Deploy").clicked();
+            }
+        },
+        {
+            wait: "the Updates page to say it's deploying",
+            until: () => shell.says(updates, "Deploying..."),
+            then: () => shell.expect("the channel, while that's on its way", shell.channelRow().enabled, false)
         }
     ]
 
@@ -246,7 +298,7 @@ ShellRoot {
     }
 
     FloatingWindow {
-        implicitWidth: 1400
+        implicitWidth: 2100
         implicitHeight: 900
         visible: true
 
@@ -277,6 +329,16 @@ ShellRoot {
             id: computer
 
             x: 720
+            y: 20
+            width: 660
+            height: 860
+            nState: NexusState {}
+        }
+
+        UpdatesPage {
+            id: updates
+
+            x: 1420
             y: 20
             width: 660
             height: 860

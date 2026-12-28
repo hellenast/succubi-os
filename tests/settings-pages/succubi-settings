@@ -10,6 +10,7 @@ mkdir -p "$STATE"
 # What the running system was built with, and what's saved now.
 applied='["system/secrets.nix","network/protonvpn.nix"]'
 [ -f "$STATE/off" ] || echo "$applied" >"$STATE/off"
+[ -f "$STATE/channel" ] || echo stable >"$STATE/channel"
 
 modules() {
     jq -n --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" '
@@ -26,14 +27,21 @@ modules() {
 
 case "$*" in
 "show --json")
-    jq -n --argjson low "$(cat "$STATE/low")" --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" '
+    jq -n --argjson low "$(cat "$STATE/low")" --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" --arg channel "$(cat "$STATE/channel")" '
         { username: "ana", userDescription: "Ana", timeZone: "Europe/Lisbon", defaultLocale: "en_US.UTF-8", sshAuthorizedKeys: [] } as $user
         | { host: "box", saved: $user, applied: ($user + { lowMemory: false, disabledModules: $applied }), overridden: [],
-            lowMemory: $low, disabledModules: $off,
-            pending: ((if $low then ["lowMemory"] else [] end) + (if ($off | unique) != ($applied | unique) then ["modules"] else [] end)) }'
+            lowMemory: $low, disabledModules: $off, channel: $channel,
+            pending: ((if $low then ["lowMemory"] else [] end) + (if ($off | unique) != ($applied | unique) then ["modules"] else [] end)
+                + (if $channel != "stable" then ["channel"] else [] end)) }'
     ;;
 "low-end on") echo true >"$STATE/low" ;;
 "low-end off") echo false >"$STATE/low" ;;
+"channel unstable") echo unstable >"$STATE/channel" ;;
+"channel stable")
+    echo "error: unable to download" >&2
+    echo "succubi-settings: couldn't get the stable SuccubiOS from GitHub, so nothing was changed." >&2
+    exit 1
+    ;;
 "modules --json") modules ;;
 "module off desktop/audio.nix")
     echo "succubi-settings: desktop/audio can't be left out: a module that's always installed needs it." >&2

@@ -31,7 +31,8 @@ PageBase {
             defaultLocale: "Language",
             sshAuthorizedKeys: "SSH keys",
             lowMemory: "Low-end PC",
-            modules: "Modules"
+            modules: "Modules",
+            channel: "Channel"
         })
     // The low-end switch was just flipped: the question under it is up
     // until it's answered, or there's nothing left to deploy.

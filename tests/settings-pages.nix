@@ -5,7 +5,8 @@
 # right after ("Deploy now to apply it?"), and "Modules", with a switch
 # for every module the machine can leave out (home/caelestia-settings).
 # What each shows of what the command says, what a click asks the command
-# for, what's said when the command refuses, and that Deploy deploys.
+# for, what's said when the command refuses, and that Deploy deploys. And
+# the "Updates" page's channel, stable or unstable, the same way.
 #
 #   nix build .#checks.x86_64-linux.settings-pages -L
 #
@@ -35,6 +36,9 @@ pkgs.runCommand "settings-pages-test"
     install -m755 ${./settings-pages/succubi-settings} bin/succubi-settings
     printf '#!%s\necho "$*" >>"$DEPLOYS"\n' "$(command -v bash)" >bin/deploy-from-bar
     chmod +x bin/deploy-from-bar
+    # The recount a change of channel asks for.
+    printf '#!%s\nexit 0\n' "$(command -v bash)" >bin/systemctl
+    chmod +x bin/systemctl
     patchShebangs bin
     export PATH=$PWD/bin:$PATH STATE=$PWD/settings DEPLOYS=$PWD/deploys
 
@@ -56,22 +60,25 @@ pkgs.runCommand "settings-pages-test"
     fi
 
     # None of the pages' own lines failed on the way.
-    if grep -E '(ThisComputerPage|ModulesPage|DescribedSwitchRow|SuccubiSettings)\.qml.*(Error|of undefined|of null)' shell.log >failed.log; then
+    if grep -E '(ThisComputerPage|ModulesPage|UpdatesPage|DescribedSwitchRow|SuccubiSettings)\.qml.*(Error|of undefined|of null)' shell.log >failed.log; then
       echo "Lines of the settings pages failed:" >&2
       sed 's/^[^@]*//' failed.log | sort | uniq -c >&2
       exit 1
     fi
 
-    # Deploy was asked for twice, by the Modules page's row and by the
-    # low-end switch's question, each for a rebuild of what's saved.
+    # Deploy was asked for three times, by the Modules page's row, by the
+    # low-end switch's question and by the Updates page after the channel
+    # was changed, each for a rebuild of what's saved.
     if [ "$(cat "$DEPLOYS" 2>/dev/null)" != "--rebuild
+    --rebuild
     --rebuild" ]; then
-      echo "The deploys asked for weren't the two expected, but:" >&2
+      echo "The deploys asked for weren't the three expected, but:" >&2
       cat "$DEPLOYS" >&2 || echo "(none)" >&2
       exit 1
     fi
     # And what was saved is what the switches were left at.
     [ "$(cat "$STATE/low")" = true ]
+    [ "$(cat "$STATE/channel")" = unstable ]
     [ "$(jq -c . "$STATE/off")" = '["gaming/steam.nix","gaming/vr.nix","network/protonvpn.nix","system/secrets.nix"]' ]
     touch $out
   ''

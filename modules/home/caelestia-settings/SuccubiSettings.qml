@@ -30,6 +30,10 @@ Singleton {
     // Whether the machine is set up as a low-end PC, as saved. null
     // where the command can't say (a system from before it could).
     property var lowMemory: null
+    // Which SuccubiOS the updates bring, as saved: "stable", "unstable",
+    // "other" (flake.nix names one of its own), "checkout" (built from a
+    // folder here), or null where there's no channel.
+    property var channel: null
 
     // Every module the machine can leave out (`succubi-settings modules
     // --json`): { key, group, description, needs, own, on, locked,
@@ -137,7 +141,7 @@ Singleton {
                     root.host = data.host ?? "";
                     // Only what changed: a list set again, though the
                     // same, has its rows made again.
-                    for (const name of ["saved", "applied", "overridden", "pending", "lowMemory"]) {
+                    for (const name of ["saved", "applied", "overridden", "pending", "lowMemory", "channel"]) {
                         if (JSON.stringify(root[name]) !== JSON.stringify(data[name] ?? null))
                             root[name] = data[name] ?? null;
                     }

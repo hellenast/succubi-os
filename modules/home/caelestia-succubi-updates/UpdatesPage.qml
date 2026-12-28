@@ -29,6 +29,27 @@ PageBase {
     property string generation
     property var deployedAt: null
 
+    // The channel was changed, and this computer still runs the other's.
+    readonly property bool channelWaiting: SuccubiSettings.pending.includes("channel")
+    readonly property bool channelKnown: SuccubiSettings.loaded && SuccubiSettings.channel !== null
+    readonly property bool channelChoice: ["stable", "unstable"].includes(SuccubiSettings.channel)
+    // The change being made (it asks GitHub, so it takes a moment), and
+    // why the last one wasn't.
+    property bool channelChanging
+    property string channelProblem
+    readonly property list<MenuItem> channelItems: [
+        MenuItem {
+            text: "Stable"
+            icon: "verified"
+            value: "stable"
+        },
+        MenuItem {
+            text: "Unstable"
+            icon: "science"
+            value: "unstable"
+        }
+    ]
+
     readonly property bool waiting: SuccubiUpdates.count > 0 || syncLines.length > 0
     // The files waiting, a line per folder.
     readonly property list<string> syncLines: SuccubiUpdates.syncLines
@@ -40,6 +61,8 @@ PageBase {
             return SuccubiUpdates.deploying ? "Finishing the install..." : "The install isn't finished";
         if (SuccubiUpdates.deploying)
             return "Deploying...";
+        if (channelWaiting)
+            return `Ready to switch to ${SuccubiSettings.channel}`;
         if (SuccubiUpdates.pending === 0)
             return SuccubiUpdates.problem === "no-repo" ? "Can't check for updates" : SuccubiUpdates.problem === "offline" ? "Couldn't reach GitHub" : "Up to date";
         if (SuccubiUpdates.count === 0)
@@ -51,6 +74,8 @@ PageBase {
             return SuccubiUpdates.deploying ? `Downloading the rest of this computer: ${SuccubiUpdates.setup} modules beyond the core. A notification says when it's done.` : `${SuccubiUpdates.setup} of this computer's modules are still to be downloaded. It starts by itself once online; Deploy starts it now.`;
         if (SuccubiUpdates.deploying)
             return "Pulling what's new and rebuilding the system. A notification says when it's done.";
+        if (channelWaiting)
+            return "Deploy rebuilds the system with that version of SuccubiOS; it asks for the password.";
         if (SuccubiUpdates.problem === "no-repo")
             return "This computer's config isn't a git checkout yet, and GitHub couldn't be reached to make it one. Check now tries again.";
         if (SuccubiUpdates.problem === "offline")
@@ -64,7 +89,7 @@ PageBase {
             return "sync";
         if (SuccubiUpdates.setup > 0)
             return "downloading";
-        if (SuccubiUpdates.pending > 0)
+        if (channelWaiting || SuccubiUpdates.pending > 0)
             return "system_update_alt";
         return SuccubiUpdates.problem ? "cloud_off" : "check_circle";
     }
@@ -76,6 +101,28 @@ PageBase {
 
     function refresh(): void {
         about.running = true;
+        SuccubiSettings.reload();
+    }
+
+    function savedChannel(): MenuItem {
+        return channelItems.find(item => item.value === SuccubiSettings.channel) ?? null;
+    }
+
+    // Saved right away; the count that follows is the new channel's.
+    function changeChannel(wanted: string): void {
+        if (wanted === SuccubiSettings.channel || channelChanging)
+            return;
+        channelChanging = true;
+        channelProblem = "";
+        SuccubiSettings.change(["channel", wanted], (ok, why) => {
+            root.channelChanging = false;
+            root.channelProblem = why;
+            // The menu keeps what was clicked, whatever came of it: back
+            // to what's saved.
+            channelRow.active = Qt.binding(root.savedChannel);
+            if (ok)
+                SuccubiUpdates.check();
+        });
     }
 
     title: "Updates"
@@ -238,14 +285,68 @@ PageBase {
                         inactiveColour: Colours.palette.m3primary
                         inactiveOnColour: Colours.palette.m3onPrimary
                         verticalPadding: Tokens.padding.small
-                        disabled: SuccubiUpdates.pending === 0 || SuccubiUpdates.checking || SuccubiUpdates.deploying
+                        disabled: (SuccubiUpdates.pending === 0 && !root.channelWaiting) || root.channelChanging || SuccubiUpdates.checking || SuccubiUpdates.deploying
                         text: SuccubiUpdates.deploying ? "Deploying..." : "Deploy"
                         icon: "system_update_alt"
 
-                        onClicked: SuccubiUpdates.deploy()
+                        // A change of channel can be to one with no commit
+                        // to count, and is a rebuild all the same.
+                        onClicked: SuccubiUpdates.deploy(root.channelWaiting)
                     }
                 }
             }
+        }
+
+        // Which SuccubiOS the updates bring.
+        SectionHeader {
+            visible: root.channelKnown
+            text: "Channel"
+        }
+
+        SelectRow {
+            id: channelRow
+
+            visible: root.channelKnown && root.channelChoice
+            first: true
+            last: true
+            label: "Update from"
+            subtext: SuccubiSettings.channel === "unstable" ? "The next version, as it's being made" : "Released versions only"
+            enabled: !root.channelChanging && !SuccubiSettings.busy && !SuccubiUpdates.deploying && !SuccubiUpdates.checking
+            opacity: enabled ? 1 : 0.5
+            menuItems: root.channelItems
+            active: root.savedChannel()
+            onSelected: item => root.changeChannel(item.value)
+        }
+
+        InfoRow {
+            visible: root.channelKnown && !root.channelChoice
+            first: true
+            last: true
+            icon: "alt_route"
+            label: SuccubiSettings.channel === "checkout" ? "Built from a folder on this computer" : "Its own SuccubiOS"
+            subtext: SuccubiSettings.channel === "checkout" ? "osCheckout in the config's variables.nix names it" : "The config's flake.nix names it: change it there"
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            Layout.leftMargin: Tokens.padding.small
+            Layout.rightMargin: Tokens.padding.small
+            visible: channelRow.visible
+            wrapMode: Text.Wrap
+            text: {
+                if (root.channelChanging)
+                    return "Getting that version from GitHub...";
+                if (root.channelProblem)
+                    return root.channelProblem;
+                if (root.channelWaiting && SuccubiSettings.channel === "stable")
+                    return "Stable is older than what this computer runs. An app may not open what its newer version saved, and a setting that only the newer SuccubiOS has goes away, this one included if stable doesn't have it yet.";
+                if (SuccubiSettings.channel === "unstable")
+                    return "Unstable gets every change as it's made, and things may break. It goes for every computer that shares this config.";
+                return "Unstable gets every change before it's released, and things may break. The choice goes for every computer that shares this config.";
+            }
+            color: root.channelProblem && !root.channelChanging ? Colours.palette.m3error : Colours.palette.m3outline
+            font: Tokens.font.label.small
         }
 
         // What Deploy would bring: the commits, newest first, then the
