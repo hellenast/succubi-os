@@ -193,6 +193,13 @@ let
       sed -i '/^void AnimDurations::bindTokens/,$ s/ \* m_scale)/ * effectiveScale())/' plugin/src/Caelestia/Config/appearanceconfig.cpp
       [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 10 ] \
         || { echo "appearanceconfig.cpp: the animation lengths aren't the ten this patch knows" >&2; exit 1; }
+
+      # Two fingers on a touchpad move the shell's lists as far as they
+      # move other apps' pages (the file says how).
+      cp ${./caelestia-touchpad/touchpadscroll.cpp} plugin/src/Caelestia/touchpadscroll.cpp
+      substituteInPlace plugin/src/Caelestia/CMakeLists.txt \
+        --replace-fail '        toaster.cpp' '        toaster.cpp
+              touchpadscroll.cpp'
     '';
   });
 

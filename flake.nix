@@ -615,6 +615,14 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # Two-finger scrolling in the shell's lists: how far, the glide
+      # after it, the ends, and a mouse wheel left alone
+      # (tests/touchpad-scroll.nix).
+      touchpad-scroll = import ./tests/touchpad-scroll.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # The utilities panel: its toggle for the mouse's acceleration,
       # next to game mode's and on a low-end machine, which has none,
       # and a recording's play button (tests/utilities-panel.nix).

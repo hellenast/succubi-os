@@ -499,6 +499,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.launcher-list
 
+      # Two-finger scrolling in the shell's lists
+      # (tests/touchpad-scroll.nix). Here for the same reason.
+      - name: Test scrolling with a touchpad
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.touchpad-scroll
+
       # The utilities panel's toggle for the mouse's acceleration and a
       # recording's play button (tests/utilities-panel.nix). Here for
       # the same reason.
