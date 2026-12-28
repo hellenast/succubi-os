@@ -422,11 +422,59 @@ Username    tester" ]
     [ "$(cat "$own")" = '["Asia/Tokyo"]' ]
 }
 
-@test "no ~/succubi-os/user.json: said, whatever was asked" {
+# What a new install has: the installer writes the machine's own user.json,
+# without sshAuthorizedKeys, and no shared one. Every command stopped at
+# "user.json not found" there, the settings window's pages with them.
+new_install() {
+    rm "$shared"
+    echo '{ "username": "maria", "userDescription": "Maria", "timeZone": "Europe/Lisbon", "defaultLocale": "en_US.UTF-8" }' >"$own"
+    mkdir -p "$FAKE_RUN/current-system/etc/succubios"
+    jq '. + { sshAuthorizedKeys: [], overridden: [] }' "$own" >"$FAKE_RUN/current-system/etc/succubios/user.json"
+}
+
+@test "no shared user.json: the machine's own is shown, with nothing left to deploy" {
+    new_install
+    run "$settings" show
+    [ "$status" -eq 0 ]
+    [ "$output" = "Name        Maria
+Time zone   Europe/Lisbon
+Language    en_US.UTF-8
+SSH keys    none (no SSH server)
+Username    maria" ]
+    run "$settings" show --json
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '[.pending, .saved.sshAuthorizedKeys]' <<<"$output")" = '[[],[]]' ]
+}
+
+@test "no shared user.json: a change goes to the machine's own, and makes no shared one" {
+    new_install
+    run "$settings" timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [ "$(own '[.username, .timeZone]')" = '["maria","Asia/Tokyo"]' ]
+    [ ! -e "$shared" ]
+}
+
+@test "no shared user.json: --all makes it, with what was asked and no more" {
+    new_install
+    run "$settings" --all timezone Asia/Tokyo
+    [ "$status" -eq 0 ]
+    [ "$(jq -c . "$shared")" = '{"timeZone":"Asia/Tokyo"}' ]
+}
+
+@test "no user.json at all: the OS's defaults" {
     rm "$shared"
     run "$settings" show
+    [ "$status" -eq 0 ]
+    [[ $output == *"Time zone   UTC"* ]]
+    [[ $output == *"Username    user" ]]
+}
+
+@test "no shared user.json and no folder for this machine: said, whatever was asked" {
+    rm "$shared"
+    rmdir "$repo/hosts/$host"
+    run "$settings" show
     [ "$status" -eq 1 ]
-    [ "$output" = "succubi-settings: $shared not found." ]
+    [ "$output" = "succubi-settings: this machine ($host) has no folder in ~/succubi-os/hosts." ]
     run "$settings" --all timezone Asia/Tokyo
     [ "$status" -eq 1 ]
 }
@@ -745,6 +793,15 @@ Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` 
     [ "$(d .pending)" = '["gaming/steam.nix","gaming/heroic.nix"]' ]
     # Nothing that's always installed.
     [ "$(d '.modules | map(select(.key == "system/boot.nix")) | length')" = 0 ]
+}
+
+@test "modules --json: also with no shared user.json, as on a new install" {
+    with_machine
+    as_example
+    mv "$shared" "$own"
+    run "$settings" modules --json
+    [ "$status" -eq 0 ]
+    [ "$(jq -c '[.pending, (.modules | length > 0)]' <<<"$output")" = '[[],true]' ]
 }
 
 @test "modules --json: on a system that doesn't say what it was built with, none is known to differ" {

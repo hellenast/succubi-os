@@ -42,6 +42,16 @@ let
     overridden = builtins.filter (key: hostVariables ? ${key}) keys;
   });
 
+  # What's used where no user.json says: the OS's variables.nix, and the
+  # config repo's own over it, if it has one. The command starts from these,
+  # since a config repo may have no shared user.json (a new install has the
+  # machine's own only) and none has to hold every setting (the installer
+  # writes no sshAuthorizedKeys).
+  rootFile = configRoot + "/variables.nix";
+  defaults = pkgs.writeText "succubios-user-defaults.json" (builtins.toJSON
+    (pkgs.lib.getAttrs keys (import ../../variables.nix
+      // (if builtins.pathExists rootFile then import rootFile else { }))));
+
   succubiSettings = pkgs.writeShellApplication {
     name = "succubi-settings";
     runtimeInputs = [ pkgs.jq pkgs.git pkgs.openssh pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.findutils pkgs.coreutils config.system.build.deployTools.deploy ];
@@ -51,6 +61,7 @@ let
       host=$(cat /proc/sys/kernel/hostname)
       shared="$repo/user.json"
       own="$repo/hosts/$host/user.json"
+      defaults="${defaults}"
       applied="/run/current-system/etc/succubios/user.json"
       # The OS this system was built from: the installer's script, which
       # has the rules for a machine's modules, and what it reads them from.
@@ -127,19 +138,23 @@ let
       # differently once built.
       locales() { find "$locales_dir" -maxdepth 1 -type f -printf '%f\n' | grep -xE '[a-z]{2,3}_[A-Z]{2}' | sed 's/$/.UTF-8/' | sort; }
 
-      # What's saved for this machine: the shared file, with the machine's
-      # own over it.
-      saved() {
-        if [ -f "$own" ]; then
-          jq -s '.[0] + .[1]' "$shared" "$own"
-        else
-          jq . "$shared"
-        fi
+      # merged FILE...: the defaults, with those of the files that exist
+      # over them, the last one's values winning.
+      merged() {
+        local file files=("$defaults")
+        for file in "$@"; do
+          if [ -f "$file" ]; then files+=("$file"); fi
+        done
+        jq -s add "''${files[@]}"
       }
+
+      # What's saved for this machine: the shared file, if the repo has
+      # one, with the machine's own over it.
+      saved() { merged "$shared" "$own"; }
 
       # The file a change goes to, and the values it starts from.
       target() { if ((all)); then echo "$shared"; else echo "$own"; fi; }
-      current() { if ((all)); then jq . "$shared"; else saved; fi; }
+      current() { if ((all)); then merged "$shared"; else saved; fi; }
 
       # What the system was built with; null before the first deploy that
       # has this command.
@@ -446,7 +461,11 @@ let
         all=1
         shift
       fi
-      if [ ! -f "$shared" ]; then die "$shared not found."; fi
+      # The shared file is optional: without it, the machine's folder is
+      # what says this is its repo.
+      if [ ! -f "$shared" ] && [ ! -d "$repo/hosts/$host" ]; then
+        die "this machine ($host) has no folder in $where/hosts."
+      fi
       # Edited by hand, and a comma went missing.
       for file in "$shared" "$own"; do
         if [ -f "$file" ] && ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then

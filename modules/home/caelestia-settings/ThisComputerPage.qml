@@ -78,7 +78,7 @@ PageBase {
             last: true
             icon: "error"
             label: "Not available"
-            subtext: "succubi-settings didn't answer: the repo's user.json may be missing"
+            subtext: "succubi-settings didn't answer: this computer's folder in the repo may be missing"
         }
 
         // What's saved and not deployed. First, and always there, so
