@@ -183,12 +183,20 @@ ShellRoot {
             then: () => {
                 shell.expect("overlapping windows, refused", shell.state("Overlapping windows"), "on");
                 // What Hyprland says of Alt+Tab, and that it's over.
-                SuccubiWindows.switcher("succubi-switcher 2 0xa,0xb,0xc");
+                SuccubiWindows.heard("succubi-switcher 2 0xa,0xb,0xc");
                 shell.expect("Alt+Tab's windows", `${SuccubiWindows.switching.join(" ")} at ${SuccubiWindows.current}`, "0xa 0xb 0xc at 1");
-                SuccubiWindows.switcher("something else 1 0xd");
+                SuccubiWindows.heard("something else 1 0xd");
                 shell.expect("another's event", SuccubiWindows.switching.length, 3);
-                SuccubiWindows.switcher("succubi-switcher 0 ");
+                SuccubiWindows.heard("succubi-switcher 0 ");
                 shell.expect("Alt let go", SuccubiWindows.switching.length, 0);
+                SuccubiWindows.heard("succubi-snap DP-1 60 10 900 1000");
+                shell.expect("a window at the side", JSON.stringify(SuccubiWindows.snap), '{"monitor":"DP-1","x":60,"y":10,"width":900,"height":1000}');
+                SuccubiWindows.heard("succubi-snap");
+                shell.expect("and not any more", SuccubiWindows.snap, null);
+                SuccubiWindows.heard("succubi-dragging yes");
+                shell.expect("a window being dragged", SuccubiWindows.dragging, true);
+                SuccubiWindows.heard("succubi-dragging");
+                shell.expect("and let go of", SuccubiWindows.dragging, false);
             }
         },
         {

@@ -248,14 +248,14 @@ in
     -- bars' buttons and the shell, which call it.
     do
       local layout = "tiles"
-      local saved = io.popen("${windows}/bin/succubi-windows get")
+      local saved = io.popen("${windows.command}/bin/succubi-windows get")
       if saved then
         layout = saved:read("l") or layout
         saved:close()
       end
       succubi_windows = dofile("${./windows/windows.lua}")({
         floating = layout == "floating",
-        plugin = "${pkgs.hyprlandPlugins.hyprbars}/lib/libhyprbars.so",
+        plugin = "${windows.titleBars}/lib/libhyprbars.so",
       })
     end
 
@@ -404,7 +404,7 @@ in
     firstWallpaper
     pointer
     effects
-    windows
+    windows.command
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
   ];

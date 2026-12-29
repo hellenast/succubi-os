@@ -28,6 +28,12 @@ Singleton {
     // while Alt isn't held.
     property var switching: []
     property int current: -1
+    // Where a window being dragged would go if let go of now: a monitor's
+    // name and a box on it, or null.
+    property var snap: null
+    // Whether a window is being dragged: the shell's panels don't open for a
+    // pointer that's only bringing one to the side of the screen.
+    property bool dragging: false
 
     function set(wanted: string): void {
         if (setProc.running || layout === wanted)
@@ -49,21 +55,33 @@ Singleton {
         return Hypr.toplevels.values.find(t => withPrefix(t.address) === withPrefix(address)) ?? null;
     }
 
-    // "succubi-switcher 2 0x55d1,0x55d2": the second of these two.
-    function switcher(said: string): void {
-        const [name, at, addresses] = said.split(" ");
-        if (name !== "succubi-switcher")
-            return;
-        switching = addresses ? addresses.split(",") : [];
-        current = Number(at) - 1;
+    // "succubi-switcher 2 0x55d1,0x55d2" is Alt+Tab at the second of these
+    // two, and "succubi-snap DP-1 60 10 900 1000" a window dragged to where
+    // it would get that box of that monitor. With nothing after the name,
+    // it's over.
+    function heard(said: string): void {
+        const [name, ...rest] = said.trim().split(" ");
+        if (name === "succubi-switcher") {
+            switching = rest[1] ? rest[1].split(",") : [];
+            current = Number(rest[0]) - 1;
+        } else if (name === "succubi-dragging") {
+            dragging = rest.length > 0;
+        } else if (name === "succubi-snap") {
+            snap = rest.length === 5 ? { monitor: rest[0], x: Number(rest[1]), y: Number(rest[2]), width: Number(rest[3]), height: Number(rest[4]) } : null;
+        }
     }
 
     Component.onCompleted: getProc.running = true
 
     Connections {
         function onRawEvent(event: HyprlandEvent): void {
-            if (event.name === "custom")
-                root.switcher(event.data);
+            if (event.name === "custom") {
+                root.heard(event.data);
+            } else if (event.name === "configreloaded") {
+                // Hyprland's config starts over, and forgets a drag.
+                root.dragging = false;
+                root.snap = null;
+            }
         }
 
         target: Hyprland

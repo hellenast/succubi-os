@@ -899,13 +899,29 @@ in
           cp ${./caelestia-windows/MinimisedWindows.qml} modules/bar/components/MinimisedWindows.qml
           cp ${./caelestia-windows/WindowSwitcher.qml} modules/WindowSwitcher.qml
           cp ${./caelestia-windows/WindowIcon.qml} modules/WindowIcon.qml
+          cp ${./caelestia-windows/SnapPreview.qml} modules/SnapPreview.qml
+          # The panels at the sides open for a pointer that comes there, but
+          # not for one that brings a window: not until it has left again.
+          substituteInPlace modules/drawers/Interactions.qml \
+            --replace-fail 'import qs.components.controls' 'import qs.components.controls
+          import qs.services' \
+            --replace-fail '    property point dragStart' '    property bool broughtWindow
+              property point dragStart' \
+            --replace-fail '        if (!containsMouse) {' '        if (!containsMouse) {
+                      broughtWindow = false;' \
+            --replace-fail '        if (popouts.isDetached)
+                      return;' '        if (SuccubiWindows.dragging)
+                      broughtWindow = true;
+                  if (popouts.isDetached || broughtWindow)
+                      return;'
           substituteInPlace services/Hypr.qml \
             --replace-fail 'workspaces.values.filter(w => isSpecialWorkspace(w) && w.lastIpcObject.windows > 0)' 'workspaces.values.filter(w => isSpecialWorkspace(w) && w.lastIpcObject.windows > 0 && !w.name.startsWith("special:minimised-"))'
           substituteInPlace shell.qml \
             --replace-fail 'import qs.services' 'import qs.services
           import qs.modules' \
             --replace-fail '    AreaPicker {}' '    AreaPicker {}
-              WindowSwitcher {}'
+              WindowSwitcher {}
+              SnapPreview {}'
           substituteInPlace modules/bar/Bar.qml \
             --replace-fail '                    Workspaces {
                                   objectName: "taskbarWorkspaces"

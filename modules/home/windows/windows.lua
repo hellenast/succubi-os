@@ -74,8 +74,8 @@ return function(options)
   -- The part of the screen that's for windows: without the bar and the
   -- shell's frame. A side is "full", "left" or "right"; what comes back is
   -- the window's own box, under its title bar.
-  local function area(w, side)
-    local m = w.monitor or hl.get_active_monitor()
+  local function area(w, side, m)
+    m = m or w.monitor or hl.get_active_monitor()
     local reserved = m.reserved
     local border = tonumber(hl.get_config("general.border_size")) or 1
     local gap = 4 + border
@@ -123,12 +123,14 @@ return function(options)
     put(w, old)
   end
 
-  local function send_to(w, side)
-    if not side_of(w) then
-      local p = place(w)
+  -- `from` is where it goes back to, if that isn't where it is now, and `m`
+  -- the monitor, if it isn't the one it's on.
+  local function send_to(w, side, from, m)
+    if from or not side_of(w) then
+      local p = from or place(w)
       tag(w, ("+%s_%d_%d_%d_%d"):format(was, whole(p.x), whole(p.y), whole(p.w), whole(p.h)))
     end
-    put(w, area(w, side))
+    put(w, area(w, side, m))
     run(dsp.window.alter_zorder({ mode = "top", window = w }))
   end
 
@@ -237,6 +239,80 @@ return function(options)
     tell()
   end
 
+  -- --- Dragged to the side of the screen ---
+  --
+  -- As on Windows: let go of at the left or the right, corners included, a
+  -- window gets that half; at the top, it's maximised. The shell shows
+  -- where it would go meanwhile (home/caelestia-windows/SnapPreview.qml).
+  -- The plugin says when a drag starts (on_drag, below); how it goes on is
+  -- looked at from here until it's over.
+  local dragging, watch
+
+  -- The side the pointer is at, and the monitor. At the top it has to be
+  -- pushed all the way: a window may well be put just under it.
+  local function side_at_pointer()
+    local pointer, m = hl.get_cursor_pos(), hl.get_monitor_at_cursor()
+    if not pointer or not m then return end
+    local all = area(nil, "full", m)
+    if pointer.x < all.x + 20 then return "left", m end
+    if pointer.x > all.x + all.w - 20 then return "right", m end
+    if pointer.y < all.y + 4 then return "full", m end
+    return nil, m
+  end
+
+  local function preview(w, side, m)
+    if not side then return run(dsp.event("succubi-snap")) end
+    local box = area(w, side, m)
+    local bar = self.has_bar(w) and bar_height or 0
+    run(dsp.event(("succubi-snap %s %d %d %d %d"):format(m.name, box.x - m.x, box.y - bar - m.y, box.w, box.h + bar)))
+  end
+
+  local function drop(w, side, m)
+    local old, name = old_place(w)
+    if name then tag(w, "-" .. name) end
+    if side then return send_to(w, side, old or dragging.from, m) end
+    -- Away from the side it was on, it has its own size again, still under
+    -- the pointer.
+    if not old then return end
+    local now, pointer = place(w), hl.get_cursor_pos()
+    for _, was_on in ipairs({ "full", "left", "right" }) do
+      local box = area(w, was_on, dragging.monitor)
+      if math.abs(now.w - box.w) < 3 and math.abs(now.h - box.h) < 3 then
+        return put(w, { x = whole(pointer.x - old.w * (pointer.x - now.x) / now.w), y = now.y, w = old.w, h = old.h })
+      end
+    end
+  end
+
+  function self.drag()
+    if dragging or not hl.plugin.hyprbars then return end
+    local address, right, down = hl.plugin.hyprbars.dragged()
+    local w = address and hl.get_window("address:" .. address)
+    if not w or not w.floating or (w.fullscreen or 0) > 0 then return end
+    -- It has moved by the time this runs.
+    local from = place(w)
+    from.x, from.y = from.x - right, from.y - down
+    dragging = { address = address, from = from, monitor = w.monitor }
+    run(dsp.event("succubi-dragging yes"))
+    if watch then return watch:set_enabled(true) end
+    watch = hl.timer(function()
+      if not dragging then return end
+      local window = hl.get_window("address:" .. dragging.address)
+      local side, m = side_at_pointer()
+      if window and hl.plugin.hyprbars.dragged() == dragging.address then
+        if side ~= dragging.side or (side and m.name ~= dragging.shown_on) then
+          dragging.side, dragging.shown_on = side, m and m.name
+          preview(window, side, m)
+        end
+        return
+      end
+      watch:set_enabled(false)
+      if dragging.side then preview() end
+      run(dsp.event("succubi-dragging"))
+      if window then drop(window, side, m) end
+      dragging = nil
+    end, { timeout = 30, type = "repeat" })
+  end
+
   -- --- Windows as they come ---
 
   -- How big one starts: as it asks, unless that's next to nothing or more
@@ -291,7 +367,7 @@ return function(options)
     { title = "^Picture(-| )in(-| )[Pp]icture$" },
   }
   function self.has_bar(w)
-    return not tagged(w, "succubi-own-bar")
+    return w ~= nil and not tagged(w, "succubi-own-bar")
   end
 
   if not options.floating then
@@ -319,6 +395,7 @@ return function(options)
       bar_padding = 12,
       bar_button_padding = 8,
       on_double_click = "hyprctl eval 'succubi_windows.maximise()'",
+      on_drag = "hyprctl eval 'succubi_windows.drag()'",
     } } })
     -- From the right.
     local function button(icon, action, background, foreground)
@@ -349,7 +426,9 @@ return function(options)
     },
     -- The window in use is the one clicked last, not the one the pointer
     -- is over: that would be typing into whatever lies under it.
-    input = { follow_mouse = 2 },
+    -- A window that closes gives the one used before it its turn, wherever
+    -- the pointer is.
+    input = { follow_mouse = 2, focus_on_close = 2 },
   })
 
   hl.on("config.reloaded", float_all)
@@ -380,8 +459,10 @@ return function(options)
     hl.unbind(keys)
     hl.bind(keys, action, flags)
   end
-  bind("ALT + TAB", function() self.switch(1) end, { repeating = true })
-  bind("SHIFT + ALT + TAB", function() self.switch(-1) end, { repeating = true })
+  -- Not repeating: a key is held a quarter of a second before it repeats,
+  -- and a Tab that takes that long would go one too far.
+  bind("ALT + TAB", function() self.switch(1) end)
+  bind("SHIFT + ALT + TAB", function() self.switch(-1) end)
   bind("SUPER + left", function() self.snap("left") end)
   bind("SUPER + right", function() self.snap("right") end)
   bind("SUPER + up", function() local w = in_use(); if w and w.floating then send_to(w, "full") end end)

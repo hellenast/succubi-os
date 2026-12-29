@@ -1,0 +1,144 @@
+--- a/barDeco.cpp
++++ b/barDeco.cpp
+@@ -125,6 +125,13 @@
+ }
+ 
+ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
++    // A drag can end over anything, a panel at the side of the screen too.
++    // Not hearing of it there, the bar would take the window's next click.
++    if (m_bDraggingThis && e.state != WL_POINTER_BUTTON_STATE_PRESSED) {
++        handleUpEvent(info);
++        return;
++    }
++
+     if (!inputIsValid())
+         return;
+ 
+--- a/globals.hpp
++++ b/globals.hpp
+@@ -41,6 +41,7 @@
+         SP<Config::Values::CIntValue>        barButtonPadding;
+         SP<Config::Values::CBoolValue>       barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover, buttonsOnHover;
+         SP<Config::Values::CStringValue>     barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick;
++        SP<Config::Values::CStringValue>     onDrag;
+     } config;
+ };
+ 
+--- a/main.cpp
++++ b/main.cpp
+@@ -20,6 +20,10 @@
+ #include "barDeco.hpp"
+ #include "globals.hpp"
+ 
++#include <hyprland/src/layout/LayoutManager.hpp>
++#include <hyprland/src/layout/target/Target.hpp>
++#include <hyprland/src/config/supplementary/executor/Executor.hpp>
++
+ extern "C" {
+ #include <lua.h>
+ #include <lauxlib.h>
+@@ -153,6 +157,57 @@
+     return 0;
+ }
+ 
++// What the plugin listens to, for as long as it's loaded. Its code stays in
++// memory after that: static ones would go on being called, and read a config
++// that's gone.
++static std::vector<CHyprSignalListener> listeners;
++
++// The window being moved by the mouse, whatever started it (its bar, a key
++// with the mouse, the app's own title bar), or none.
++static PHLWINDOW draggedWindow() {
++    if (!g_layoutManager)
++        return nullptr;
++    const auto& DRAG = g_layoutManager->dragController();
++    if (DRAG->mode() != MBIND_MOVE || !DRAG->target())
++        return nullptr;
++    return DRAG->target()->window();
++}
++
++// Where it was when the drag started.
++static std::optional<Vector2D> dragStart;
++
++// dragged(): that window's address, as hl.get_window takes it, and how far
++// it has been moved, right and down.
++int draggedLua(lua_State* L) {
++    const auto WINDOW = draggedWindow();
++    if (!WINDOW) {
++        lua_pushnil(L);
++        return 1;
++    }
++    const auto NOW   = g_layoutManager->dragController()->target()->position().pos();
++    const auto MOVED = NOW - dragStart.value_or(NOW);
++    lua_pushstring(L, std::format("0x{:x}", (uintptr_t)WINDOW.get()).c_str());
++    lua_pushnumber(L, MOVED.x);
++    lua_pushnumber(L, MOVED.y);
++    return 3;
++}
++
++// Once for each drag, as the window starts to move.
++static bool dragTold = false;
++// Hears of the mouse before the window is moved by it.
++static void onMouseMoved() {
++    if (!dragStart && draggedWindow())
++        dragStart = g_layoutManager->dragController()->target()->position().pos();
++}
++static void onDragMotion() {
++    if (dragTold || !draggedWindow())
++        return;
++    dragTold          = true;
++    const auto ACTION = g_pGlobalState->config.onDrag->value();
++    if (!ACTION.empty())
++        Config::Supplementary::executor()->spawn(ACTION);
++}
++
+ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
+     PHANDLE = handle;
+ 
+@@ -170,8 +225,8 @@
+     g_pGlobalState->barColorRuleIdx   = Desktop::Rule::windowEffects()->registerEffect("hyprbars:bar_color");
+     g_pGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color");
+ 
+-    static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
+-    static auto P3 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
++    listeners.push_back(Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); }));
++    listeners.push_back(Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); }));
+ 
+     g_pGlobalState->config.barColor            = makeShared<Config::Values::CColorValue>("plugin:hyprbars:bar_color", "Change the bar color", 0x88333333);
+     g_pGlobalState->config.textColor           = makeShared<Config::Values::CColorValue>("plugin:hyprbars:col.text", "Change the text color", 0xffffffff);
+@@ -216,12 +271,22 @@
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.iconOnHover);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.buttonsOnHover);
+     HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDoubleClick);
++    g_pGlobalState->config.onDrag = makeShared<Config::Values::CStringValue>("plugin:hyprbars:on_drag", "Action to execute when a window starts being moved by the mouse", "");
++    HyprlandAPI::addConfigValueV2(PHANDLE, g_pGlobalState->config.onDrag);
+ 
+     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "add_button", ::newLuaButton);
+     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "set_title", ::setLuaTitle);
++    HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "dragged", ::draggedLua);
++
++    listeners.push_back(g_layoutManager->dragController()->m_events.motion.listen([] { onDragMotion(); }));
++    listeners.push_back(g_layoutManager->dragController()->m_events.ended.listen([] {
++        dragTold = false;
++        dragStart.reset();
++    }));
++    listeners.push_back(Event::bus()->m_events.input.mouse.move.listen([](Vector2D, Event::SCallbackInfo&) { onMouseMoved(); }));
+ 
+-    static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
+-    static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
++    listeners.push_back(Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); }));
++    listeners.push_back(Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); }));
+ 
+     // add deco to existing windows
+     for (auto& w : Desktop::windowState()->windows()) {
+@@ -237,6 +302,10 @@
+ }
+ 
+ APICALL EXPORT void PLUGIN_EXIT() {
++    listeners.clear();
++    dragStart.reset();
++    dragTold = false;
++
+     for (auto& m : State::monitorState()->monitors())
+         m->m_scheduledRecalc = true;
+ 

@@ -26,10 +26,11 @@ Windows that behave as on Windows, in place of tiles that share the screen: **Ov
 - **Maximised**, a window fills the screen up to the shell's bar, and others can still lie over it. The button again puts it back.
 - **Minimised**, it's an icon under the bar's workspaces; a click brings it back.
 - **Alt+Tab** goes through the workspace's windows, the last used first and the minimised ones too: hold Alt, Tab to the one you want, let go. Shift goes the other way.
+- **Dragged to a side of the screen**, corners included, a window gets that half; to the very top, it's maximised. An outline shows where it would go before you let go. Dragged away from there, it has its own size again.
 - **Super** and an arrow: left or right for half the screen, up to maximise, down to put it back and then to minimise. **Alt+F4** closes. (With tiles, Super and an arrow goes to the next window, as always.)
 - An app that draws its own title bar gets no second one. The ones known to are listed in `home/windows/windows.lua` (`own_bar`): an app with two bars goes there. GTK's own get all three buttons.
 - In a terminal: `succubi-windows get`, and `succubi-windows set floating` or `set tiles`. Back to tiles, minimised windows return and those that were floated are tiles again.
-- The title bars are a Hyprland plugin (hyprbars), which runs inside Hyprland and is only loaded while this is on.
+- The title bars are a Hyprland plugin (hyprbars, with a patch of ours that has it say when a window is being dragged), which runs inside Hyprland and is only loaded while this is on.
 
 ## Wallpapers
 

@@ -21,9 +21,19 @@
 #
 # A file of its own, not a module, as effects.nix is, for the scripts'
 # tests to have it from here too (flake.nix's scriptTools).
+#
+# `titleBars` is the title bars' plugin (hyprbars), with a patch that has it
+# say when a window starts being dragged, by whatever, and which: Hyprland's
+# config has no event for it, and dragging one to the side of the screen is
+# how it gets half of it.
 { pkgs }:
 
-pkgs.writeShellApplication {
+{
+titleBars = pkgs.hyprlandPlugins.hyprbars.overrideAttrs (old: {
+  patches = (old.patches or [ ]) ++ [ ./hyprbars-drag.patch ];
+});
+
+command = pkgs.writeShellApplication {
   name = "succubi-windows";
   runtimeInputs = [ pkgs.coreutils pkgs.dconf ];
   text = ''
@@ -68,4 +78,5 @@ pkgs.writeShellApplication {
         ;;
     esac
   '';
+};
 }

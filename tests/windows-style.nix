@@ -85,6 +85,41 @@ pkgs.testers.runNixOSTest {
         machine.succeed("sleep 0.1")
         machine.send_monitor_command("mouse_button 0")
 
+    # A drag by the mouse: held down at one place, and moved to each of the
+    # others. It ends with drop().
+    def move(x: float, y: float) -> None:
+        for off in (6, 3, 0):
+            hyprctl(f"eval \"hl.dispatch(hl.dsp.cursor.move({{ x = {int(x) + off}, y = {int(y) + off} }}))\"")
+            machine.succeed("sleep 0.05")
+
+    def drag(start: tuple, *places: tuple) -> None:
+        move(*start)
+        machine.send_monitor_command("mouse_button 1")
+        machine.succeed("sleep 0.2")
+        # The drag starts where the button went down.
+        for place in (start, *places):
+            move(*place)
+        machine.succeed("sleep 0.3")
+
+    def drop() -> None:
+        machine.send_monitor_command("mouse_button 0")
+        machine.succeed("sleep 0.3")
+
+    def bar(name: str) -> tuple:
+        x, y, width, _ = box(name)
+        return (x + width / 3, y - 16)
+
+    def tile_dragged() -> None:
+        x, y, width, height = box("two")
+        key("meta_l", True)
+        drag((x + width / 2, y + height / 2), middle, (left + 5, 500))
+        assert not previewed(), "a tile being dragged shows where it would snap to"
+        drop()
+        key("meta_l", False)
+
+    def previewed() -> bool:
+        return "caelestia-snap-preview" in hyprctl("layers")
+
     # The VM's keyboard, a key at a time.
     def key(name: str, down: bool) -> None:
         event: Any = {"events": [{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": name}}}]}
@@ -111,6 +146,9 @@ pkgs.testers.runNixOSTest {
     machine.wait_until_succeeds("pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'", timeout=180)
     machine.wait_until_succeeds(as_user("hyprctl layers | grep -q caelestia"), timeout=240)
     machine.sleep(10)
+
+    compositor = "pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'"
+    started_as = machine.succeed(compositor)
 
     with subtest("tiles, and no plugin, on a new install"):
         assert machine.succeed(as_user("succubi-windows get")).strip() == "tiles"
@@ -199,11 +237,130 @@ pkgs.testers.runNixOSTest {
         press("meta_l", "down")
         wait_for("three to be back in its place", lambda: box("three") == before)
 
+    middle = (area["width"] / 2, area["height"] / 2)
+    size = before[2:]
+
+    def on_left(name: str) -> bool:
+        return box(name)[0] < left + 20 and 0.4 < box(name)[2] / area["width"] < 0.5
+
+    def on_right(name: str) -> bool:
+        return box(name)[0] > area["width"] / 2 and 0.4 < box(name)[2] / area["width"] < 0.5
+
+    with subtest("dragged to the left, it shows where it would go, and goes there once let go of"):
+        drag(bar("three"), middle, (left + 5, middle[1]))
+        wait_for("where it would go to show", previewed)
+        machine.sleep(1)
+        machine.screenshot("snap-left")
+        assert box("three")[2:] == size, "it has another size before it's let go of"
+        drop()
+        wait_for("three on the left", lambda: on_left("three"))
+        wait_for("the preview to go", lambda: not previewed())
+        press("meta_l", "down")
+        wait_for("three to be back where it was picked up", lambda: box("three") == before)
+        press("meta_l", "left")
+        wait_for("three on the left", lambda: on_left("three"))
+
+    with subtest("dragged away from there, it has its own size again, under the pointer"):
+        drag(bar("three"), middle)
+        assert not previewed()
+        drop()
+        wait_for("three to have its own size", lambda: box("three")[2:] == size)
+        x, y, width, height = box("three")
+        assert x < middle[0] < x + width, f"the pointer is at {middle}, and it at {box('three')}"
+
+    with subtest("the right, and the corners, are half the screen as well"):
+        drag(bar("three"), middle, (area["width"] - 3, middle[1]))
+        drop()
+        wait_for("three on the right", lambda: on_right("three"))
+        drag(bar("three"), middle, (left + 2, area["height"] - 3))
+        drop()
+        wait_for("three on the left", lambda: on_left("three"))
+        drag(bar("three"), middle, (area["width"] - 2, 2))
+        drop()
+        wait_for("three on the right", lambda: on_right("three"))
+
+    with subtest("dragged to the top, it's maximised"):
+        drag(bar("three"), middle, (middle[0], 1))
+        wait_for("where it would go to show", previewed)
+        machine.sleep(1)
+        machine.screenshot("snap-top")
+        drop()
+        wait_for("three to be maximised", lambda: box("three")[2] > area["width"] * 0.9)
+
+    with subtest("the shell's dashboard, which opens for a pointer at the top, stays away meanwhile"):
+        # It would cover the title bars, and take the next click on one.
+        move(middle[0] + 20, 1)
+        machine.sleep(2)
+        machine.screenshot("after-top")
+        x, y, width, _ = box("three")
+        drag((middle[0], y - 16), middle)
+        drop()
+        wait_for("three to have its own size", lambda: box("three")[2:] == size)
+        # For a pointer alone it opens as ever.
+        move(middle[0], 1)
+        machine.sleep(2)
+        machine.screenshot("dashboard")
+        move(*middle)
+        move(middle[0], area["height"] - 200)
+        machine.sleep(2)
+
+    with subtest("from side to side, the size it goes back to is still its own"):
+        for side, there in ((left + 5, on_left), (area["width"] - 3, on_right)):
+            drag(bar("three"), middle, (side, middle[1]))
+            drop()
+            wait_for("three at the side", lambda there=there: there("three"))
+        press("meta_l", "down")
+        wait_for("three to have its own size", lambda: box("three")[2:] == size)
+
+    with subtest("dragged there and back in one go, it stays as it is"):
+        drag(bar("three"), middle, (left + 5, middle[1]), middle)
+        wait_for("no preview", lambda: not previewed())
+        drop()
+        machine.sleep(1)
+        assert box("three")[2:] == size
+
+    with subtest("the next click in it is the app's, press and release"):
+        # A terminal that writes down what it hears of the mouse.
+        machine.succeed("printf '#!/bin/sh\\nstty raw -echo\\nprintf \"\\\\033[?1000h\\\\033[?1006h\"\\nexec cat >/tmp/clicks\\n' >/tmp/listen; chmod +x /tmp/listen")
+        machine.succeed(as_user("setsid kitty -o confirm_os_window_close=0 --title clicked /tmp/listen >/dev/null 2>&1 &"))
+        wait_for("it to open", lambda: "clicked" in windows())
+        machine.wait_until_succeeds("test -e /tmp/clicks", timeout=20)
+        drag(bar("clicked"), middle, (left - 20, middle[1]))
+        drop()
+        wait_for("it on the left", lambda: on_left("clicked"))
+        machine.sleep(1)
+        click(left + 300, middle[1])
+        wait_for("the press and the release", lambda: machine.succeed("cat -v /tmp/clicks").strip()[-1:] == "m")
+        machine.succeed(as_user("pkill -f \"title clicke[d]\""))
+        wait_for("it to be gone", lambda: "clicked" not in windows())
+        # The pointer is over the bare desktop here.
+        wait_for("the one used before it to be in use", lambda: active() == "three")
+
+    with subtest("dragged with Super held, by anywhere in it, it goes to the side too"):
+        x, y, width, height = box("three")
+        key("meta_l", True)
+        drag((x + width / 2, y + height / 2), middle, (left + 5, middle[1]))
+        drop()
+        key("meta_l", False)
+        wait_for("three on the left", lambda: on_left("three"))
+        press("meta_l", "down")
+        wait_for("three to have its own size", lambda: box("three")[2:] == size)
+        no_errors()
+
     with subtest("Alt+Tab goes to the window used before, and back"):
         press("alt", "tab")
         wait_for("two to be in use", lambda: active() == "two")
         press("alt", "tab")
         wait_for("three to be in use", lambda: active() == "three")
+
+    with subtest("a Tab that's held a while is still one"):
+        for name in ("two", "three"):
+            key("alt", True)
+            key("tab", True)
+            machine.sleep(1)
+            key("tab", False)
+            key("alt", False)
+            wait_for(f"{name} to be in use", lambda name=name: active() == name)
 
     with subtest("Alt held, each Tab goes one further, and it goes there once Alt is let go"):
         key("alt", True)
@@ -264,6 +421,27 @@ pkgs.testers.runNixOSTest {
         assert not any("succubi" in tag for w in windows().values() for tag in w["tags"]), "a tag was left on a window"
         machine.sleep(1)
         machine.screenshot("tiles")
+        tile_dragged()
+        wait_for("both to be tiles still", lambda: all(not w["floating"] for w in windows().values()))
+
+    with subtest("on and off again: what's dragged snaps, and then doesn't"):
+        # The plugin's code stays in Hyprland once it's unloaded: anything of
+        # it still called then takes the whole session down.
+        for _ in range(2):
+            layout("floating")
+            wait_for("both to float", lambda: all(w["floating"] for w in windows().values()))
+            wait_for("two to have room for its title bar", lambda: box("two")[1] >= top + 32)
+            machine.sleep(1)
+            hyprctl("eval \"succubi_windows.restore(hl.get_windows({ title = [[two]] })[1])\"")
+            drag(bar("two"), middle, (left + 5, middle[1]))
+            drop()
+            wait_for("two on the left", lambda: on_left("two"))
+            layout("tiles")
+            wait_for("both to be tiles", lambda: all(not w["floating"] for w in windows().values()))
+            tile_dragged()
+        terminal("after")
+        assert not windows()["after"]["floating"]
+        assert machine.succeed(compositor) == started_as, "Hyprland was started again"
         press("alt", "tab")
         machine.succeed("pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'")
   '';

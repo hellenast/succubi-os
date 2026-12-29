@@ -402,7 +402,7 @@
         # And the windows' effects (home/effects.nix).
         succubiEffects = import ./modules/home/effects.nix { pkgs = nixpkgs.legacyPackages.${system}; };
         # And tiles or windows that lie over each other (home/windows).
-        succubiWindows = import ./modules/home/windows { pkgs = nixpkgs.legacyPackages.${system}; };
+        succubiWindows = (import ./modules/home/windows { pkgs = nixpkgs.legacyPackages.${system}; }).command;
       };
 
     # The install stick's two ISOs (installer/): what both are built from.
