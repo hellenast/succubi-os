@@ -39,7 +39,7 @@ An overlay over the game with the frame rate, the frame times and their graph, t
 - Everything on the settings window's Fun page ([theming.md](theming.md#the-fun-page-homecaelestia-fun)) is off while it's on: the clock and the music bars on the desktop, wallpaper transitions, the windows' effects, the panels' wobble, the song's name and the lock screen's wallpaper. A video wallpaper stands still. What was picked comes back with game mode off.
 - The shell's lists (the launcher's results, the notifications) put their lines in place at once while it's on, with no transition: one that takes no time could leave a line of an earlier search drawn over another.
 - Turning it off reloads Hyprland's config, which puts everything back.
-- The shell doesn't remember it: after a deploy that restarts the bar, or a new login, it's off.
+- It stays on through a deploy that restarts the bar, and is off after a new login.
 - On a machine with `lowMemory` all of this is on all the time ([machines.md](machines.md)): game mode is on from the start and can't be turned off. Its toggle isn't in the utilities panel, and `caelestia shell gameMode disable` or `toggle` leaves it on.
 
 ## The mouse's acceleration (`home/pointer.nix`)
