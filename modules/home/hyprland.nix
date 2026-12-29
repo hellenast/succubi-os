@@ -25,6 +25,9 @@ let
   # The windows' effects picked on the shell's Fun page: ./effects.nix.
   effects = import ./effects.nix { inherit pkgs; };
 
+  # Tiles, or windows that lie over each other: ./windows.
+  windows = import ./windows { inherit pkgs; };
+
   # The dots' Hyprland config, with two patches.
   #
   # rules.lua: Vesktop is dropped from the "communication_app" tag, whose
@@ -239,6 +242,23 @@ in
     end
 
   '' + ''
+    -- Tiles, or windows that lie over each other with a title bar each
+    -- (home/windows), as picked in the settings window. The title bars'
+    -- plugin is only loaded with the latter. By this name for the title
+    -- bars' buttons and the shell, which call it.
+    do
+      local layout = "tiles"
+      local saved = io.popen("${windows}/bin/succubi-windows get")
+      if saved then
+        layout = saved:read("l") or layout
+        saved:close()
+      end
+      succubi_windows = dofile("${./windows/windows.lua}")({
+        floating = layout == "floating",
+        plugin = "${pkgs.hyprlandPlugins.hyprbars}/lib/libhyprbars.so",
+      })
+    end
+
     -- Wallpaper folder (see home/caelestia.nix).
     hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/Pictures/Wallpapers")
 
@@ -384,6 +404,7 @@ in
     firstWallpaper
     pointer
     effects
+    windows
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
   ];

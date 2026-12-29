@@ -890,6 +890,62 @@ in
           # switch), before Updates. The window finds a page's content by
           # its place in the list, so both lists get them at the same
           # place.
+          # Windows that lie over each other (home/windows): the switch, last
+          # in Wallpaper & style; the minimised windows' icons, under the
+          # bar's workspaces; and what Alt+Tab is at. The keys that go
+          # through the special workspaces pass by the hidden ones, where
+          # minimised windows are.
+          cp ${./caelestia-windows/SuccubiWindows.qml} services/SuccubiWindows.qml
+          cp ${./caelestia-windows/MinimisedWindows.qml} modules/bar/components/MinimisedWindows.qml
+          cp ${./caelestia-windows/WindowSwitcher.qml} modules/WindowSwitcher.qml
+          cp ${./caelestia-windows/WindowIcon.qml} modules/WindowIcon.qml
+          substituteInPlace services/Hypr.qml \
+            --replace-fail 'workspaces.values.filter(w => isSpecialWorkspace(w) && w.lastIpcObject.windows > 0)' 'workspaces.values.filter(w => isSpecialWorkspace(w) && w.lastIpcObject.windows > 0 && !w.name.startsWith("special:minimised-"))'
+          substituteInPlace shell.qml \
+            --replace-fail 'import qs.services' 'import qs.services
+          import qs.modules' \
+            --replace-fail '    AreaPicker {}' '    AreaPicker {}
+              WindowSwitcher {}'
+          substituteInPlace modules/bar/Bar.qml \
+            --replace-fail '                    Workspaces {
+                                  objectName: "taskbarWorkspaces"
+                                  screen: root.screen
+                                  fullscreen: root.fullscreen
+                              }' '                    ColumnLayout {
+                                  spacing: Tokens.spacing.medium
+
+                                  Workspaces {
+                                      Layout.alignment: Qt.AlignHCenter
+                                      objectName: "taskbarWorkspaces"
+                                      screen: root.screen
+                                      fullscreen: root.fullscreen
+                                  }
+
+                                  MinimisedWindows {
+                                      Layout.alignment: Qt.AlignHCenter
+                                  }
+                              }'
+          substituteInPlace modules/nexus/pages/WallpaperAndStyle.qml \
+            --replace-fail '            last: true
+                      text: Tr.tr("Dark theme")
+                      checked: !Colours.light
+                      onToggled: Colours.setMode(checked ? "dark" : "light")
+                  }' '            last: true
+                      text: Tr.tr("Dark theme")
+                      checked: !Colours.light
+                      onToggled: Colours.setMode(checked ? "dark" : "light")
+                  }
+
+                  DescribedSwitchRow {
+                      first: true
+                      last: true
+                      disabled: !SuccubiWindows.loaded || SuccubiWindows.busy
+                      text: "Overlapping windows"
+                      subtext: "As on Windows: they lie over each other instead of sharing the screen, with minimise, maximise and close at the top right"
+                      checked: SuccubiWindows.layout === "floating"
+                      onToggled: wanted => SuccubiWindows.set(wanted ? "floating" : "tiles")
+                  }'
+
           # The settings window's Fun page: the looks that are only looks,
           # the shell's own and the windows' (`succubi-effects`,
           # home/effects.nix). First of the shell's group and not up with

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# `succubi-windows` for the settings window's test (tests/fun-page.nix):
+# the choice kept in $EFFECTS, and tiles refused once they're left.
+mkdir -p "$EFFECTS"
+case "$1" in
+    get) cat "$EFFECTS/windows" 2>/dev/null || echo tiles ;;
+    set)
+        if [ "$2" = tiles ]; then
+            echo "succubi-windows: saved, but Hyprland didn't take it (no). It applies at the next login." >&2
+            exit 1
+        fi
+        echo "$2" >"$EFFECTS/windows"
+        ;;
+esac

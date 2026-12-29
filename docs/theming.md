@@ -18,6 +18,19 @@ The shell's settings window has a **Fun** page for the looks that do nothing but
 - The shell's own are saved with its other settings, in `~/.config/caelestia/shell.json`. The windows' are Hyprland's: `succubi-effects` (`home/effects.nix`) keeps them in `~/.local/state/succubios/effects` and has Hyprland read its config again. In a terminal, `succubi-effects get` lists them and `succubi-effects set glow around` changes one.
 - Game mode holds all of it off until it's over, and leaves what's picked as it is ([gaming.md](gaming.md#the-shells-game-mode-homecaelestianix)). On a machine with `lowMemory`, where game mode is always on, the page is greyed out in the list and can't be opened.
 
+## Overlapping windows (`home/windows/`)
+
+Windows that behave as on Windows, in place of tiles that share the screen: **Overlapping windows**, last in the settings window's Wallpaper & style. It's off on a new install, takes effect at once with no deploy, and each user has their own. On a low-end PC and in game mode it works the same.
+
+- **Every window floats** over the others and has a title bar, in the scheme's colours, with minimise, maximise and close at the right. Drag it by the bar, resize it from any edge; a double click on the bar maximises. The window in use is the one clicked last, not the one under the pointer.
+- **Maximised**, a window fills the screen up to the shell's bar, and others can still lie over it. The button again puts it back.
+- **Minimised**, it's an icon under the bar's workspaces; a click brings it back.
+- **Alt+Tab** goes through the workspace's windows, the last used first and the minimised ones too: hold Alt, Tab to the one you want, let go. Shift goes the other way.
+- **Super** and an arrow: left or right for half the screen, up to maximise, down to put it back and then to minimise. **Alt+F4** closes. (With tiles, Super and an arrow goes to the next window, as always.)
+- An app that draws its own title bar gets no second one. The ones known to are listed in `home/windows/windows.lua` (`own_bar`): an app with two bars goes there. GTK's own get all three buttons.
+- In a terminal: `succubi-windows get`, and `succubi-windows set floating` or `set tiles`. Back to tiles, minimised windows return and those that were floated are tiles again.
+- The title bars are a Hyprland plugin (hyprbars), which runs inside Hyprland and is only loaded while this is on.
+
 ## Wallpapers
 
 The shell's wallpaper picker shows what's in `~/Pictures/Wallpapers`, images and videos alike, and the colour scheme is made from the one picked.

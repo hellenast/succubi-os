@@ -401,6 +401,8 @@
         succubiPointer = import ./modules/home/pointer.nix { pkgs = nixpkgs.legacyPackages.${system}; };
         # And the windows' effects (home/effects.nix).
         succubiEffects = import ./modules/home/effects.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+        # And tiles or windows that lie over each other (home/windows).
+        succubiWindows = import ./modules/home/windows { pkgs = nixpkgs.legacyPackages.${system}; };
       };
 
     # The install stick's two ISOs (installer/): what both are built from.
@@ -630,6 +632,17 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
         lowEndShell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).programs.caelestia.package;
         lowEndHyprland = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).xdg.configFile."caelestia/hypr-user.lua".text;
+      };
+
+      # Windows that lie over each other: the title bars, minimise and
+      # Alt+Tab, with the real Hyprland (tests/windows-style.nix).
+      windows-style = import ./tests/windows-style.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        host = machineParts {
+          vars = hostVars "example";
+          hardware = ./hosts/example/hardware-configuration.nix;
+          leftOut = nonCoreModules;
+        };
       };
 
       # The settings window's Fun page: every switch and drop-down, and

@@ -486,6 +486,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # Windows that lie over each other: their title bars, minimise and
+      # Alt+Tab, with the real Hyprland (tests/windows-style.nix). Here
+      # because this job can start a VM, and has the desktop.
+      - name: Test overlapping windows
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.windows-style
+
       # A drive that doesn't answer doesn't hold up the installer
       # (tests/fresh-install-stuck-drive.nix). Here because this job can
       # start a VM.

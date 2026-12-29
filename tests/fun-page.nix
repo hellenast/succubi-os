@@ -4,7 +4,8 @@
 # and drop-down shows with nothing picked, what each one saves, in the
 # shell's own settings or through `succubi-effects`, that a refusal leaves
 # the switch where it was, and that the list of wallpaper transitions has
-# every one the shell has.
+# every one the shell has. And Wallpaper & style's switch for windows that
+# lie over each other, which goes through `succubi-windows`.
 #
 #   nix build .#checks.x86_64-linux.fun-page -L
 #
@@ -30,6 +31,7 @@ pkgs.runCommand "fun-page-test"
     chmod 700 "$XDG_RUNTIME_DIR"
     echo '{}' >"$XDG_CONFIG_HOME/caelestia/shell.json"
     install -m755 ${./fun-page/succubi-effects} bin/succubi-effects
+    install -m755 ${./fun-page/succubi-windows} bin/succubi-windows
     patchShebangs bin
     export PATH=$PWD/bin:$PATH EFFECTS=$PWD/effects
 
@@ -49,7 +51,7 @@ pkgs.runCommand "fun-page-test"
       cat shell.log >&2
       exit 1
     fi
-    if grep -E '(FunPage|ChoiceRow|WallpaperTransitionPage|SuccubiEffects)\.qml.*(Error|of undefined|of null|Unable to assign|not defined)' shell.log >failed.log; then
+    if grep -E '(FunPage|SuccubiWindows|WallpaperAndStyle|ChoiceRow|WallpaperTransitionPage|SuccubiEffects)\.qml.*(Error|of undefined|of null|Unable to assign|not defined)' shell.log >failed.log; then
       echo "Lines of the Fun page failed:" >&2
       sort failed.log | uniq -c >&2
       exit 1

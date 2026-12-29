@@ -1,0 +1,270 @@
+{ pkgs, host }:
+
+# Windows that lie over each other (home/windows), in a VM with the real
+# Hyprland, its title bars' plugin and the shell: switched on with windows
+# open, what the title bar's buttons and the keys do, by the mouse and the
+# keyboard, and switched off again.
+#
+#   nix build .#checks.x86_64-linux.windows-style -L
+#
+# `host` is the core of the example desktop (flake.nix's machineParts).
+# What a VM can't have is swapped out as in tests/desktop-boot.nix, which
+# says why.
+pkgs.testers.runNixOSTest {
+  name = "windows-style";
+
+  node.specialArgs = host.specialArgs;
+  node.pkgsReadOnly = false;
+
+  nodes.machine = { lib, ... }: {
+    imports = host.modules;
+
+    virtualisation.memorySize = 4096;
+    virtualisation.cores = 4;
+    virtualisation.diskSize = 4096;
+    virtualisation.qemu.options = [ "-vga none" "-device virtio-gpu-pci,xres=1920,yres=1080" ];
+    virtualisation.restrictNetwork = true;
+    disko.enableConfig = false;
+    boot.plymouth.enable = lib.mkForce false;
+  };
+
+  testScript = let
+    user = host.specialArgs.username;
+  in ''
+    import json
+    from typing import Any
+
+    def as_user(command: str) -> str:
+        return (f"su ${user} -s /bin/sh -c 'export XDG_RUNTIME_DIR=/run/user/$(id -u ${user}); "
+                f"export PATH=/etc/profiles/per-user/${user}/bin:$PATH; "
+                f"export HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -n 1); "
+                f"export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus; "
+                f"export WAYLAND_DISPLAY=$(basename $(ls $XDG_RUNTIME_DIR/wayland-* | grep -v lock | head -n 1)); {command}'")
+
+    def hyprctl(command: str) -> str:
+        return machine.succeed(as_user(f"hyprctl {command}"))
+
+    def windows() -> dict:
+        # By title: each terminal here has one of its own.
+        return {w["title"]: w for w in json.loads(hyprctl("clients -j"))}
+
+    def active() -> str:
+        return json.loads(hyprctl("activewindow -j")).get("title", "none")
+
+    def wait_for(what: str, true) -> None:
+        with machine.nested(f"waiting for {what}"):
+            try:
+                retry(lambda _: true(), timeout_seconds=20)
+            except Exception:
+                machine.screenshot("failed")
+                print(json.dumps(windows(), indent=1))
+                print(hyprctl("configerrors"))
+                raise AssertionError(f"never: {what}")
+
+    def no_errors() -> None:
+        errors = hyprctl("configerrors").strip()
+        assert errors == "", f"Hyprland's config has errors: {errors}"
+
+    def terminal(name: str, of: str = "kitty") -> None:
+        machine.succeed(as_user(f"setsid kitty -o confirm_os_window_close=0 --class {of} --title {name} sleep 1000 >/dev/null 2>&1 &"))
+        wait_for(f"{name} to open", lambda: name in windows())
+
+    def layout(wanted: str) -> None:
+        machine.succeed(as_user(f"succubi-windows set {wanted}"))
+        no_errors()
+
+    def box(name: str) -> tuple:
+        w = windows()[name]
+        return (*w["at"], *w["size"])
+
+    def click(x: float, y: float) -> None:
+        # hyprctl puts the pointer there; the click is the VM's mouse's.
+        hyprctl(f"eval \"hl.dispatch(hl.dsp.cursor.move({{ x = {int(x)}, y = {int(y)} }}))\"")
+        machine.sleep(1)
+        machine.send_monitor_command("mouse_button 1")
+        machine.succeed("sleep 0.1")
+        machine.send_monitor_command("mouse_button 0")
+
+    # The VM's keyboard, a key at a time.
+    def key(name: str, down: bool) -> None:
+        event: Any = {"events": [{"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": name}}}]}
+        assert machine.qmp_client is not None
+        machine.qmp_client.send("input-send-event", event)
+        machine.succeed("sleep 0.1")
+
+    def tap(name: str) -> None:
+        key(name, True)
+        key(name, False)
+
+    def press(modifier: str, name: str) -> None:
+        key(modifier, True)
+        tap(name)
+        key(modifier, False)
+
+    # The title bar's buttons, from the right: 12 of padding, then each
+    # with 8 before it and 20 wide, in a bar 32 high on top of the window.
+    def button(name: str, number: int) -> None:
+        x, y, width, _ = box(name)
+        click(x + width - 12 - 8 - 10 - number * 28, y - 16)
+
+    machine.start()
+    machine.wait_until_succeeds("pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'", timeout=180)
+    machine.wait_until_succeeds(as_user("hyprctl layers | grep -q caelestia"), timeout=240)
+    machine.sleep(10)
+
+    with subtest("tiles, and no plugin, on a new install"):
+        assert machine.succeed(as_user("succubi-windows get")).strip() == "tiles"
+        assert "hyprbars" not in hyprctl("plugin list")
+        no_errors()
+        terminal("one")
+        terminal("two")
+        assert not windows()["one"]["floating"] and not windows()["two"]["floating"]
+
+    with subtest("switched on, the windows that are open float, with a title bar"):
+        layout("floating")
+        assert "hyprbars" in hyprctl("plugin list")
+        wait_for("both to float", lambda: all(windows()[name]["floating"] for name in ("one", "two")))
+        terminal("three")
+        wait_for("a new one to float", lambda: windows()["three"]["floating"])
+        machine.sleep(2)
+        machine.screenshot("floating")
+        area = json.loads(hyprctl("monitors -j"))[0]
+        left, top, right, bottom = area["reserved"]
+
+    with subtest("each has a place of its own, inside the screen"):
+        assert len({box(name)[:2] for name in windows()}) == 3, "two windows start in the same place"
+
+    with subtest("maximise fills the screen but for the bar, and again puts it back"):
+        before = box("three")
+        button("three", 1)
+        wait_for("three to be maximised", lambda: box("three")[2] > area["width"] * 0.9)
+        x, y, width, height = box("three")
+        assert x >= left and y - 32 >= top and x + width <= area["width"] - right and y + height <= area["height"] - bottom, f"maximised to {box('three')}"
+        machine.sleep(1)
+        machine.screenshot("maximised")
+        button("three", 1)
+        wait_for("three to be back in its place", lambda: box("three") == before)
+
+    with subtest("a double click on the title bar does the same"):
+        x, y, width, _ = before
+        click(x + width / 3, y - 16)
+        machine.send_monitor_command("mouse_button 1")
+        machine.send_monitor_command("mouse_button 0")
+        wait_for("three to be maximised", lambda: box("three")[2] > area["width"] * 0.9)
+
+    with subtest("another window can lie over a maximised one"):
+        terminal("four")
+        wait_for("four to be in use, and three still maximised", lambda: active() == "four" and windows()["four"]["floating"] and box("three")[2] > area["width"] * 0.9)
+        machine.succeed(as_user("pkill -f \"title fou[r]\""))
+        wait_for("four to be gone", lambda: "four" not in windows())
+        hyprctl("eval \"succubi_windows.restore(hl.get_windows({ title = [[three]] })[1])\"")
+        press("meta_l", "down")
+        wait_for("three to be back in its place", lambda: box("three") == before)
+
+    with subtest("minimise hides it, and gives the one under it its turn"):
+        button("three", 2)
+        wait_for("three to be minimised", lambda: windows()["three"]["workspace"]["name"] == "special:minimised-1")
+        wait_for("two to be in use", lambda: active() == "two")
+        wait_for("the bar to have it", lambda: machine.succeed(as_user("caelestia shell windows minimised")).strip() == "three")
+        machine.sleep(5)
+        machine.screenshot("minimised")
+
+    with subtest("Hyprland reading its config again changes nothing of it"):
+        places = {name: box(name) for name in windows()}
+        hyprctl("reload config-only")
+        machine.sleep(2)
+        no_errors()
+        assert places == {name: box(name) for name in windows()}
+        assert windows()["three"]["workspace"]["name"] == "special:minimised-1"
+
+    with subtest("its icon in the bar brings it back"):
+        # Under the workspaces, whose own height depends on what's in them:
+        # the first place down the bar where a click does it.
+        def restored() -> bool:
+            return windows()["three"]["workspace"]["name"] == "1"
+        for y in range(120, 300, 14):
+            click(30, y)
+            if restored():
+                break
+        wait_for("three to be back", restored)
+        wait_for("three to be in use", lambda: active() == "three")
+        assert box("three") == before, f"back at {box('three')}, from {before}"
+
+    with subtest("Super and an arrow puts it on half the screen"):
+        press("meta_l", "left")
+        wait_for("three on the left", lambda: box("three")[0] < left + 20 and 0.4 < box("three")[2] / area["width"] < 0.5)
+        press("meta_l", "right")
+        wait_for("three on the right", lambda: box("three")[0] > area["width"] / 2 and 0.4 < box("three")[2] / area["width"] < 0.5)
+        machine.screenshot("half")
+        press("meta_l", "down")
+        wait_for("three to be back in its place", lambda: box("three") == before)
+
+    with subtest("Alt+Tab goes to the window used before, and back"):
+        press("alt", "tab")
+        wait_for("two to be in use", lambda: active() == "two")
+        press("alt", "tab")
+        wait_for("three to be in use", lambda: active() == "three")
+
+    with subtest("Alt held, each Tab goes one further, and it goes there once Alt is let go"):
+        key("alt", True)
+        tap("tab")
+        tap("tab")
+        machine.sleep(2)
+        machine.screenshot("switcher")
+        assert active() == "three", f"{active()} is in use with Alt still held"
+        wait_for("the list to show", lambda: "caelestia-window-switcher" in hyprctl("layers"))
+        key("alt", False)
+        wait_for("one to be in use", lambda: active() == "one")
+        wait_for("the list to go", lambda: "caelestia-window-switcher" not in hyprctl("layers"))
+
+    with subtest("Alt+Tab brings back a minimised window"):
+        press("meta_l", "down")
+        wait_for("one to be minimised", lambda: windows()["one"]["workspace"]["name"] == "special:minimised-1")
+        press("alt", "tab")
+        wait_for("one to be back", lambda: windows()["one"]["workspace"]["name"] == "1" and active() == "one")
+
+    with subtest("an app's own maximise is the same as the button's, and real fullscreen is left alone"):
+        was = box("one")
+        maximise = "eval \"hl.dispatch(hl.dsp.window.fullscreen({ mode = [[maximized]] }))\""
+        hyprctl(maximise)
+        wait_for("one to be maximised as the button does it", lambda: windows()["one"]["fullscreen"] == 0 and box("one")[2] > area["width"] * 0.9)
+        hyprctl(maximise)
+        wait_for("one to be back in its place", lambda: box("one") == was)
+        press("meta_l", "f")
+        wait_for("one to have the whole screen", lambda: windows()["one"]["fullscreen"] == 2 and box("one") == (0, 0, area["width"], area["height"]))
+        press("meta_l", "f")
+        wait_for("one to be back in its place", lambda: windows()["one"]["fullscreen"] == 0 and box("one") == was)
+
+    with subtest("an app with a title bar of its own gets no second one"):
+        terminal("browser", of="zen")
+        press("meta_l", "up")
+        wait_for("it to be maximised up to the top", lambda: box("browser")[2] > area["width"] * 0.9 and box("browser")[1] < top + 20)
+        machine.sleep(2)
+        machine.screenshot("own-bar")
+        press("alt", "f4")
+        wait_for("it to be gone", lambda: "browser" not in windows())
+        wait_for("one to be in use", lambda: active() == "one")
+
+    with subtest("something else going to a minimised window brings it back"):
+        press("meta_l", "down")
+        wait_for("one to be minimised", lambda: windows()["one"]["workspace"]["name"] == "special:minimised-1")
+        hyprctl("eval \"hl.dispatch(hl.dsp.focus({ window = hl.get_windows({ title = [[one]] })[1] }))\"")
+        wait_for("one to be back", lambda: windows()["one"]["workspace"]["name"] == "1" and active() == "one")
+
+    with subtest("close closes it"):
+        button("one", 0)
+        wait_for("one to be gone", lambda: "one" not in windows())
+
+    with subtest("switched off, they are tiles again, the minimised one too"):
+        hyprctl("eval \"succubi_windows.minimise(hl.get_windows({ title = [[two]] })[1])\"")
+        wait_for("two to be minimised", lambda: windows()["two"]["workspace"]["name"] == "special:minimised-1")
+        layout("tiles")
+        wait_for("both to be tiles", lambda: all(not w["floating"] and w["workspace"]["name"] == "1" for w in windows().values()))
+        assert "hyprbars" not in hyprctl("plugin list")
+        assert not any("succubi" in tag for w in windows().values() for tag in w["tags"]), "a tag was left on a window"
+        machine.sleep(1)
+        machine.screenshot("tiles")
+        press("alt", "tab")
+        machine.succeed("pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'")
+  '';
+}

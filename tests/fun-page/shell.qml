@@ -31,7 +31,7 @@ ShellRoot {
         return null;
     }
     function row(name: string): var {
-        return shell.find(fun, item => item.text === name && typeof item.toggled === "function" && item.note !== undefined);
+        return shell.find(name === "Overlapping windows" ? style : fun, item => item.text === name && typeof item.toggled === "function" && item.note !== undefined);
     }
     function flip(name: string): void {
         const row = shell.row(name);
@@ -165,7 +165,31 @@ ShellRoot {
             // Refused: the switch stays where it was.
             wait: "motion blur's refusal",
             until: () => shell.waited > 10 && !SuccubiEffects.busy,
-            then: () => shell.expect("motion blur", shell.state("Motion blur"), "off")
+            then: () => {
+                shell.expect("motion blur", shell.state("Motion blur"), "off");
+                // Wallpaper & style's own, for windows over each other.
+                shell.expect("overlapping windows", shell.state("Overlapping windows"), "off");
+                shell.flip("Overlapping windows");
+            }
+        },
+        {
+            wait: "the windows to be saved",
+            until: () => shell.state("Overlapping windows") === "on",
+            then: () => shell.flip("Overlapping windows")
+        },
+        {
+            wait: "the windows' refusal",
+            until: () => shell.waited > 10 && !SuccubiWindows.busy,
+            then: () => {
+                shell.expect("overlapping windows, refused", shell.state("Overlapping windows"), "on");
+                // What Hyprland says of Alt+Tab, and that it's over.
+                SuccubiWindows.switcher("succubi-switcher 2 0xa,0xb,0xc");
+                shell.expect("Alt+Tab's windows", `${SuccubiWindows.switching.join(" ")} at ${SuccubiWindows.current}`, "0xa 0xb 0xc at 1");
+                SuccubiWindows.switcher("something else 1 0xd");
+                shell.expect("another's event", SuccubiWindows.switching.length, 3);
+                SuccubiWindows.switcher("succubi-switcher 0 ");
+                shell.expect("Alt let go", SuccubiWindows.switching.length, 0);
+            }
         },
         {
             // The settings are written a moment after they change.
@@ -207,7 +231,7 @@ ShellRoot {
     }
 
     FloatingWindow {
-        implicitWidth: 1400
+        implicitWidth: 2100
         implicitHeight: 1500
         visible: true
 
@@ -231,6 +255,18 @@ ShellRoot {
             width: 660
             height: 1460
             nState: NexusState {}
+        }
+
+        WallpaperAndStyle {
+            id: style
+
+            x: 1420
+            y: 20
+            width: 660
+            height: 1460
+            nState: NexusState {
+                screen: Quickshell.screens[0]
+            }
         }
 
         WallpaperTransitionPage {
