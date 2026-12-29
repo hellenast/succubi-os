@@ -174,9 +174,11 @@ in
       succubios_touchpads:close()
     end
 
+  '' + lib.optionalString (!lowMemory) ''
     -- The windows' effects (home/effects.nix), as picked on the settings
     -- window's Fun page: `succubi-effects set` has this config read
-    -- again. What isn't picked stays as the dots have it.
+    -- again. What isn't picked stays as the dots have it. (A low-end PC
+    -- has none of this.)
     local succubios_effects = {}
     local succubios_saved = io.popen("${effects}/bin/succubi-effects get")
     if succubios_saved then
@@ -236,6 +238,7 @@ in
       end
     end
 
+  '' + ''
     -- Wallpaper folder (see home/caelestia.nix).
     hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/Pictures/Wallpapers")
 

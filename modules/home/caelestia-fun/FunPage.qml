@@ -36,6 +36,17 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
+        StyledText {
+            Layout.fillWidth: true
+            Layout.leftMargin: Tokens.padding.small
+            Layout.bottomMargin: Tokens.spacing.small
+            visible: RuntimeState.gameMode
+            wrapMode: Text.Wrap
+            text: "Game mode is on, and holds all of this off until it's over."
+            color: Colours.palette.m3outline
+            font: Tokens.font.label.small
+        }
+
         SectionHeader {
             first: true
             text: "Desktop"
@@ -188,17 +199,6 @@ PageBase {
             subtext: "On windows being moved or resized. Takes more of the graphics card"
             checked: SuccubiEffects.values["motion-blur"] === "on"
             onToggled: wanted => SuccubiEffects.set("motion-blur", wanted ? "on" : "off")
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.small
-            Layout.leftMargin: Tokens.padding.small
-            visible: RuntimeState.gameMode
-            wrapMode: Text.Wrap
-            text: "Game mode is on, and these five wait until it's off. On a low-end PC it always is."
-            color: Colours.palette.m3outline
-            font: Tokens.font.label.small
         }
 
         SectionHeader {

@@ -321,6 +321,34 @@ pkgs.testers.runNixOSTest {
             machine.succeed(as_user("caelestia shell gameMode disable"))
             wait_for_bar_pixel(opaque, same=False)
 
+        with subtest("the desktop's clock, one of the Fun page's extras, is off in game mode"):
+            def middle() -> str:
+                # Where the clock is put: the corner it has on a new
+                # install changes with game mode by itself, the frame's
+                # corners and the messages among it.
+                return machine.succeed(as_user("${pkgs.grim}/bin/grim -g \"710,430 500x220\" -t ppm - | sha256sum")).strip()
+
+            def wait_for_clock(expected: str, same: bool) -> None:
+                def check(_) -> bool:
+                    return (middle() == expected) == same
+                with machine.nested(f"waiting for the clock to be {'gone' if same else 'there'}"):
+                    retry(check, timeout_seconds=60)
+
+            def set_clock(enabled: str) -> None:
+                machine.succeed(as_user(
+                    f"f=$HOME/.config/caelestia/shell.json; ${pkgs.jq}/bin/jq \".background.desktopClock = {{enabled: {enabled}, position: \\\"middle-center\\\"}}\" $f > $f.new && mv $f.new $f"))
+
+            without = middle()
+            set_clock("true")
+            wait_for_clock(without, same=False)
+            machine.screenshot("clock")
+            machine.succeed(as_user("caelestia shell gameMode enable"))
+            wait_for_clock(without, same=True)
+            machine.succeed(as_user("caelestia shell gameMode disable"))
+            wait_for_clock(without, same=False)
+            set_clock("false")
+            wait_for_clock(without, same=True)
+
         with subtest("no line the shell is patched with fails"):
             # The shell is patched (home/caelestia.nix) with lines that name
             # things of its own: game mode's state, the config. A name that
@@ -448,6 +476,7 @@ pkgs.testers.runNixOSTest {
             machine.succeed(as_user("caelestia shell gameMode enable"))
             for name in held:
                 wait_for(name, "false")
+            wait_for("general:col.active_border", before["general:col.active_border"])
             effect("border", "plain")
             for name in held:
                 wait_for(name, "false")

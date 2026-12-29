@@ -609,6 +609,15 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # Game mode's square corners, in the bar, the panels and the settings
+      # window (tests/game-mode-square.nix).
+      game-mode-square = import ./tests/game-mode-square.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+        lowEndShell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).programs.caelestia.package;
+        lowEndHyprland = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).xdg.configFile."caelestia/hypr-user.lua".text;
+      };
+
       # The settings window's Fun page: every switch and drop-down, and
       # what each saves (tests/fun-page.nix).
       fun-page = import ./tests/fun-page.nix {

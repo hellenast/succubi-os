@@ -16,7 +16,7 @@ The shell's settings window has a **Fun** page for the looks that do nothing but
 - **Shell**: how much the panels wobble as they open, a message with the song's name whenever it changes, and the wallpaper on the lock screen in place of a blurred picture of the open windows.
 - A new install has the shell's and the dots' own choices: none of the switches is on, the transition is the crossfade and the panels' stretch is the normal one.
 - The shell's own are saved with its other settings, in `~/.config/caelestia/shell.json`. The windows' are Hyprland's: `succubi-effects` (`home/effects.nix`) keeps them in `~/.local/state/succubios/effects` and has Hyprland read its config again. In a terminal, `succubi-effects get` lists them and `succubi-effects set glow around` changes one.
-- Game mode holds the windows' ones off until it's over ([gaming.md](gaming.md#the-shells-game-mode-homecaelestianix)), so a machine with `lowMemory`, where it's always on, never shows them.
+- Game mode holds all of it off until it's over, and leaves what's picked as it is ([gaming.md](gaming.md#the-shells-game-mode-homecaelestianix)). On a machine with `lowMemory`, where game mode is always on, the page is greyed out in the list and can't be opened.
 
 ## Wallpapers
 

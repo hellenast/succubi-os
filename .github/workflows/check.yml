@@ -486,6 +486,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # Game mode and a low-end PC square every corner the shell draws,
+      # inside the panels too (tests/game-mode-square.nix). Here for the
+      # same reason.
+      - name: Test game mode's square corners
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.game-mode-square
+
       # The install window's switch for a low-end PC
       # (tests/install-window.nix). Here because the window is built on
       # the shell this job has just built.

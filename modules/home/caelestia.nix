@@ -188,10 +188,58 @@ let
 
       void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
           connect(AnimStill::instance(), &AnimStill::changed, this, &AnimDurations::valuesChanged, Qt::UniqueConnection);'
+
+      # The same for the shell's rounded corners, which game mode squares
+      # (home/caelestia-game-mode/SquareShapes.qml): setSquare(true) makes
+      # every rounding read 0, "full" included, which the scale of the
+      # settings leaves alone, and effectiveScale with them.
+      substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.hpp \
+        --replace-fail 'class AppearanceRounding : public settings::ObjectNode {' 'class SquareHold : public QObject {
+          Q_OBJECT
+
+      public:
+          static SquareHold* instance() {
+              static SquareHold self;
+              return &self;
+          }
+
+          bool square = false;
+
+      Q_SIGNALS:
+          void changed();
+      };
+
+      class AppearanceRounding : public settings::ObjectNode {' \
+        --replace-fail '    Q_PROPERTY(int full READ full NOTIFY valuesChanged)' '    Q_PROPERTY(int full READ full NOTIFY valuesChanged)
+          Q_PROPERTY(qreal effectiveScale READ effectiveScale NOTIFY valuesChanged)' \
+        --replace-fail '    void bindTokens(RoundingTokens* tokens);' '    void bindTokens(RoundingTokens* tokens);
+
+          [[nodiscard]] qreal effectiveScale() const;
+          Q_INVOKABLE void setSquare(bool square);'
+      substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.cpp \
+        --replace-fail 'return m_tokens ? m_tokens->full() : 0;' 'return m_tokens && !SquareHold::instance()->square ? m_tokens->full() : 0;' \
+        --replace-fail 'void AppearanceRounding::bindTokens(RoundingTokens* tokens) {' 'qreal AppearanceRounding::effectiveScale() const {
+          return SquareHold::instance()->square ? 0 : m_scale;
+      }
+
+      void AppearanceRounding::setSquare(bool square) {
+          auto* const hold = SquareHold::instance();
+          if (hold->square == square)
+              return;
+          hold->square = square;
+          Q_EMIT hold->changed();
+      }
+
+      void AppearanceRounding::bindTokens(RoundingTokens* tokens) {
+          connect(SquareHold::instance(), &SquareHold::changed, this, &AppearanceRounding::valuesChanged, Qt::UniqueConnection);'
+      sed -i '/^void AppearanceRounding::bindTokens/,/^\/\/ AppearanceSpacing/ s/ \* m_scale)/ * effectiveScale())/' plugin/src/Caelestia/Config/appearanceconfig.cpp
+      [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 8 ] \
+        || { echo "appearanceconfig.cpp: the roundings aren't the eight this patch knows" >&2; exit 1; }
+
       # The ten lengths, each a token times the scale: times the scale
       # in effect.
       sed -i '/^void AnimDurations::bindTokens/,$ s/ \* m_scale)/ * effectiveScale())/' plugin/src/Caelestia/Config/appearanceconfig.cpp
-      [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 10 ] \
+      [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 18 ] \
         || { echo "appearanceconfig.cpp: the animation lengths aren't the ten this patch knows" >&2; exit 1; }
 
       # Two fingers on a touchpad move the shell's lists as far as they
@@ -200,6 +248,57 @@ let
       substituteInPlace plugin/src/Caelestia/CMakeLists.txt \
         --replace-fail '        toaster.cpp' '        toaster.cpp
               touchpadscroll.cpp'
+    '';
+  });
+
+  # The library the shell draws its shapes with (circles, pills, cookies),
+  # with a hold like the plugin's: holdSquare(true) gives every shape
+  # straight corners, whichever it is, and holdSquare(false) gives them
+  # back. All but the arrow, which says what its button does.
+  squareShapes = shapes: shapes.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/qml/MaterialShapeItem.hpp \
+        --replace-fail 'class MaterialShapeItem : public QQuickItem {' 'class SquareShapesHold : public QObject {
+          Q_OBJECT
+
+      public:
+          static SquareShapesHold* instance() {
+              static SquareShapesHold self;
+              return &self;
+          }
+
+          bool square = false;
+
+      signals:
+          void changed();
+      };
+
+      class MaterialShapeItem : public QQuickItem {' \
+        --replace-fail '    Q_INVOKABLE void beginBatchUpdate();' '    Q_INVOKABLE void beginBatchUpdate();
+
+          Q_INVOKABLE void holdSquare(bool square);'
+      substituteInPlace src/qml/MaterialShapeItem.cpp \
+        --replace-fail '    // Initialize with circle shape
+          auto circleShape =
+              MaterialShapes::getShape(MaterialShapes::ShapeType::Circle);' '    connect(SquareShapesHold::instance(), &SquareShapesHold::changed, this,
+              &MaterialShapeItem::rebuildMorph);
+
+          // Initialize with circle shape
+          auto circleShape = getShapeForEnum(Circle);' \
+        --replace-fail 'void MaterialShapeItem::beginBatchUpdate() {' 'void MaterialShapeItem::holdSquare(bool square) {
+          auto* const hold = SquareShapesHold::instance();
+          if (hold->square == square) {
+              return;
+          }
+          hold->square = square;
+          emit hold->changed();
+      }
+
+      void MaterialShapeItem::beginBatchUpdate() {' \
+        --replace-fail 'MaterialShapeItem::getShapeForEnum(Shape shape) const {' 'MaterialShapeItem::getShapeForEnum(Shape shape) const {
+          if (SquareShapesHold::instance()->square && shape != Arrow) {
+              return rectangle().shape().normalized();
+          }'
     '';
   });
 
@@ -365,6 +464,7 @@ in
       # and Back up now buttons. The QML is in ./caelestia-system-health.
       package = (inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.override {
         caelestia-cli = caelestiaCli;
+        m3shapes = squareShapes inputs.caelestia-shell.inputs.m3shapes.packages.${pkgs.stdenv.hostPlatform.system}.default;
       }).overrideAttrs (old: {
         # The plugin with game mode's hold on the animations (stillPlugin,
         # above), in place of the shell's own: among what it's built
@@ -427,7 +527,7 @@ in
           # on applies them again, like its options.
           substituteInPlace daemons/GameMode.qml \
             --replace-fail 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);' 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
-                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 }) hl.config({ decoration = { dim_inactive = false, glow = { enabled = false }, wobble = { enabled = false }, motion_blur = { enabled = false } } })"]);'
+                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 }) hl.config({ decoration = { dim_inactive = false, glow = { enabled = false }, wobble = { enabled = false }, motion_blur = { enabled = false } }, general = { col = { active_border = require(\"variables\").activeWindowBorderColour } } })"]);'
 
           # The frame around the screen loses its rounded corners in game
           # mode (the shell's own, since 2.6.0). Where that frame is square,
@@ -454,6 +554,52 @@ in
           substituteInPlace modules/drawers/ContentWindow.qml \
             --replace-fail 'deformScale: (deformAmount * Config.appearance.deformScale) / 10000' 'deformScale: ${panelsStill} ? 0 : (deformAmount * Config.appearance.deformScale) / 10000'
 
+          # Inside the panels too: game mode has every rounding the shell
+          # takes from its tokens read 0 (stillPlugin, above, and the daemon
+          # that tells it when). What rounds a corner by the scale, or by
+          # half of what it's on, asks for the scale in effect.
+          cp ${./caelestia-game-mode/SquareShapes.qml} daemons/SquareShapes.qml
+          for f in components/controls/{StyledSwitch,ButtonBase,SplitButton}.qml \
+              modules/dashboard/media/CoverVisualiser.qml modules/lock/LockSurface.qml; do
+            sed -i 's/Tokens\.rounding\.scale/Tokens.rounding.effectiveScale/g' $f
+          done
+          substituteInPlace modules/dashboard/dash/Calendar.qml \
+            --replace-fail 'Tokens.rounding.small : height / 2' 'Tokens.rounding.small : height / 2 * Math.min(1, Tokens.rounding.effectiveScale)'
+          substituteInPlace modules/bar/components/workspaces/OccupiedBg.qml \
+            --replace-fail '0, width / 2)' '0, width / 2 * Math.min(1, Tokens.rounding.effectiveScale))'
+          substituteInPlace modules/nexus/pages/network/AllNetworksPage.qml \
+            --replace-fail 'pressedRadius : implicitHeight / 2' 'pressedRadius : implicitHeight / 2 * Math.min(1, Tokens.rounding.effectiveScale)' \
+            --replace-fail 'filterState > 0 ? implicitHeight / 2' 'filterState > 0 ? implicitHeight / 2 * Math.min(1, Tokens.rounding.effectiveScale)'
+          substituteInPlace components/controls/CircularProgress.qml components/controls/StyledTextField.qml \
+            --replace-fail 'capStyle: ShapePath.RoundCap' 'capStyle: root.Tokens.rounding.effectiveScale === 0 ? ShapePath.SquareCap : ShapePath.RoundCap'
+          if grep -rnE 'rounding\.scale|(height|Height|width|Width) / 2;?$' --include='*.qml' components modules services daemons | grep -E 'rounding\.scale|[rR]adius: '; then
+            echo "The lines above still round a corner in game mode." >&2
+            exit 1
+          fi
+
+          # The extras of the settings window's Fun page are off in game
+          # mode: the clock and the music bars on the desktop, a video
+          # wallpaper's motion, the song's name when it changes and the
+          # wallpaper on the lock screen. (Transitions and the panels'
+          # stretch go with the animations, the windows' effects with
+          # Hyprland's.) The settings are left as they are.
+          substituteInPlace modules/background/Background.qml \
+            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
+          import Caelestia.State as CState' \
+            --replace-fail 'active: Config.background.desktopClock.enabled' 'active: Config.background.desktopClock.enabled && !CState.RuntimeState.gameMode'
+          substituteInPlace modules/background/Visualiser.qml \
+            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
+          import Caelestia.State as CState' \
+            --replace-fail 'shouldBeActive: Config.background.visualiser.enabled &&' 'shouldBeActive: !CState.RuntimeState.gameMode && Config.background.visualiser.enabled &&'
+          substituteInPlace components/widgets/WallpaperImpl.qml \
+            --replace-fail 'playing: PersistentState.wallpaperPlaying && root.playing' 'playing: PersistentState.wallpaperPlaying && root.playing && !RuntimeState.gameMode'
+          substituteInPlace services/Players.qml \
+            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
+          import Caelestia.State as CState' \
+            --replace-fail 'if (!GlobalConfig.utilities.toasts.nowPlaying)' 'if (!GlobalConfig.utilities.toasts.nowPlaying || CState.RuntimeState.gameMode)'
+          substituteInPlace modules/lock/LockSurface.qml \
+            --replace-fail 'Config.lock.useWallpaper ? wallpaperBackground' 'Config.lock.useWallpaper && !RuntimeState.gameMode ? wallpaperBackground'
+
           # Game mode turns Hyprland's animations off; this does the same
           # for the shell's own, all of them: every length the shell takes
           # from its tokens reads 0 while it's on (stillPlugin, above, and
@@ -465,7 +611,8 @@ in
           cp ${./caelestia-game-mode/StillAnims.qml} daemons/StillAnims.qml
           substituteInPlace shell.qml \
             --replace-fail '    GameMode {}' '    GameMode {}
-              StillAnims {}'
+              StillAnims {}
+              SquareShapes {}'
           for f in components/controls/CircularIndicator.qml components/widgets/WallpaperImpl.qml \
               modules/bar/components/workspaces/Workspace.qml modules/lock/center/InputField.qml; do
             substituteInPlace $f \
@@ -833,9 +980,21 @@ in
                   {
                       label: "Fun",
                       icon: "celebration",
-                      description: "Clock, music bars, glow, transitions",
+                      description: "${if lowMemory then "Not on a low-end PC" else "Clock, music bars, glow, transitions"}",
+                      disabled: ${lib.boolToString lowMemory},
                       category: "shell"
                   },'
+          # A page can be there and closed: Fun is on a low-end PC, where
+          # game mode, always on, holds all of it off.
+          substituteInPlace modules/nexus/navpane/NavLocations.qml \
+            --replace-fail '                Layout.fillWidth: true
+                          Layout.topMargin: index !== 0' '                opacity: modelData.disabled ? 0.45 : 1
+
+                          Layout.fillWidth: true
+                          Layout.topMargin: index !== 0' \
+            --replace-fail 'id: stateLayer' 'id: stateLayer
+
+                              disabled: item.modelData.disabled ?? false'
           substituteInPlace modules/nexus/PageCompRegistry.qml \
             --replace-fail '        // Shell' '        // Shell
                   Component {
