@@ -566,6 +566,22 @@ in
                       }
                   },'
 
+          # Nor Wallpaper & style's Colours button, whose page is one more of
+          # those. The page itself stays, with nothing that opens it.
+          substituteInPlace modules/nexus/pages/WallpaperAndStyle.qml \
+            --replace-fail '            IconTextButton {
+                          icon: "palette"
+                          text: Tr.tr("Colours")
+                          font: Tokens.font.body.large
+                          isRound: true
+                          shapeMorph: true
+                          type: IconTextButton.Tonal
+                          horizontalPadding: Tokens.padding.extraLarge
+                          verticalPadding: Tokens.padding.medium
+                          onClicked: root.nState.openSubPage(3) // Colours page
+                      }
+          ' ""
+
           # No fade-out for an item a list drops, in the launcher's results
           # and the lock screen's notifications. With one, a list that
           # changed again while an item was still fading (typing on, a

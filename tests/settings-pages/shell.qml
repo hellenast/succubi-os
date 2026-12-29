@@ -111,6 +111,13 @@ ShellRoot {
                 shell.expect("what Modules opens", shell.listed("Modules"), "1: Modules");
                 shell.expect("what Updates opens", shell.listed("Updates"), "2: Updates");
                 shell.expect("as many names as pages", PageRegistry.pages.length, PageCompRegistry.pageComps.length);
+                // Wallpaper & style has no button to a page that says it's
+                // under construction.
+                const style = wallpaperAndStyle.createObject(holder);
+                const has = name => !!shell.find(style, item => item.text === name && typeof item.clicked === "function");
+                shell.expect("the Wallpapers button", has("Wallpapers"), true);
+                shell.expect("the Colours button", has("Colours"), false);
+                style.destroy();
                 shell.expect("steam", shell.state(modules, "gaming/steam"), "on");
                 shell.expect("vr", shell.state(modules, "gaming/vr"), "on");
                 shell.expect("the secrets, on a computer with no age key", shell.state(modules, "system/secrets"), `off, disabled, "Can't be switched on: this computer has no age key (/var/lib/sops-nix/key.txt)"`);
@@ -294,6 +301,16 @@ ShellRoot {
             }
             if (shell.problems.length > 0 || ++shell.at === shell.steps.length)
                 shell.end();
+        }
+    }
+
+    Component {
+        id: wallpaperAndStyle
+
+        WallpaperAndStyle {
+            nState: NexusState {
+                screen: Quickshell.screens[0]
+            }
         }
     }
 
