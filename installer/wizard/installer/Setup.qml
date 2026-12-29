@@ -408,7 +408,7 @@ Singleton {
             root.newMachine = found.hosts.length === 0;
             root.pickHost(found.suggestedHost);
             const free = found.disks.filter(d => !d.holdsConfig && !d.removable);
-            root.disk = free.length === 1 ? free[0].device : "";
+            root.disk = free.length === 1 && free[0].health !== "no answer" ? free[0].device : "";
             root.phase = "questions";
         }
     }

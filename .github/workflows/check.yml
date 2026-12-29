@@ -486,6 +486,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # A drive that doesn't answer doesn't hold up the installer
+      # (tests/fresh-install-stuck-drive.nix). Here because this job can
+      # start a VM.
+      - name: Test the installer with a drive that doesn't answer
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.fresh-install-stuck-drive
+
       # With Beeper running and its switch on, no doubles from the apps
       # whose messages it has (tests/beeper-notifications.nix). Here for
       # the same reason.

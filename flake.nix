@@ -609,6 +609,13 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # A drive that doesn't answer doesn't hold up the installer
+      # (tests/fresh-install-stuck-drive.nix).
+      fresh-install-stuck-drive = import ./tests/fresh-install-stuck-drive.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        freshInstall = inputs.self.packages.${system}.fresh-install;
+      };
+
       # The switch for no doubles of what Beeper notifies
       # (tests/beeper-notifications.nix).
       beeper-notifications = import ./tests/beeper-notifications.nix {

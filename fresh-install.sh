@@ -483,11 +483,25 @@ disk_id() {
     printf '%s\n' "${best:-$disk}"
 }
 
-# "passed", "FAILED", or nothing when SMART can't tell (USB bridges, VMs).
+# "passed", "FAILED", "no answer" when the disk doesn't (now, or as its
+# files were searched), or nothing when SMART can't tell (USB bridges, VMs).
 disk_health() {
-    local out
+    local out start=$SECONDS file=$WORK/smart.${1##*/}
+    if [[ " ${UNANSWERING[*]} " == *" $1 "* ]]; then
+        echo "no answer"
+        return 0
+    fi
     if ((EUID != 0)) || ! command -v smartctl >/dev/null; then return 0; fi
-    out=$(smartctl -H "$1" 2>/dev/null) || true
+    in_background "$file" smartctl -H "$1"
+    while running "$BACKGROUND"; do
+        if ((SECONDS - start >= 20)); then
+            stop_background "$BACKGROUND" || true
+            echo "no answer"
+            return 0
+        fi
+        sleep 0.1
+    done
+    out=$(cat "$file")
     if grep -qE 'PASSED|Health Status: OK' <<<"$out"; then
         echo passed
     elif grep -q 'FAILED' <<<"$out"; then
@@ -783,6 +797,16 @@ OLD_COPIES=()    # where: copies of the OS itself, which aren't configs
 KEY_FILES=()     # "file<SEP>where": files holding an age private key
 PERSONAL_DIRS=() # personal-secrets/ folders (find_personal_secrets)
 SCAN_MOUNTS=() # mount points this script created
+
+# found LIST VALUE — adds VALUE to one of the lists above, and to the file
+# FINDS where a drive is searched in the background (scan_devices).
+FINDS=''
+found() {
+    local -n into=$1
+    into+=("$2")
+    if [[ -n $FINDS ]]; then printf '%s %s\0' "$1" "$2" >>"$FINDS"; fi
+}
+
 MOUNTED_AT=''
 
 # Mounts a filesystem read-only under SCAN_ROOT; sets MOUNTED_AT.
@@ -793,7 +817,7 @@ mount_readonly() {
     MOUNTED_AT=$SCAN_ROOT/${dev##*/}
     mkdir -p "$MOUNTED_AT"
     if mount -o "$options" "$dev" "$MOUNTED_AT" 2>/dev/null || mount_through_disk "$dev" "$options"; then
-        SCAN_MOUNTS+=("$MOUNTED_AT")
+        found SCAN_MOUNTS "$MOUNTED_AT"
         return 0
     fi
     rmdir "$MOUNTED_AT" 2>/dev/null || true
@@ -815,14 +839,20 @@ mount_through_disk() {
     mount -o "$options,loop,offset=$((start * 512)),sizelimit=$((size * 512))" "/dev/$disk" "$MOUNTED_AT" 2>/dev/null
 }
 
+# In the background and not for long: unmounting waits for what's still
+# being read, which on a disk that doesn't answer is for good.
 unmount_scans() {
-    local mountpoint
+    local mountpoint start
     for mountpoint in "${SCAN_MOUNTS[@]}"; do
-        umount "$mountpoint" 2>/dev/null || umount -l "$mountpoint" 2>/dev/null || true
+        in_background /dev/null unmount_one "$mountpoint"
+        start=$SECONDS
+        while running "$BACKGROUND" && ((SECONDS - start < 8)); do sleep 0.1; done
         rmdir "$mountpoint" 2>/dev/null || true
     done
     SCAN_MOUNTS=()
 }
+
+unmount_one() { umount "$1" 2>/dev/null || umount -l "$1" 2>/dev/null || true; }
 
 add_candidate() {
     local dir candidate
@@ -830,7 +860,7 @@ add_candidate() {
     for candidate in "${CANDIDATES[@]}"; do
         if [[ ${candidate%%"$SEP"*} == "$dir" ]]; then return 0; fi
     done
-    CANDIDATES+=("$dir$SEP$2")
+    found CANDIDATES "$dir$SEP$2"
 }
 
 # located PATH DIR WHERE — how to show PATH: on a scanned filesystem
@@ -870,24 +900,93 @@ search_dir() {
         elif [[ -f $repo/fresh-install.sh && -f $repo/modules/default.nix && -d $repo/hosts ]]; then
             # The OS itself, not a config repo: said, not used
             # (find_repo).
-            OLD_COPIES+=("$(located "$repo" "$dir" "$where")")
+            found OLD_COPIES "$(located "$repo" "$dir" "$where")"
         fi
     done < <(find "$dir" -maxdepth 4 "${prune[@]}" -name flake.nix -type f -print0 2>/dev/null)
     while IFS= read -r -d '' file; do
-        PERSONAL_DIRS+=("$file")
+        found PERSONAL_DIRS "$file"
     done < <(find "$dir" -maxdepth 4 "${prune[@]}" -name personal-secrets -type d -print0 2>/dev/null)
     while IFS= read -r -d '' file; do
         if grep -qE '^AGE-SECRET-KEY-(PQ-)?1' <(key_text "$file" 2>/dev/null) 2>/dev/null; then
-            KEY_FILES+=("$file$SEP$(located "$file" "$dir" "$where")")
+            found KEY_FILES "$file$SEP$(located "$file" "$dir" "$where")"
         fi
     done < <(find "$dir" -maxdepth 5 "${prune[@]}" -type f -size -32k \( -iname '*key*' -o -iname '*.age' -o -iname '*.txt' \) -print0 2>/dev/null)
 }
 
+# search_drive DEV FSTYPE MOUNTPOINT WHERE — searches one filesystem, where
+# it's mounted already or mounted read-only for it.
+search_drive() {
+    local dev=$1 fstype=$2 mountpoint=$3 where=$4
+    if [[ -n $mountpoint ]]; then
+        info "Searching $where (mounted at $mountpoint)"
+        search_dir "$mountpoint" "$where"
+    elif mount_readonly "$dev" "$fstype"; then
+        info "Searching $where ($fstype)"
+        search_dir "$MOUNTED_AT" "$where"
+    else
+        info "Skipped $where: couldn't mount its $fstype filesystem."
+    fi
+}
+
+# running PGID — any process of that group is still there.
+running() { kill -0 -- "-$1" 2>/dev/null; }
+
+# in_background OUT COMMAND... — COMMAND in a process group of its own,
+# BACKGROUND, printing to the file OUT. It keeps nothing of this script's
+# open: a process that waits for a disk that doesn't answer can't even be
+# killed, and whoever reads what this script prints (the install window)
+# would wait for it too.
+BACKGROUND=''
+in_background() {
+    local out=$1
+    shift
+    set -m
+    ("$@") >"$out" 2>&1 </dev/null 3>&- &
+    BACKGROUND=$!
+    disown "$BACKGROUND" 2>/dev/null || true
+    set +m
+}
+
+# stop_background PGID — ends it; false when it can't be: it waits for a
+# disk that doesn't answer.
+stop_background() {
+    local start=$SECONDS
+    kill -KILL -- "-$1" 2>/dev/null || true
+    while running "$1"; do
+        if ((SECONDS - start >= 3)); then return 1; fi
+        sleep 0.1
+    done
+}
+
+# How long the drives get, all of them together, and the disks that let
+# it pass with something still being read from them.
+SCAN_LIMIT=${SCAN_LIMIT:-45}
+UNANSWERING=()
+
+# reads_done DISK — how many reads the disk has finished, in READS (nothing
+# where the kernel doesn't say).
+READS=''
+reads_done() {
+    READS=''
+    { read -r READS _ <"/sys/class/block/${1##*/}/stat"; } 2>/dev/null || true
+}
+
 # scan_devices usb|other — searches every filesystem on USB/removable
-# drives, or on all the others.
+# drives, or on all the others. All at once and each on its own, so that
+# however many there are, a slow one doesn't hold up the rest and one that
+# doesn't answer (a failing disk) is left out, and said.
 scan_devices() {
-    local want=$1 dev fstype tran hotplug rm label mountpoint removable where disk
-    while IFS=$SEP read -r -u 3 dev fstype tran hotplug rm label mountpoint; do
+    local want=$1 row dev fstype tran hotplug rm label mountpoint removable where disk i start now told=0 answered kind value
+    local dir=$WORK/scan
+    local -a rows=() pids=() wheres=() disks=() left=()
+    # Per disk: its reads when last looked, and when that last changed. One
+    # that's only slow finishes some all the time.
+    local -A reads=() moved=()
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    mapfile -t rows < <(lsblk_rows -n -o NAME,FSTYPE,TRAN,HOTPLUG,RM,LABEL,MOUNTPOINT)
+    for row in "${rows[@]}"; do
+        IFS=$SEP read -r dev fstype tran hotplug rm label mountpoint <<<"$row"
         # Discs only when labelled NIXCFG: the one prepare-usb.sh --vm (or
         # prepare-usb.ps1 -VM) makes for a virtual machine, next to the
         # installer's own.
@@ -911,17 +1010,60 @@ scan_devices() {
             # Already mounted. On internal drives, only where people mount
             # things by hand, not the running system's own filesystems.
             if [[ $removable == 0 && ! $mountpoint =~ ^(/mnt|/media|/run/media)(/|$) ]]; then continue; fi
-            info "Searching $where (mounted at $mountpoint)"
-            search_dir "$mountpoint" "$where"
-        elif ((EUID == 0)); then
-            if mount_readonly "$dev" "$fstype"; then
-                info "Searching $where ($fstype)"
-                search_dir "$MOUNTED_AT" "$where"
+        elif ((EUID != 0)); then
+            continue
+        fi
+        i=${#pids[@]}
+        : >"$dir/$i.finds"
+        FINDS=$dir/$i.finds in_background "$dir/$i.log" search_drive "$dev" "$fstype" "$mountpoint" "$where"
+        pids+=("$BACKGROUND") wheres+=("$where") disks+=("${disk:-$dev}")
+    done
+
+    start=$SECONDS
+    while true; do
+        left=()
+        for i in "${!pids[@]}"; do
+            if ! running "${pids[i]}"; then continue; fi
+            left+=("$i")
+            disk=${disks[i]}
+            reads_done "$disk"
+            if [[ -z $READS || $READS != "${reads[$disk]-}" ]]; then reads[$disk]=$READS moved[$disk]=$SECONDS; fi
+        done
+        if ((${#left[@]} == 0 || SECONDS - start >= SCAN_LIMIT)); then break; fi
+        if ((!told && SECONDS - start >= 8)); then
+            told=1
+            for i in "${left[@]}"; do info "Still reading ${wheres[i]}"; done
+        fi
+        sleep 0.1
+    done
+
+    now=$SECONDS
+    for i in "${!pids[@]}"; do
+        cat "$dir/$i.log"
+        answered=1
+        if [[ " ${left[*]} " == *" $i "* ]]; then
+            # The reads as they were before any was called off, which can
+            # count as done.
+            if stop_background "${pids[i]}" && ((now - ${moved[${disks[i]}]} < (SCAN_LIMIT < 16 ? SCAN_LIMIT / 2 : 8))); then
+                warn "${wheres[i]} is slow: only what $SCAN_LIMIT seconds were enough for was searched."
             else
-                info "Skipped $where: couldn't mount its $fstype filesystem."
+                warn "${wheres[i]} doesn't answer, so it's left out. The disk ${disks[i]} may be failing."
+                UNANSWERING+=("${disks[i]}")
+                answered=0
             fi
         fi
-    done 3< <(lsblk_rows -n -o NAME,FSTYPE,TRAN,HOTPLUG,RM,LABEL,MOUNTPOINT)
+        while IFS= read -r -d '' value; do
+            kind=${value%% *} value=${value#* }
+            if [[ $kind == SCAN_MOUNTS && $answered == 0 ]]; then
+                # Off the list of folders, and nobody waits for it.
+                in_background /dev/null unmount_one "$value"
+            elif [[ $kind == CANDIDATES && $answered == 1 ]]; then
+                add_candidate "${value%%"$SEP"*}" "${value#*"$SEP"}"
+            elif [[ $answered == 1 ]]; then
+                found "$kind" "$value"
+            fi
+        done <"$dir/$i.finds"
+    done
 }
 
 # git, from the ISO if it has one, else fetched for the occasion (which
@@ -2083,8 +2225,12 @@ choose_disk() {
             fi
         fi
         DISK_HEALTH=$(disk_health "$DISK")
-        if [[ $DISK_HEALTH == FAILED ]]; then
-            warn "SMART says $DISK is failing."
+        if [[ $DISK_HEALTH == FAILED || $DISK_HEALTH == "no answer" ]]; then
+            if [[ $DISK_HEALTH == FAILED ]]; then
+                warn "SMART says $DISK is failing."
+            else
+                warn "$DISK didn't answer when it was read: it may be failing."
+            fi
             if ! Q=failingDisk confirm "Install on it anyway?" n; then
                 ((!UNATTENDED)) || die "The answers file doesn't allow a failing disk (its \"failingDisk\")."
                 continue

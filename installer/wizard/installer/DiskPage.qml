@@ -28,6 +28,8 @@ Page {
                 const notes = [];
                 if (modelData.health === "FAILED")
                     notes.push("The disk reports that it's failing (SMART): what's put on it may be lost.");
+                if (modelData.health === "no answer")
+                    notes.push("The disk didn't answer when it was read: it may be failing, and what's put on it may be lost.");
                 if (modelData.bytes < 64 * 1024 ** 3)
                     notes.push("Under 64 GB: the system alone takes tens of GB.");
                 if (modelData.removable)

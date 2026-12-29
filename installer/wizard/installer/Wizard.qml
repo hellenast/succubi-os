@@ -273,6 +273,15 @@ Item {
                     color: Colours.palette.m3onSurfaceVariant
                     text: "Its hardware and disks, and what there is to install. Nothing is changed."
                 }
+
+                // What it's at: with a drive that takes its time, that's
+                // a minute or so.
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    color: Colours.palette.m3outline
+                    text: Setup.lastLine.replace(/^==> /, "")
+                    font: Tokens.font.label.medium
+                }
             }
         }
     }

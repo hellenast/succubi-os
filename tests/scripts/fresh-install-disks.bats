@@ -350,6 +350,43 @@ origin() {
     [ -z "$(calls '^mount')" ]
 }
 
+# waiting_on NAME: `find` never gets anywhere on the drive NAME.
+# shellcheck disable=SC2016 # run by the installer's copy
+waiting_on='find() { if [[ $1 == */sdb1 ]]; then tail -f /dev/null; else command find "$@"; fi; }'
+
+@test "scan_devices: a drive that takes too long is stopped, and the others are searched all the same" {
+    repo "$T/devices/sdc1/succubi-os"
+    disk /dev/sdb disk '' 8G 1 '' usb 1 1 '' '' '' ''
+    disk /dev/sdb1 part /dev/sdb 8G 1 '' '' '' '' ntfs 'SLOW' '' ''
+    disk /dev/sdc disk '' 8G 1 '' usb 1 1 '' '' '' ''
+    disk /dev/sdc1 part /dev/sdc 8G 1 '' '' '' '' vfat 'GOOD' '' ''
+    SCAN_LIMIT=2 sys "$waiting_on"'; SCAN_ROOT=$T/scan; scan_devices usb
+        echo "found=${CANDIDATES[*]//$SEP/ | } unanswering=${UNANSWERING[*]} mounts=${#SCAN_MOUNTS[@]}"'
+    [ "$status" -eq 0 ]
+    [[ $output == *'/dev/sdb1 "SLOW" is slow: only what 2 seconds were enough for was searched.'* ]]
+    [[ $output == *"found=$T/scan/sdc1/succubi-os | /dev/sdc1 \"GOOD\" → /succubi-os unanswering= mounts=2" ]]
+}
+
+@test "scan_devices: a drive that doesn't answer is left out, and its disk marked" {
+    repo "$T/devices/sdc1/succubi-os"
+    disk /dev/sdb disk '' 8G 1 '' usb 1 1 '' '' '' ''
+    disk /dev/sdb1 part /dev/sdb 8G 1 '' '' '' '' ntfs 'BAD' '' ''
+    disk /dev/sdc disk '' 8G 1 '' usb 1 1 '' '' '' ''
+    disk /dev/sdc1 part /dev/sdc 8G 1 '' '' '' '' vfat 'GOOD' '' ''
+    # It finishes no reads. (A read that really never ends takes a real
+    # disk: tests/fresh-install-stuck-drive.nix.)
+    mkdir -p "$ROOTFS/sys/class/block/sdb"
+    echo '     120        0     960 12 0 0 0 0 1 12 12' >"$ROOTFS/sys/class/block/sdb/stat"
+    SCAN_LIMIT=4 sys "$waiting_on"'; SCAN_ROOT=$T/scan
+        scan_devices usb
+        echo "found=${#CANDIDATES[@]} unanswering=${UNANSWERING[*]} mounts=${#SCAN_MOUNTS[@]}"
+        echo "[$(disk_health /dev/sdb)]"'
+    [ "$status" -eq 0 ]
+    [[ $output == *"/dev/sdb1 \"BAD\" doesn't answer, so it's left out. The disk /dev/sdb may be failing."* ]]
+    [[ $output == *$'found=1 unanswering=/dev/sdb mounts=1\n[no answer]' ]]
+    [ -z "$(calls '^smartctl')" ]
+}
+
 # --- git, and the copies found ------------------------------------------------
 
 @test "run_git: the ISO's git, or one fetched for the occasion" {
