@@ -609,6 +609,13 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # The switch for no doubles of what Beeper notifies
+      # (tests/beeper-notifications.nix).
+      beeper-notifications = import ./tests/beeper-notifications.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # The Fun page's extras, off in game mode and closed on a low-end PC
       # (tests/game-mode-extras.nix).
       game-mode-extras = import ./tests/game-mode-extras.nix {

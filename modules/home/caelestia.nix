@@ -170,6 +170,12 @@ let
         --replace-fail 'CONFIG_PROPERTY(QStringList, terminal, { u"foot"_s })' 'CONFIG_PROPERTY(QStringList, terminal, { u"kitty"_s })' \
         --replace-fail 'CONFIG_PROPERTY(QStringList, playback, { u"mpv"_s })' 'CONFIG_PROPERTY(QStringList, playback, { u"xdg-open"_s })'
 
+      # A setting of our own: the Notifications page's "Messages only from
+      # Beeper" (home/caelestia-beeper).
+      substituteInPlace plugin/src/Caelestia/Config/notifsconfig.hpp \
+        --replace-fail '    CONFIG_GLOBAL_PROPERTY(bool, actionOnClick, false)' '    CONFIG_GLOBAL_PROPERTY(bool, actionOnClick, false)
+          CONFIG_GLOBAL_PROPERTY(bool, beeperOnly, false)'
+
       substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.hpp \
         --replace-fail 'class AnimDurations : public settings::ObjectNode {' 'class AnimStill : public QObject {
           Q_OBJECT
@@ -474,6 +480,27 @@ in
           # mode and with lowMemory.
           substituteInPlace modules/drawers/ContentWindow.qml \
             --replace-fail 'deformScale: (deformAmount * Config.appearance.deformScale) / 10000' 'deformScale: ${panelsStill} ? 0 : (deformAmount * Config.appearance.deformScale) / 10000'
+
+          # Beeper has the messages of WhatsApp, Discord and Signal too:
+          # with the apps of those open as well, each was notified twice.
+          # A switch, off to start with (a Beeper with no Discord in it
+          # would leave Discord's unsaid), drops theirs while Beeper runs.
+          cp ${./caelestia-beeper/SuccubiMessages.qml} services/SuccubiMessages.qml
+          substituteInPlace services/Notifs.qml \
+            --replace-fail 'onNotification: notif => {' 'onNotification: notif => {
+                      if (SuccubiMessages.isDouble(notif))
+                          return;'
+          substituteInPlace modules/nexus/pages/services/NotificationsPage.qml \
+            --replace-fail '        StepperRow {
+                      label: Tr.tr("Default timeout")' '        ToggleRow {
+                      text: "Messages only from Beeper"
+                      subtext: "While it runs, nothing from Vesktop, Discord, ZapZap or Signal"
+                      checked: GlobalConfig.notifs.beeperOnly
+                      onToggled: GlobalConfig.notifs.beeperOnly = checked
+                  }
+
+                  StepperRow {
+                      label: Tr.tr("Default timeout")'
 
           # The extras of the settings window's Fun page are off in game
           # mode: the clock and the music bars on the desktop, a video

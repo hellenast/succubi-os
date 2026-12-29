@@ -486,6 +486,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # With Beeper running and its switch on, no doubles from the apps
+      # whose messages it has (tests/beeper-notifications.nix). Here for
+      # the same reason.
+      - name: Test the switch for messages only from Beeper
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.beeper-notifications
+
       # Game mode and a low-end PC hold off the Fun page's extras
       # (tests/game-mode-extras.nix). Here for the same reason.
       - name: Test that game mode holds off the extras
