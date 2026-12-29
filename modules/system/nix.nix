@@ -8,6 +8,9 @@ let
   # Sets $repo, this repo's folder, and $where, as messages name it.
   repoDir = import ./repo-dir.nix;
 
+  # `os_update REPO`: the newest SuccubiOS in REPO's flake.lock.
+  osUpdate = import ./os-update.nix;
+
   # What a config repo brings onto the machine after every deploy, if
   # anything (options.succubios.sync, below).
   inherit (config.succubios) sync;
@@ -934,6 +937,8 @@ let
         echo "$out"
       fi
 
+      ${osUpdate}
+
       # A config repo's machine gets the latest SuccubiOS too: the input
       # in its flake.lock moves to GitHub's newest commit, and the lock is
       # committed, so the system that's built names a commit and the repo
@@ -953,7 +958,7 @@ let
             echo "$out"
           fi
         else
-          if ! out=$(nix flake update succubi-os --flake "$repo" 2>&1); then
+          if ! out=$(os_update "$repo" 2>&1); then
             echo "$out"
             fail "Deploy: couldn't get the latest SuccubiOS" "$out"
           fi

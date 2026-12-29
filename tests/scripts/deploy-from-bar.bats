@@ -238,6 +238,57 @@ notify -a SuccubiOS -i succubus Deployed This machine runs the latest ~/.succubi
     grep -q "SuccubiOS: ${old:0:7} to 0123456." "$LOG/journal"
 }
 
+# follows ADDRESS: the config repo's flake.nix names it, and GitHub, as git
+# sees it, is $T/origin, with a dev branch one commit ahead of main.
+follows() {
+    echo "{ inputs.succubi-os.url = \"$1\"; }" >"$config/flake.nix"
+    git -C "$config" commit --quiet -am "follows $1"
+    git clone --quiet "$T/origin" "$T/os"
+    git -C "$T/os" checkout --quiet -b dev
+    commit "$T/os" "new on dev"
+    git -C "$T/os" push --quiet origin dev
+    git config --global "url.$T/origin.insteadOf" https://github.com/hellenast/succubi-os
+}
+
+# GitHub's API stops answering an address that asked it too often, and Nix
+# then keeps the commit it had and calls that a success. A deploy said
+# "Deployed" that way and had built the old system again.
+@test "deploy-from-bar: the newest commit is git's to say, and Nix is given it by name" {
+    local address branch
+    for address in github:hellenast/succubi-os/dev github:hellenast/succubi-os github:hellenast/succubi-os/main; do
+        case $address in */dev) branch=dev ;; *) branch=main ;; esac
+        rm -rf "$HOME/.succubi-os" "$T/os" "$LOG/order"
+        git -C "$T/origin" branch --quiet -D dev 2>/dev/null || true
+        config_repo
+        follows "$address"
+        nix_updates
+        run nobody "$bar"
+        [ "$status" -eq 0 ]
+        [ "$(sed -n 1p "$LOG/order")" = "nix flake update succubi-os --override-input succubi-os github:hellenast/succubi-os/$(git -C "$T/origin" rev-parse "$branch") --flake $config" ]
+    done
+}
+
+@test "deploy-from-bar: GitHub out of git's reach stops before the deploy, and says so" {
+    config_repo
+    follows github:hellenast/succubi-os/dev
+    git config --global --unset-all "url.$T/origin.insteadOf"
+    git config --global "url.$T/nowhere.insteadOf" https://github.com/hellenast/succubi-os
+    nix_updates
+    run "$bar"
+    [ "$status" -eq 1 ]
+    [[ $(order) != *"nix flake update"* && $(order) != *"deploy switch"* ]]
+    [[ $(order) == *"Deploy: couldn't get the latest SuccubiOS"* ]]
+}
+
+@test "deploy-from-bar: a SuccubiOS pinned to a commit, or somebody's own, is left to Nix" {
+    config_repo
+    follows github:hellenast/succubi-os/0123456789abcdef0123456789abcdef01234567
+    nix_updates
+    run "$bar"
+    [ "$status" -eq 0 ]
+    [ "$(sed -n 1p "$LOG/order")" = "nix flake update succubi-os --flake $config" ]
+}
+
 @test "deploy-from-bar: a config repo already on the latest SuccubiOS commits nothing" {
     config_repo
     nix_updates

@@ -376,20 +376,16 @@ let
       # (osCheckout, variables.nix): no channel then.
       checkout="${checkout}"
 
-      # The address the config repo's flake.nix has for SuccubiOS. Nothing
-      # for the OS's own repo, or where it's written some other way.
-      os_url() {
-        if [ -f "$repo/flake.nix" ]; then
-          sed -nE '/^[^#]*succubi-os\.url[[:space:]]*=[[:space:]]*"/{s/^[^"]*"([^"]*)".*/\1/p;q}' "$repo/flake.nix"
-        fi
-      }
+      # os_url and os_update: the address the config repo's flake.nix has
+      # for SuccubiOS, and its newest commit in flake.lock.
+      ${import ./os-update.nix}
 
       # Which channel that is: stable, unstable, "other" (another branch, a
       # commit, somebody's own copy), "checkout", or nothing where there's
       # no such thing.
       channel() {
         local url
-        url=$(os_url)
+        url=$(os_url "$repo")
         if [ -z "$url" ]; then return 0; fi
         if [ -n "$checkout" ] && [ -e "$checkout/.git" ]; then
           echo checkout
@@ -420,7 +416,7 @@ let
             ;;
           "") die "$where has no flake.nix that names a SuccubiOS to follow." ;;
           checkout) die "this machine is built from the SuccubiOS in $checkout, which follows no channel." ;;
-          other) die "$where/flake.nix names a SuccubiOS of its own, $(os_url); change it there." ;;
+          other) die "$where/flake.nix names a SuccubiOS of its own, $(os_url "$repo"); change it there." ;;
         esac
         # A deploy moves the lock too.
         if [ -e "$lock" ] && ! flock -n "$lock" true; then die "a deploy is running; try again when it's done."; fi
@@ -428,7 +424,7 @@ let
         kept=$(mktemp -d)
         cp "$repo/flake.nix" "$repo/flake.lock" "$kept"
         sed -E 's|^([^#]*succubi-os\.url[[:space:]]*=[[:space:]]*")[^"]*"|\1'"$url"'"|' "$kept/flake.nix" >"$repo/flake.nix"
-        if ! said=$(nix flake update succubi-os --flake "$repo" 2>&1 </dev/null); then
+        if ! said=$(os_update "$repo" 2>&1 </dev/null); then
           cat "$kept/flake.nix" >"$repo/flake.nix"
           cat "$kept/flake.lock" >"$repo/flake.lock"
           rm -rf "$kept"

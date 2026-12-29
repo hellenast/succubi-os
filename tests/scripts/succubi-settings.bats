@@ -611,6 +611,15 @@ Username    maria" ]
 # its lock as the real one does: the branch flake.nix names, at a commit
 # of that branch's.
 channel_repo() {
+    # GitHub, as git sees it: a commit on main and another one on dev.
+    if [ ! -e "$T/os" ]; then
+        git init --quiet --initial-branch=main "$T/os"
+        commit "$T/os" "stable"
+        git -C "$T/os" checkout --quiet -b dev
+        commit "$T/os" "unstable"
+        git -C "$T/os" checkout --quiet main
+        git config --global "url.$T/os.insteadOf" https://github.com/hellenast/succubi-os
+    fi
     cat >"$repo/flake.nix" <<NIX
 {
   # inputs.succubi-os.url = "github:somebody/else"; is only a comment.
@@ -623,7 +632,7 @@ NIX
     config_repo
     stub nix '
         echo "nix $*" >>"$LOG/nix"
-        if [ -e "$LOG/offline" ]; then echo garbage >"$4/flake.lock"; echo "error: unable to download" >&2; exit 1; fi
+        if [ -e "$LOG/offline" ]; then echo garbage >"${@: -1}/flake.lock"; echo "error: unable to download" >&2; exit 1; fi
         ref=$(sed -nE "s|^    succubi-os.url = \"github:hellenast/succubi-os/?([^\"]*)\".*|\1|p" "${@: -1}/flake.nix")
         jq -n --arg ref "$ref" "{nodes: {\"succubi-os\": {locked: {rev: \"new-\(\$ref)\"}, original: {ref: \$ref}}}}" >"${@: -1}/flake.lock"'
 }
@@ -637,7 +646,7 @@ NIX
     run "$settings" channel unstable
     [ "$status" -eq 0 ]
     [ "$output" = "Saved for every machine in this repo (~/succubi-os/flake.nix). Run \`deploy\` to apply it." ]
-    [ "$(cat "$LOG/nix")" = "nix flake update succubi-os --flake $repo" ]
+    [ "$(cat "$LOG/nix")" = "nix flake update succubi-os --override-input succubi-os github:hellenast/succubi-os/$(git -C "$T/os" rev-parse dev) --flake $repo" ]
     # That one address, and nothing else in the file.
     [ "$(diff "$T/flake.before" "$repo/flake.nix" | grep '^>')" = '>     succubi-os.url = "github:hellenast/succubi-os/dev"; # the OS' ]
     [ "$(diff "$T/flake.before" "$repo/flake.nix" | grep -c '^[<>]')" -eq 2 ]
