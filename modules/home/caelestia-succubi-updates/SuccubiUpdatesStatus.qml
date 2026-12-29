@@ -84,7 +84,7 @@ Item {
             y: icon.y - height / 3
             width: Math.max(height, label.implicitWidth + 6)
             height: label.implicitHeight + 1
-            radius: Math.min(height / 2, Tokens.rounding.full)
+            radius: height / 2
             color: Colours.palette.m3primary
 
             Behavior on opacity {
@@ -119,7 +119,7 @@ Item {
             scale: SuccubiUpdates.dirty ? 1 : 0.5
             width: 6
             height: 6
-            radius: Math.min(3, Tokens.rounding.full)
+            radius: 3
             x: icon.x - width / 3
             y: icon.y + icon.height - height * 2 / 3
             color: Colours.palette.m3error

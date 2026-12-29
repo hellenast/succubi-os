@@ -1,31 +1,29 @@
 { pkgs, shell, lowEndShell, lowEndHyprland }:
 
-# Game mode squares every corner the shell draws, inside the panels too,
-# as it does on a low-end PC, where it's always on: every rounding of the
-# shell's tokens reads 0 while it's on, its shapes have straight corners,
-# and nothing in the bar, the panels or the settings window's pages keeps a
-# rounded one. With game mode off it's all as it was, and the settings
-# never change (home/caelestia.nix: stillPlugin, squareShapes, and
-# caelestia-game-mode/SquareShapes.qml). The music bars on the desktop, one
-# of the Fun page's extras, are off with it too. A low-end PC's shell is
-# looked through the same way: there the Fun page can't be opened, and
-# Hyprland's config has none of the windows' effects.
+# Game mode holds off the extras of the settings window's Fun page, as a
+# low-end PC does, where it's always on: here the music bars on the
+# desktop, with their setting left as it is (the clock and the windows'
+# effects are in tests/desktop-boot.nix). On a low-end PC the page can't be
+# opened either, and Hyprland's config has none of the windows' effects.
+# The insides of the panels stay round: it's the windows, the screen's
+# frame and the panels' own outline that game mode squares, the ones that
+# cost something to draw round.
 #
-#   nix build .#checks.x86_64-linux.game-mode-square -L
+#   nix build .#checks.x86_64-linux.game-mode-extras -L
 #
 # `shell` is the caelestia shell as a machine has it, patches and all,
 # `lowEndShell` as one with `lowMemory` has it, and `lowEndHyprland` that
 # one's hypr-user.lua. The test runs each shell with one file changed, the one it starts
-# (game-mode-square/shell.qml). No desktop and no screen: the window opens
+# (game-mode-extras/shell.qml). No desktop and no screen: the window opens
 # in a compositor that draws nowhere.
 let
   rig = shell: shell.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
-      cp ${./game-mode-square/shell.qml} $out/share/caelestia-shell/shell.qml
+      cp ${./game-mode-extras/shell.qml} $out/share/caelestia-shell/shell.qml
     '';
   });
 in
-pkgs.runCommand "game-mode-square-test"
+pkgs.runCommand "game-mode-extras-test"
   { nativeBuildInputs = with pkgs; [ weston dbus coreutils gnugrep gnused ]; }
   ''
     export HOME=$PWD/home XDG_RUNTIME_DIR=$PWD/run
@@ -43,7 +41,7 @@ pkgs.runCommand "game-mode-square-test"
       LOW_END=$2 timeout 120 dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
         "$1"/bin/caelestia-shell >shell.log 2>&1 || status=$?
       echo "== low-end PC: $2"
-      grep -E 'LOOKED|CHECK|RESULT' shell.log | sed 's/^.*qml[^:]*: //'
+      grep -E 'CHECK|RESULT' shell.log | sed 's/^.*qml[^:]*: //'
       if [ "$status" -ne 0 ] || ! grep -q 'RESULT ok' shell.log; then
         echo "The shell ended with status $status; its log:" >&2
         cat shell.log >&2

@@ -609,9 +609,9 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
-      # Game mode's square corners, in the bar, the panels and the settings
-      # window (tests/game-mode-square.nix).
-      game-mode-square = import ./tests/game-mode-square.nix {
+      # The Fun page's extras, off in game mode and closed on a low-end PC
+      # (tests/game-mode-extras.nix).
+      game-mode-extras = import ./tests/game-mode-extras.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
         lowEndShell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).programs.caelestia.package;
