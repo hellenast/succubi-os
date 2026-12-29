@@ -3,7 +3,7 @@
 # Beeper (one inbox for WhatsApp, Telegram, Signal, Instagram, ...), themed
 # from the caelestia scheme through Beeper's own custom CSS feature: it
 # injects ~/.config/BeeperTexts/custom.css into its windows as a <style>
-# tag. Not live: Beeper reads that file at startup and on "Reload custom
+# tag. It has to be a real file there (beeper-css.nix). Not live: Beeper reads that file at startup and on "Reload custom
 # CSS" in its command bar, not when it changes.
 let
   # Beeper's stylesheet colours everything through custom properties, in
@@ -219,12 +219,19 @@ let
     .bubble-mode .is-sender .read-more-button:not(.error) { color: ${solid "onPrimary"}; }
     .BrandButton-module__button.BrandButton-module__primary { --brand-button-foreground: ${solid "onPrimary"}; }
   '';
+
+  # The rendered template, copied in as Beeper's custom CSS file.
+  copyCss = "${import ./beeper-css.nix { inherit pkgs; }} ${lib.escapeShellArgs [
+    "${config.xdg.stateHome}/caelestia/theme/beeper.css"
+    "${config.xdg.configHome}/BeeperTexts/custom.css"
+  ]}";
 in
 {
   home.packages = [ pkgs.beeper ];
 
-  # The rendered template is linked in as Beeper's custom CSS file.
   xdg.configFile."caelestia/templates/beeper.css".text = beeperTemplate;
-  xdg.configFile."BeeperTexts/custom.css".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.xdg.stateHome}/caelestia/theme/beeper.css";
+  caelestia.postHooks = [ copyCss ];
+  home.activation.beeperCss = lib.hm.dag.entryAfter [ "renderCaelestiaTemplates" ] ''
+    $DRY_RUN_CMD ${copyCss} || true
+  '';
 }

@@ -277,6 +277,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.zen-spaces
 
+      # Beeper's stylesheet: a real file in its folder, not a link, which
+      # Beeper refuses to read (tests/beeper-css.nix).
+      - name: Test Beeper's stylesheet
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.beeper-css
+
       # The step that finishes an install, in a small VM: the deploy it
       # starts has to outlive it (tests/first-boot.nix). Nothing is built
       # in there, so it takes seconds once the VM is up; without KVM on

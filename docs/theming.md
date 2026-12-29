@@ -116,10 +116,10 @@ To take one of the OS's away on your machines: `succubios.browser.extensions.aug
 
 ## Beeper (`home/apps/beeper.nix`)
 
-- Beeper's own custom CSS feature: the `beeper.css` template, linked in as `~/.config/BeeperTexts/custom.css`. Nothing to switch on — Beeper loads that file whenever it exists. It maps caelestia's Material roles onto Beeper's colour variables (and fixes the few places Beeper hardcodes white text on the accent).
+- Beeper's own custom CSS feature: the `beeper.css` template, copied to `~/.config/BeeperTexts/custom.css` on every scheme change and every deploy. A copy and not a link, because since 4.3.418 Beeper refuses to read a file that's really somewhere else (`beeper-css.nix`). Nothing to switch on — Beeper loads that file whenever it exists. It maps caelestia's Material roles onto Beeper's colour variables (and fixes the few places Beeper hardcodes white text on the accent).
 - Not live: Beeper reads the file at startup, and on **Reload custom CSS** in its command bar (or **Reload CSS** next to the custom CSS settings). Light/dark does follow the desktop live, as long as Beeper's theme stays on **System** (its default).
 - Leave Beeper's colour themes (the monochrome and gradient ones in its appearance settings) on the default: they paint their own tints and gradients over the scheme.
-- Beeper's **Open CSS file in editor** edits the rendered file, which the next scheme change overwrites; changes belong in the template in `beeper.nix`. **Reset CSS** deletes the link, so Beeper runs unthemed until the next rebuild puts it back.
+- Beeper's **Open CSS file in editor** edits that copy, which the next scheme change or deploy overwrites; changes belong in the template in `beeper.nix`. **Reset CSS** deletes it, so Beeper runs unthemed until the next scheme change or deploy puts it back.
 - The onboarding and login screens' illustrations are images and keep their own colours.
 
 ## qBittorrent (`home/apps/qbittorrent.nix`)

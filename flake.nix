@@ -653,6 +653,13 @@
       # lists, and that nothing is with none (tests/zen-spaces.nix).
       zen-spaces = import ./tests/zen-spaces.nix { pkgs = nixpkgs.legacyPackages.${system}; };
 
+      # Beeper's stylesheet: a real file in its folder, copied there on
+      # every scheme change and deploy (tests/beeper-css.nix).
+      beeper-css = import ./tests/beeper-css.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
+      };
+
       # The installer's functions and the deploy scripts, each against
       # stand-ins for what it would change (tests/scripts.nix).
       scripts = import ./tests/scripts.nix {
