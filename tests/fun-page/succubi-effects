@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# `succubi-effects` for the Fun page's test (tests/fun-page.nix): the
+# effects kept in $EFFECTS, one file each, and motion blur refused.
+mkdir -p "$EFFECTS"
+case "$1" in
+    get)
+        for pair in glow:off border:plain inactive:normal motion-blur:off; do
+            name=${pair%%:*}
+            echo "$name $(cat "$EFFECTS/$name" 2>/dev/null || echo "${pair#*:}")"
+        done
+        ;;
+    set)
+        if [ "$2" = motion-blur ]; then
+            echo "succubi-effects: saved, but Hyprland didn't take it (no). It applies at the next login." >&2
+            exit 1
+        fi
+        echo "$3" >"$EFFECTS/$2"
+        ;;
+esac

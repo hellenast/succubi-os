@@ -499,6 +499,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.settings-pages
 
+      # Its Fun page (tests/fun-page.nix), the same way.
+      - name: Test the settings window's Fun page
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.fun-page
+
       # The launcher's list, typed into at random
       # (tests/launcher-list.nix). Here for the same reason.
       - name: Test the launcher's list

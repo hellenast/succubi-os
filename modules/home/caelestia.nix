@@ -427,7 +427,7 @@ in
           # on applies them again, like its options.
           substituteInPlace daemons/GameMode.qml \
             --replace-fail 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);' 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
-                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 })"]);'
+                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 }) hl.config({ decoration = { dim_inactive = false, glow = { enabled = false }, motion_blur = { enabled = false } } })"]);'
 
           # The frame around the screen loses its rounded corners in game
           # mode (the shell's own, since 2.6.0). Where that frame is square,
@@ -803,6 +803,37 @@ in
           # switch), before Updates. The window finds a page's content by
           # its place in the list, so both lists get them at the same
           # place.
+          # The settings window's Fun page: the looks that are only looks,
+          # the shell's own and the windows' (`succubi-effects`,
+          # home/effects.nix). First of the shell's group and not up with
+          # Wallpaper & style: the bar's popouts open the pages before it
+          # by their place in the list.
+          cp ${./caelestia-fun/SuccubiEffects.qml} services/SuccubiEffects.qml
+          cp ${./caelestia-fun/ChoiceRow.qml} modules/nexus/common/ChoiceRow.qml
+          cp ${./caelestia-fun/FunPage.qml} modules/nexus/pages/FunPage.qml
+          cp ${./caelestia-fun/WallpaperTransitionPage.qml} modules/nexus/pages/WallpaperTransitionPage.qml
+          substituteInPlace modules/nexus/PageRegistry.qml \
+            --replace-fail '        // Shell' '        // Shell
+                  {
+                      label: "Fun",
+                      icon: "celebration",
+                      description: "Clock, music bars, glow, transitions",
+                      category: "shell"
+                  },'
+          substituteInPlace modules/nexus/PageCompRegistry.qml \
+            --replace-fail '        // Shell' '        // Shell
+                  Component {
+                      // Fun
+                      StackPage {
+                          Component {
+                              FunPage {}
+                          }
+                          Component {
+                              WallpaperTransitionPage {}
+                          }
+                      }
+                  },'
+
           cp ${./caelestia-settings/SuccubiSettings.qml} services/SuccubiSettings.qml
           cp ${./caelestia-settings/DescribedSwitchRow.qml} modules/nexus/common/DescribedSwitchRow.qml
           cp ${./caelestia-settings/ThisComputerPage.qml} modules/nexus/pages/ThisComputerPage.qml

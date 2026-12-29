@@ -22,6 +22,9 @@ let
   # which the shell's utilities panel has a toggle for: ./pointer.nix.
   pointer = import ./pointer.nix { inherit pkgs; };
 
+  # The windows' effects picked on the shell's Fun page: ./effects.nix.
+  effects = import ./effects.nix { inherit pkgs; };
+
   # The dots' Hyprland config, with two patches.
   #
   # rules.lua: Vesktop is dropped from the "communication_app" tag, whose
@@ -171,6 +174,61 @@ in
       succubios_touchpads:close()
     end
 
+    -- The windows' effects (home/effects.nix), as picked on the settings
+    -- window's Fun page: `succubi-effects set` has this config read
+    -- again. What isn't picked stays as the dots have it.
+    local succubios_effects = {}
+    local succubios_saved = io.popen("${effects}/bin/succubi-effects get")
+    if succubios_saved then
+      for line in succubios_saved:lines() do
+        local name, value = line:match("^(%S+) (%S+)$")
+        if name then succubios_effects[name] = value end
+      end
+      succubios_saved:close()
+    end
+    do
+      local vars = require("variables")
+      local scheme = require("scheme.current")
+      -- Hyprland's own glow is drawn inside the window's edge. Around it,
+      -- it's the shadow: wider, and in the scheme's colour instead of
+      -- nearly none.
+      if succubios_effects.glow == "inside" then
+        hl.config({ decoration = { glow = {
+          enabled = true,
+          range = 20,
+          color = "rgba(" .. scheme.primary .. "66)",
+          color_inactive = "rgba(00000000)",
+        } } })
+      elseif succubios_effects.glow == "around" then
+        hl.config({ decoration = { shadow = {
+          enabled = true,
+          range = 30,
+          render_power = 3,
+          color = "rgba(" .. scheme.primary .. "99)",
+          color_inactive = vars.shadowColour,
+        } } })
+      end
+      if succubios_effects.border == "gradient" then
+        hl.config({ general = {
+          border_size = 3,
+          col = { active_border = {
+            colors = { "rgba(" .. scheme.primary .. "ff)", "rgba(" .. scheme.tertiary .. "ff)" },
+            angle = 45,
+          } },
+        } })
+      end
+      if succubios_effects.inactive == "dimmed" then
+        hl.config({ decoration = { dim_inactive = true, dim_strength = 0.25 } })
+      elseif succubios_effects.inactive == "see-through" then
+        -- The dots' own rule for every window, with a second number: the
+        -- windows not in use. Those they keep opaque stay opaque.
+        hl.window_rule({ match = { fullscreen = false }, opacity = vars.windowOpacity .. " override 0.8 override" })
+      end
+      if succubios_effects["motion-blur"] == "on" then
+        hl.config({ decoration = { motion_blur = { enabled = true } } })
+      end
+    end
+
     -- Wallpaper folder (see home/caelestia.nix).
     hl.env("CAELESTIA_WALLPAPERS_DIR", os.getenv("HOME") .. "/Pictures/Wallpapers")
 
@@ -315,6 +373,7 @@ in
   home.packages = [
     firstWallpaper
     pointer
+    effects
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.
   ];

@@ -400,6 +400,62 @@ pkgs.testers.runNixOSTest {
             errors = machine.succeed(hyprctl("configerrors")).strip()
             assert errors == "", f"Hyprland's config has errors: {errors}"
 
+        with subtest("the windows' effects are the ones picked, and game mode holds them off"):
+            # `succubi-effects` (home/effects.nix), which the settings
+            # window's Fun page runs, with the real Hyprland: each choice
+            # is in effect at once, and nothing of it is left once it's
+            # taken back.
+            def option(name: str) -> str:
+                return machine.succeed(hyprctl(f"getoption {name}")).split("\n")[0].split(": ", 1)[1].strip()
+
+            def effect(name: str, value: str) -> None:
+                machine.succeed(as_user(f"HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -n 1) succubi-effects set {name} {value}"))
+                errors = machine.succeed(hyprctl("configerrors")).strip()
+                assert errors == "", f"{name} {value}: Hyprland's config has errors: {errors}"
+
+            def wait_for(name: str, wanted: str) -> None:
+                machine.wait_until_succeeds(hyprctl(f"getoption {name}") + f" | head -n 1 | grep -qx '[a-z ]*: {wanted}'", timeout=30)
+
+            # A new install has none of them.
+            looks = ["decoration:glow:enabled", "decoration:shadow:range", "decoration:shadow:color", "general:border_size", "general:col.active_border", "decoration:dim_inactive", "decoration:motion_blur:enabled"]
+            before = {name: option(name) for name in looks}
+            for name in ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:motion_blur:enabled"]:
+                assert before[name] == "false", f"{name} on a new install: {before[name]}"
+
+            effect("glow", "inside")
+            wait_for("decoration:glow:enabled", "true")
+            effect("glow", "around")
+            wait_for("decoration:glow:enabled", "false")
+            wait_for("decoration:shadow:range", "30")
+            effect("border", "gradient")
+            wait_for("general:border_size", "3")
+            border = option("general:col.active_border").split()
+            assert len(border) == 3 and border[2] == "45deg", f"the gradient border: {border}"
+            effect("inactive", "see-through")
+            effect("inactive", "dimmed")
+            wait_for("decoration:dim_inactive", "true")
+            effect("motion-blur", "on")
+            wait_for("decoration:motion_blur:enabled", "true")
+            effect("glow", "inside")
+
+            # Game mode, and a reload of the config while it's on.
+            held = ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:motion_blur:enabled"]
+            machine.succeed(as_user("caelestia shell gameMode enable"))
+            for name in held:
+                wait_for(name, "false")
+            effect("border", "plain")
+            for name in held:
+                wait_for(name, "false")
+            machine.succeed(as_user("caelestia shell gameMode disable"))
+            for name in held:
+                wait_for(name, "true")
+
+            for name, value in {"glow": "off", "inactive": "normal", "motion-blur": "off"}.items():
+                effect(name, value)
+            for name, value in before.items():
+                now = option(name)
+                assert now == value, f"{name} with every effect taken back: {now}, not {value}"
+
         with subtest("recording the screen asks for no password"):
             # The recorder (the utilities panel's "Record screen",
             # `caelestia record`) starts its helper itself when the
@@ -432,6 +488,25 @@ pkgs.testers.runNixOSTest {
             # Left running: xdg-open stays for as long as the player does.
             machine.succeed(as_user(f"xdg-open {home}/Videos/Recordings/recording_20260101_12-00-00.mp4 >/dev/null 2>&1 &"))
             machine.wait_until_succeeds(vlc(), timeout=60)
+
+            # With a window there: the Fun page's see-through for windows
+            # not in use, and game mode, which makes every window opaque.
+            window = machine.succeed(f"{hyprctl('clients -j')} | ${pkgs.jq}/bin/jq -r 'first(.[] | select(.class == \"vlc\")) | .address'").strip()
+
+            def wait_for_opacity(prop: str, wanted: str) -> None:
+                machine.wait_until_succeeds(hyprctl(f"getprop address:{window} {prop}") + f" | grep -qxE '{wanted}'", timeout=30)
+
+            wait_for_opacity("opacity_inactive", "0[.]95")
+            effect("inactive", "see-through")
+            wait_for_opacity("opacity_inactive", "0[.]8")
+            wait_for_opacity("opacity", "0[.]95")
+            machine.succeed(as_user("caelestia shell gameMode enable"))
+            wait_for_opacity("opacity_inactive", "1([.]0+)?")
+            machine.succeed(as_user("caelestia shell gameMode disable"))
+            wait_for_opacity("opacity_inactive", "0[.]8")
+            effect("inactive", "normal")
+            wait_for_opacity("opacity_inactive", "0[.]95")
+
             machine.succeed(f"{hyprctl('clients -j')} | ${pkgs.jq}/bin/jq '.[] | select(.class == \"vlc\") | .pid' | sort -u | xargs kill")
             machine.wait_until_succeeds(vlc(there=False), timeout=30)
 

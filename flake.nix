@@ -399,6 +399,8 @@
         # And the pointer's acceleration, the same on every machine too
         # (home/pointer.nix).
         succubiPointer = import ./modules/home/pointer.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+        # And the windows' effects (home/effects.nix).
+        succubiEffects = import ./modules/home/effects.nix { pkgs = nixpkgs.legacyPackages.${system}; };
       };
 
     # The install stick's two ISOs (installer/): what both are built from.
@@ -603,6 +605,13 @@
       # low-end switch and the deploy it asks for, a switch for every
       # module (tests/settings-pages.nix).
       settings-pages = import ./tests/settings-pages.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The settings window's Fun page: every switch and drop-down, and
+      # what each saves (tests/fun-page.nix).
+      fun-page = import ./tests/fun-page.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };

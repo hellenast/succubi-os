@@ -1,6 +1,6 @@
 # The scripts' own tests: fresh-install.sh's functions, and `deploy`,
 # `succubi-updates`, `succubi-pull`, `deploy-from-bar`, `steam-gamemode`,
-# `succubi-settings`, `pwsp-hotkeys`, `succubi-first-wallpaper`, `succubi-pointer`, `succubi-sync` and `gh-git-credential` as the example machine's system has them, run against stand-ins for everything
+# `succubi-settings`, `pwsp-hotkeys`, `succubi-first-wallpaper`, `succubi-pointer`, `succubi-effects`, `succubi-sync` and `gh-git-credential` as the example machine's system has them, run against stand-ins for everything
 # they would change (tests/scripts/*.bats; helpers.bash says how). And
 # prepare-usb.sh writing to a folder, which changes nothing else, and
 # prepare-usb.ps1 as far as PowerShell runs it outside Windows.
@@ -81,6 +81,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     TOOL_WALLPAPER = "${tools.firstWallpaper}/bin/succubi-first-wallpaper";
     TOOL_SYNC = "${tools.succubiSync}/bin/succubi-sync";
     TOOL_POINTER = "${tools.succubiPointer}/bin/succubi-pointer";
+    TOOL_EFFECTS = "${tools.succubiEffects}/bin/succubi-effects";
     TOOL_GH_CREDENTIAL = "${tools.ghGitCredential}/bin/gh-git-credential";
   } // pkgs.lib.optionalAttrs (mutation != null) {
     MUTATION_SAMPLE = toString (mutation.sample or 0);
@@ -90,7 +91,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
     # and its stand-ins: one per core is several times the machine.
     MUTATION_JOBS = toString (mutation.jobs or 2);
     # Which variable points the tests at which script.
-    MUTATION_VARIABLES = "fresh-install.sh@FRESH_INSTALL deploy@TOOL_DEPLOY succubi-updates@TOOL_UPDATES succubi-pull@TOOL_PULL deploy-from-bar@TOOL_BAR steam-gamemode@TOOL_GAMEMODE succubi-settings@TOOL_SETTINGS pwsp-hotkeys@TOOL_SOUNDPAD succubi-first-wallpaper@TOOL_WALLPAPER succubi-sync@TOOL_SYNC succubi-pointer@TOOL_POINTER gh-git-credential@TOOL_GH_CREDENTIAL";
+    MUTATION_VARIABLES = "fresh-install.sh@FRESH_INSTALL deploy@TOOL_DEPLOY succubi-updates@TOOL_UPDATES succubi-pull@TOOL_PULL deploy-from-bar@TOOL_BAR steam-gamemode@TOOL_GAMEMODE succubi-settings@TOOL_SETTINGS pwsp-hotkeys@TOOL_SOUNDPAD succubi-first-wallpaper@TOOL_WALLPAPER succubi-sync@TOOL_SYNC succubi-pointer@TOOL_POINTER succubi-effects@TOOL_EFFECTS gh-git-credential@TOOL_GH_CREDENTIAL";
   })
   (if mutation != null then ''
     mkdir tools
@@ -102,6 +103,7 @@ pkgs.runCommand (if mutation != null then "scripts-mutation" else if coverage th
       succubi-settings=$TOOL_SETTINGS pwsp-hotkeys=$TOOL_SOUNDPAD \
       succubi-first-wallpaper=$TOOL_WALLPAPER succubi-sync=$TOOL_SYNC \
       succubi-pointer=$TOOL_POINTER \
+      succubi-effects=$TOOL_EFFECTS \
       gh-git-credential=$TOOL_GH_CREDENTIAL
   '' else if coverage then ''
     cp ${./coverage.sh} coverage.sh
