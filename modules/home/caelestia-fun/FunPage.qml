@@ -101,19 +101,11 @@ PageBase {
 
         DescribedSwitchRow {
             visible: root.bars.enabled
+            last: true
             text: "Hide the bars behind windows"
             subtext: "They show on an empty workspace, or one with only floating windows"
             checked: root.bars.autoHide
             onToggled: wanted => root.bars.autoHide = wanted
-        }
-
-        DescribedSwitchRow {
-            visible: root.bars.enabled
-            last: true
-            text: "Frosted bars"
-            subtext: "The wallpaper is blurred behind them"
-            checked: root.bars.blur
-            onToggled: wanted => root.bars.blur = wanted
         }
 
         SectionHeader {
@@ -176,6 +168,19 @@ PageBase {
             onChosen: value => SuccubiEffects.set("inactive", value)
         }
 
+        ChoiceRow {
+            enabled: root.windowsReady
+            label: "Wobbly windows"
+            subtext: "They bend as you drag them"
+            choices: [
+                { value: "off", text: "Off", icon: "crop_square" },
+                { value: "gentle", text: "Gentle", icon: "waves" },
+                { value: "jelly", text: "Jelly", icon: "icecream" }
+            ]
+            current: SuccubiEffects.values.wobble
+            onChosen: value => SuccubiEffects.set("wobble", value)
+        }
+
         DescribedSwitchRow {
             last: true
             disabled: !root.windowsReady
@@ -191,7 +196,7 @@ PageBase {
             Layout.leftMargin: Tokens.padding.small
             visible: RuntimeState.gameMode
             wrapMode: Text.Wrap
-            text: "Game mode is on, and these four wait until it's off. On a low-end PC it always is."
+            text: "Game mode is on, and these five wait until it's off. On a low-end PC it always is."
             color: Colours.palette.m3outline
             font: Tokens.font.label.small
         }

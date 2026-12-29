@@ -224,6 +224,13 @@ in
         -- windows not in use. Those they keep opaque stay opaque.
         hl.window_rule({ match = { fullscreen = false }, opacity = vars.windowOpacity .. " override 0.8 override" })
       end
+      -- Gentle is Hyprland's own strength; jelly swings further, and for
+      -- longer.
+      if succubios_effects.wobble == "gentle" then
+        hl.config({ decoration = { wobble = { enabled = true } } })
+      elseif succubios_effects.wobble == "jelly" then
+        hl.config({ decoration = { wobble = { enabled = true, stiffness = 80, damping = 5, intensity = 0.9 } } })
+      end
       if succubios_effects["motion-blur"] == "on" then
         hl.config({ decoration = { motion_blur = { enabled = true } } })
       end

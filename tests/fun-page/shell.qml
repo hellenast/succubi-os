@@ -97,11 +97,12 @@ ShellRoot {
                 // A new install: everything off.
                 for (const name of ["Clock", "Music bars", "Gradient border", "Motion blur", "Now playing", "Wallpaper on the lock screen"])
                     shell.expect(name, shell.state(name), "off");
-                for (const name of ["Frosted panel behind the clock", "Hide the bars behind windows", "Frosted bars"])
+                for (const name of ["Frosted panel behind the clock", "Hide the bars behind windows"])
                     shell.expect(name, shell.state(name), "not there");
                 shell.expect("the clock's place, without one", shell.shown("Clock's place"), "not there");
                 shell.expect("glow", shell.shown("Glow"), "Off");
                 shell.expect("windows not in use", shell.shown("Windows not in use"), "Normal");
+                shell.expect("wobble", shell.shown("Wobbly windows"), "Off");
                 shell.expect("stretch", shell.shown("Panels' stretch"), "Normal");
                 shell.expect("transition", shell.chosen(), "Crossfade");
 
@@ -126,7 +127,6 @@ ShellRoot {
                 shell.pick("Clock's size", "Large");
                 shell.flip("Frosted panel behind the clock");
                 shell.flip("Hide the bars behind windows");
-                shell.flip("Frosted bars");
                 shell.transition("Ink splash").clicked(null);
                 shell.flip("Gradient border");
             }
@@ -154,6 +154,11 @@ ShellRoot {
         {
             wait: "see-through to be saved",
             until: () => SuccubiEffects.values.inactive === "see-through" && !SuccubiEffects.busy,
+            then: () => shell.pick("Wobbly windows", "Jelly")
+        },
+        {
+            wait: "the wobble to be saved",
+            until: () => SuccubiEffects.values.wobble === "jelly" && !SuccubiEffects.busy,
             then: () => shell.flip("Motion blur")
         },
         {

@@ -427,7 +427,7 @@ in
           # on applies them again, like its options.
           substituteInPlace daemons/GameMode.qml \
             --replace-fail 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);' 'Hypr.extras.applyOptions(GlobalConfig.utilities.gameMode.options);
-                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 }) hl.config({ decoration = { dim_inactive = false, glow = { enabled = false }, motion_blur = { enabled = false } } })"]);'
+                  Quickshell.execDetached(["hyprctl", "eval", "hl.window_rule({ match = { fullscreen = false }, opacity = \"1.0 override\" }) hl.workspace_rule({ workspace = \"w[tv1]s[false]\", gaps_out = 0 }) hl.workspace_rule({ workspace = \"f[1]s[false]\", gaps_out = 0 }) hl.config({ decoration = { dim_inactive = false, glow = { enabled = false }, wobble = { enabled = false }, motion_blur = { enabled = false } } })"]);'
 
           # The frame around the screen loses its rounded corners in game
           # mode (the shell's own, since 2.6.0). Where that frame is square,

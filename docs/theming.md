@@ -10,9 +10,9 @@ How the integrations plug in (`modules/home/caelestia.nix`):
 
 The shell's settings window has a **Fun** page for the looks that do nothing but look good. A change shows at once and stays, with no deploy, and each user of a machine has their own.
 
-- **Desktop**: a clock on the wallpaper (its place, its size, a frosted panel behind it) and bars that move with the music (hidden behind windows or not, frosted or not).
+- **Desktop**: a clock on the wallpaper (its place, its size, a frosted panel behind it) and bars that move with the music (hidden behind windows or not).
 - **Wallpaper**: how one wallpaper turns into the next, from the shell's 27 transitions. A wallpaper that moves is a video picked in Wallpaper & style.
-- **Windows**: a glow on the window in use (inside its edge, or around it), a border in two of the scheme's colours, the windows not in use dimmed or see-through, and motion blur.
+- **Windows**: a glow on the window in use (inside its edge, or around it), a border in two of the scheme's colours, the windows not in use dimmed or see-through, wobbly windows that bend as they're dragged, and motion blur.
 - **Shell**: how much the panels wobble as they open, a message with the song's name whenever it changes, and the wallpaper on the lock screen in place of a blurred picture of the open windows.
 - A new install has the shell's and the dots' own choices: none of the switches is on, the transition is the crossfade and the panels' stretch is the normal one.
 - The shell's own are saved with its other settings, in `~/.config/caelestia/shell.json`. The windows' are Hyprland's: `succubi-effects` (`home/effects.nix`) keeps them in `~/.local/state/succubios/effects` and has Hyprland read its config again. In a terminal, `succubi-effects get` lists them and `succubi-effects set glow around` changes one.

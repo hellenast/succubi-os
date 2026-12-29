@@ -417,9 +417,9 @@ pkgs.testers.runNixOSTest {
                 machine.wait_until_succeeds(hyprctl(f"getoption {name}") + f" | head -n 1 | grep -qx '[a-z ]*: {wanted}'", timeout=30)
 
             # A new install has none of them.
-            looks = ["decoration:glow:enabled", "decoration:shadow:range", "decoration:shadow:color", "general:border_size", "general:col.active_border", "decoration:dim_inactive", "decoration:motion_blur:enabled"]
+            looks = ["decoration:glow:enabled", "decoration:shadow:range", "decoration:shadow:color", "general:border_size", "general:col.active_border", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:wobble:intensity", "decoration:motion_blur:enabled"]
             before = {name: option(name) for name in looks}
-            for name in ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:motion_blur:enabled"]:
+            for name in ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:motion_blur:enabled"]:
                 assert before[name] == "false", f"{name} on a new install: {before[name]}"
 
             effect("glow", "inside")
@@ -434,12 +434,17 @@ pkgs.testers.runNixOSTest {
             effect("inactive", "see-through")
             effect("inactive", "dimmed")
             wait_for("decoration:dim_inactive", "true")
+            effect("wobble", "gentle")
+            wait_for("decoration:wobble:enabled", "true")
+            assert option("decoration:wobble:intensity") == before["decoration:wobble:intensity"], "gentle isn't Hyprland's own strength"
+            effect("wobble", "jelly")
+            wait_for("decoration:wobble:intensity", "0[.]90*")
             effect("motion-blur", "on")
             wait_for("decoration:motion_blur:enabled", "true")
             effect("glow", "inside")
 
             # Game mode, and a reload of the config while it's on.
-            held = ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:motion_blur:enabled"]
+            held = ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:motion_blur:enabled"]
             machine.succeed(as_user("caelestia shell gameMode enable"))
             for name in held:
                 wait_for(name, "false")
@@ -450,7 +455,7 @@ pkgs.testers.runNixOSTest {
             for name in held:
                 wait_for(name, "true")
 
-            for name, value in {"glow": "off", "inactive": "normal", "motion-blur": "off"}.items():
+            for name, value in {"glow": "off", "inactive": "normal", "wobble": "off", "motion-blur": "off"}.items():
                 effect(name, value)
             for name, value in before.items():
                 now = option(name)

@@ -4,7 +4,7 @@
 mkdir -p "$EFFECTS"
 case "$1" in
     get)
-        for pair in glow:off border:plain inactive:normal motion-blur:off; do
+        for pair in glow:off border:plain inactive:normal wobble:off motion-blur:off; do
             name=${pair%%:*}
             echo "$name $(cat "$EFFECTS/$name" 2>/dev/null || echo "${pair#*:}")"
         done

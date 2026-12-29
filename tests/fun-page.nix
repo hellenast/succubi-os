@@ -64,9 +64,9 @@ pkgs.runCommand "fun-page-test"
 
     # What was saved is what was picked.
     saved=$(jq -cS '[.background.desktopClock.enabled, .background.desktopClock.position, .background.desktopClock.scale, .background.desktopClock.background.enabled,
-      .background.visualiser.enabled, .background.visualiser.autoHide, .background.visualiser.blur, .background.wallpaperTransition,
+      .background.visualiser.enabled, .background.visualiser.autoHide, .background.wallpaperTransition,
       .appearance.deformScale, .utilities.toasts.nowPlaying, .lock.useWallpaper]' "$XDG_CONFIG_HOME/caelestia/shell.json")
-    [ "$saved" = '[true,"top-left",1.5,true,true,false,true,"VoronoiShatter",4,true,true]' ] || { echo "shell.json has: $saved" >&2; exit 1; }
-    [ "$(cat "$EFFECTS/glow" "$EFFECTS/border" "$EFFECTS/inactive" | tr '\n' ' ')" = "around gradient see-through " ]
+    [ "$saved" = '[true,"top-left",1.5,true,true,false,"VoronoiShatter",4,true,true]' ] || { echo "shell.json has: $saved" >&2; exit 1; }
+    [ "$(cat "$EFFECTS/glow" "$EFFECTS/border" "$EFFECTS/inactive" "$EFFECTS/wobble" | tr '\n' ' ')" = "around gradient see-through jelly " ]
     touch $out
   ''

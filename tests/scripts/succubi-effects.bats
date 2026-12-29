@@ -28,6 +28,7 @@ told() { cat "$LOG/hyprctl" 2>/dev/null || true; }
     [ "$output" = 'glow off
 border plain
 inactive normal
+wobble off
 motion-blur off' ]
     [ -z "$(told)" ]
 }
@@ -43,13 +44,14 @@ motion-blur off' ]
     [ "$output" = 'glow inside
 border plain
 inactive normal
+wobble off
 motion-blur off' ]
 }
 
 @test "effects set: every value of every one is saved, and Hyprland reads its config again" {
     local pair count=0
     for pair in glow:inside glow:around glow:off border:gradient border:plain inactive:dimmed \
-        inactive:see-through inactive:normal motion-blur:on motion-blur:off; do
+        inactive:see-through inactive:normal wobble:gentle wobble:jelly wobble:off motion-blur:on motion-blur:off; do
         run --separate-stderr "$effects" set "${pair%%:*}" "${pair#*:}"
         [ "$status" -eq 0 ]
         [ -z "$output$stderr" ]
@@ -61,7 +63,7 @@ motion-blur off' ]
     done
     [ "$(told | sort -u)" = 'reload config-only' ]
     # Nothing is left of the writing.
-    [ "$(ls "$saved" | tr '\n' ' ')" = 'border glow inactive motion-blur ' ]
+    [ "$(ls "$saved" | tr '\n' ' ')" = 'border glow inactive motion-blur wobble ' ]
 }
 
 @test "effects set: what isn't one is refused, and nothing is saved" {
@@ -75,7 +77,7 @@ motion-blur off' ]
     [ "$output" = 'succubi-effects: glow can be: off inside around. Not "".' ]
     run "$effects" set sparkle on
     [ "$status" -eq 1 ]
-    [ "$output" = "succubi-effects: there's no effect called \"sparkle\": glow border inactive motion-blur." ]
+    [ "$output" = "succubi-effects: there's no effect called \"sparkle\": glow border inactive wobble motion-blur." ]
     run "$effects" set
     [ "$status" -eq 1 ]
     [ ! -e "$saved" ]

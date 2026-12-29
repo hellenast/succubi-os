@@ -7,6 +7,7 @@
 #   glow         off, inside (the window's edge) or around (the window)
 #   border       plain, or gradient: two of the scheme's colours
 #   inactive     normal, dimmed or see-through: the windows not in use
+#   wobble       off, gentle or jelly: a window bends as it's dragged
 #   motion-blur  off or on: windows being moved or resized
 #
 # The first value of each is what a new install has. The choices are the
@@ -29,7 +30,7 @@ pkgs.writeShellApplication {
   runtimeInputs = [ pkgs.coreutils ];
   text = ''
     state=''${XDG_STATE_HOME:-$HOME/.local/state}/succubios/effects
-    names=(glow border inactive motion-blur)
+    names=(glow border inactive wobble motion-blur)
 
     die() {
       echo "succubi-effects: $*" >&2
@@ -42,6 +43,7 @@ pkgs.writeShellApplication {
         glow) echo "off inside around" ;;
         border) echo "plain gradient" ;;
         inactive) echo "normal dimmed see-through" ;;
+        wobble) echo "off gentle jelly" ;;
         motion-blur) echo "off on" ;;
         *) die "there's no effect called \"$1\": ''${names[*]}." ;;
       esac
