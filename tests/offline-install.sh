@@ -36,7 +36,9 @@
 # have), or a build tool missing for one of the small derivations that
 # differ from machine to machine, or the CPU's microcode (the stand-in
 # scans here once left out what switches it on, and no real machine could
-# be installed without a network), or a script that a variable is written
+# be installed without a network), or the driver of a part the scan found
+# (Intel's NPU: such a machine set out to build a toolchain from source),
+# or a script that a variable is written
 # into and that is checked as it's built (the wallpaper's name was, in a
 # script the linter then had to be there for).
 #
@@ -141,6 +143,12 @@ JSON
   # asked for either's.
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+  # What a real scan adds for hardware that wants a package of its own,
+  # which the stick doesn't hold: the core has to leave it for the first
+  # deploy (installer/core-hardware.nix).
+  hardware.cpu.intel.npu.enable = true;
+  virtualisation.virtualbox.guest.enable = true;
+  virtualisation.hypervGuest.enable = true;
 }
 NIX
     strangers+=("$stranger")

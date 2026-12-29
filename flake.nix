@@ -326,7 +326,7 @@
         inherit vars hardware;
         leftOut = builtins.filter (module: !(builtins.elem module coreModules)) deferred;
         withOwn = false;
-        extraModules = lib.optional (deferred != [ ]) {
+        extraModules = [ ./installer/core-hardware.nix ] ++ lib.optional (deferred != [ ]) {
           imports = [ ./installer/first-boot.nix ];
           succubios.deferredModules = deferred;
         };
