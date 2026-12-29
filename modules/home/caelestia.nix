@@ -59,6 +59,26 @@ let
     paths.mediaGif = "${shellGifsDir}/media.gif";
     general.sessionGifSpeed = 1;
     general.mediaGifSpeedAdjustment = 120;
+    # The Fun page's (home/caelestia-fun), as a new install starts: the
+    # windows' own are startingEffects, below.
+    background.desktopClock = {
+      enabled = true;
+      position = "top-right";
+      scale = 0.7;
+      background.enabled = true;
+    };
+    background.visualiser = {
+      enabled = true;
+      autoHide = true;
+    };
+    background.wallpaperTransition = "Crosswarp";
+    lock.useWallpaper = true;
+  };
+  # What a new install has picked in succubi-effects (home/effects.nix);
+  # the ones not here start off.
+  startingEffects = {
+    border = "gradient";
+    wobble = "gentle";
   };
   caelestiaShellSettingsFile = pkgs.writeText "caelestia-shell-seed.json" (builtins.toJSON caelestiaShellSettings);
 
@@ -1201,6 +1221,13 @@ in
         $DRY_RUN_CMD mkdir -p "$(dirname "$dest")"
         $DRY_RUN_CMD cp --no-preserve=mode "${caelestiaShellSettingsFile}" "$dest"
         $DRY_RUN_CMD chmod u+w "$dest"
+        # The windows' effects a new install starts with, only next to a
+        # new shell.json: a machine from before them keeps its looks.
+        effects="''${XDG_STATE_HOME:-$HOME/.local/state}/succubios/effects"
+        if [ ! -e "$effects" ]; then
+          $DRY_RUN_CMD mkdir -p "$effects"
+          $DRY_RUN_CMD cp --no-preserve=mode ${pkgs.linkFarm "starting-effects" (lib.mapAttrs pkgs.writeText startingEffects)}/* "$effects/"
+        fi
       fi
     '';
 

@@ -22,7 +22,7 @@ exit "${HYPRCTL_RC:-0}"'
 
 told() { cat "$LOG/hyprctl" 2>/dev/null || true; }
 
-@test "effects get: none of them on a new install" {
+@test "effects get: none of them with nothing saved" {
     run "$effects" get
     [ "$status" -eq 0 ]
     [ "$output" = 'glow off

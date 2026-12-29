@@ -1,7 +1,7 @@
 { pkgs, shell }:
 
 # The settings window's "Fun" page (home/caelestia-fun): what every switch
-# and drop-down shows on a new install, what each one saves, in the
+# and drop-down shows with nothing picked, what each one saves, in the
 # shell's own settings or through `succubi-effects`, that a refusal leaves
 # the switch where it was, and that the list of wallpaper transitions has
 # every one the shell has.

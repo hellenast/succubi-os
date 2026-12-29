@@ -10,7 +10,8 @@
 #   wobble       off, gentle or jelly: a window bends as it's dragged
 #   motion-blur  off or on: windows being moved or resized
 #
-# The first value of each is what a new install has. The choices are the
+# The first value of each is what it is with nothing saved. A new install
+# starts with a few saved (startingEffects in home/caelestia.nix). The choices are the
 # user's and not the machine's settings: each is a file in
 # ~/.local/state/succubios/effects, and no deploy is needed. Hyprland's
 # config asks for them at every (re)load (home/hyprland.nix's

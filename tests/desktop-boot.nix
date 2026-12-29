@@ -338,6 +338,11 @@ pkgs.testers.runNixOSTest {
                 machine.succeed(as_user(
                     f"f=$HOME/.config/caelestia/shell.json; ${pkgs.jq}/bin/jq \".background.desktopClock = {{enabled: {enabled}, position: \\\"middle-center\\\"}}\" $f > $f.new && mv $f.new $f"))
 
+            # As a new install has them, for the effects' test below.
+            fun = "[.background.desktopClock.enabled, .background.desktopClock.position, .background.desktopClock.scale, .background.desktopClock.background.enabled, .background.visualiser.enabled, .background.visualiser.autoHide, .background.wallpaperTransition, .lock.useWallpaper]"
+            import json
+            new_install = json.loads(machine.succeed(f"${pkgs.jq}/bin/jq -c '{fun}' /home/${user}/.config/caelestia/shell.json"))
+
             without = middle()
             set_clock("true")
             wait_for_clock(without, same=False)
@@ -444,11 +449,21 @@ pkgs.testers.runNixOSTest {
             def wait_for(name: str, wanted: str) -> None:
                 machine.wait_until_succeeds(hyprctl(f"getoption {name}") + f" | head -n 1 | grep -qx '[a-z ]*: {wanted}'", timeout=30)
 
-            # A new install has none of them.
+            # A new install starts with two of them, and with the shell's
+            # own of the Fun page (home/caelestia.nix).
+            picked = machine.succeed(as_user("succubi-effects get")).split("\n")
+            assert [line for line in picked if line] == ["glow off", "border gradient", "inactive normal", "wobble gentle", "motion-blur off"], f"the effects of a new install: {picked}"
+            wait_for("decoration:wobble:enabled", "true")
+            wait_for("general:border_size", "3")
+            assert new_install == [True, "top-right", 0.7, True, True, True, "Crosswarp", True], f"the Fun page's on a new install: {new_install}"
+
+            # With none of them, it's all as the dots have it.
+            effect("border", "plain")
+            effect("wobble", "off")
             looks = ["decoration:glow:enabled", "decoration:shadow:range", "decoration:shadow:color", "general:border_size", "general:col.active_border", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:wobble:intensity", "decoration:motion_blur:enabled"]
             before = {name: option(name) for name in looks}
             for name in ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:motion_blur:enabled"]:
-                assert before[name] == "false", f"{name} on a new install: {before[name]}"
+                assert before[name] == "false", f"{name} with no effect picked: {before[name]}"
 
             effect("glow", "inside")
             wait_for("decoration:glow:enabled", "true")
