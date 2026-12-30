@@ -1,6 +1,6 @@
 # `succubi-first-wallpaper`: picks the wallpaper a new install starts on,
 # which `caelestia wallpaper` also makes the colour scheme from (the scheme
-# a new install starts with is "dynamic", home/caelestia.nix). Every login
+# a new install starts with is "dynamic-hard", home/caelestia.nix). Every login
 # runs it (home/hyprland.nix), and it does nothing once there's a choice of
 # the user's.
 #

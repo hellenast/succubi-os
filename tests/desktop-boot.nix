@@ -247,18 +247,19 @@ pkgs.testers.runNixOSTest {
 
         with subtest("a new install's colours are made from its wallpaper"):
             # The first login picks the wallpaper (home/hyprland.nix), and
-            # the scheme a new install starts with is "dynamic", the one
-            # made from the wallpaper, and hard (home/caelestia.nix). The CLI's own
-            # default is Catppuccin Mocha, which stays whatever the
-            # wallpaper is: the desktop would never follow it.
+            # the scheme a new install starts with is "dynamic-hard", the
+            # one made from the wallpaper on near-black surfaces
+            # (home/caelestia.nix). The CLI's own default is "caelestia",
+            # which stays whatever the wallpaper is: the desktop would
+            # never follow it.
             state = machine.succeed("getent passwd ${user} | cut -d: -f6").strip() + "/.local/state/caelestia"
             machine.wait_until_succeeds(f"test -s {state}/wallpaper/path.txt", timeout=120)
-            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e '.name == \"dynamic\" and .flavour == \"hard\"' {state}/scheme.json", timeout=120)
-            # And they're the wallpaper's, not the ones it holds until
-            # there is a wallpaper (Catppuccin Mocha's).
-            cli = machine.succeed("dirname $(dirname $(readlink -f /etc/profiles/per-user/${user}/bin/caelestia))").strip()
-            placeholder = machine.succeed(f"sed -n 's/^primary //p' {cli}/lib/python*/site-packages/caelestia/data/schemes/catppuccin/mocha/dark.txt").strip()
-            assert placeholder, "Catppuccin Mocha's primary colour wasn't found in the CLI's data"
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e '.name == \"dynamic-hard\"' {state}/scheme.json", timeout=120)
+            # And they're the wallpaper's, not that default's: the CLI sets
+            # it in a home of its own, to know its colour.
+            held = "env -i HOME=/tmp/held XDG_RUNTIME_DIR=/tmp/held XDG_STATE_HOME=/tmp/held/state"
+            machine.succeed(f"mkdir -p /tmp/held && {held} /etc/profiles/per-user/${user}/bin/caelestia scheme set -n caelestia -m dark")
+            placeholder = machine.succeed("${pkgs.jq}/bin/jq -er 'select(.name == \"caelestia\") | .colours.primary' /tmp/held/state/caelestia/scheme.json").strip()
             machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg held {placeholder} '.colours.primary != $held' {state}/scheme.json", timeout=120)
 
         with subtest("the OS's wallpaper stands in until the one the machine names is there"):
@@ -286,7 +287,7 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds(f"test \"$(cat {state}/wallpaper/path.txt)\" = {walls}/theirs.jpg", timeout=120)
             machine.succeed(f"test ! -e {mark}")
             # The colours follow it.
-            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg before {stood_in} '.name == \"dynamic\" and .flavour == \"hard\" and .colours.primary != $before' {state}/scheme.json", timeout=120)
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg before {stood_in} '.name == \"dynamic-hard\" and .colours.primary != $before' {state}/scheme.json", timeout=120)
             machine.screenshot("their-wallpaper")
 
         with subtest("the shell's transparency is off in game mode"):

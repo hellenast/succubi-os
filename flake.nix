@@ -603,6 +603,13 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # Icons shown in the shell's colours don't crash it
+      # (tests/icon-colours.nix).
+      icon-colours = import ./tests/icon-colours.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # A tray icon's menu while its entries, and then the icon, go away:
       # none of the menu's lines fails (tests/tray-menu.nix).
       tray-menu = import ./tests/tray-menu.nix {

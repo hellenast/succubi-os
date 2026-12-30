@@ -512,6 +512,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # Icons shown in the shell's colours don't crash it
+      # (tests/icon-colours.nix). Here for the same reason.
+      - name: Test the icons' colours
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.icon-colours
+
       # Windows that lie over each other: their title bars, minimise and
       # Alt+Tab, with the real Hyprland (tests/windows-style.nix). Here
       # because this job can start a VM, and has the desktop.

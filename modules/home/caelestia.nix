@@ -176,15 +176,16 @@ let
         --replace-fail '    CONFIG_GLOBAL_PROPERTY(bool, actionOnClick, false)' '    CONFIG_GLOBAL_PROPERTY(bool, actionOnClick, false)
           CONFIG_GLOBAL_PROPERTY(bool, beeperOnly, false)'
 
+      # AnimStill's one instance is made in the .cpp, not in the header: the
+      # plugin is several libraries, and each that includes the header would
+      # get an instance of its own (the colours' never heard of game mode,
+      # and stayed transparent in it).
       substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.hpp \
         --replace-fail 'class AnimDurations : public settings::ObjectNode {' 'class AnimStill : public QObject {
           Q_OBJECT
 
       public:
-          static AnimStill* instance() {
-              static AnimStill self;
-              return &self;
-          }
+          static AnimStill* instance();
 
           bool still = false;
 
@@ -200,7 +201,12 @@ let
           [[nodiscard]] qreal effectiveScale() const;
           Q_INVOKABLE void setStill(bool still);'
       substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.cpp \
-        --replace-fail 'void AnimDurations::bindTokens(AnimDurationTokens* tokens) {' 'qreal AnimDurations::effectiveScale() const {
+        --replace-fail 'void AnimDurations::bindTokens(AnimDurationTokens* tokens) {' 'AnimStill* AnimStill::instance() {
+    static AnimStill self;
+    return &self;
+}
+
+qreal AnimDurations::effectiveScale() const {
     return AnimStill::instance()->still ? 0 : m_scale;
 }
 
@@ -220,6 +226,14 @@ void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
       sed -i '/^void AnimDurations::bindTokens/,$ s/ \* m_scale)/ * effectiveScale())/' plugin/src/Caelestia/Config/appearanceconfig.cpp
       [ "$(grep -c ' \* effectiveScale())' plugin/src/Caelestia/Config/appearanceconfig.cpp)" = 10 ] \
         || { echo "appearanceconfig.cpp: the animation lengths aren't the ten this patch knows" >&2; exit 1; }
+
+      # What works out an icon's colour starts with no icon, until the icon
+      # is there (ColouredIcon.qml, below), and opened a file with no name.
+      substituteInPlace plugin/src/Caelestia/Multimedia/visualanalyser.cpp \
+        --replace-fail 'void VisualAnalyser::resolve() {' 'void VisualAnalyser::resolve() {
+    if (m_source.isEmpty())
+        return;
+'
 
       # Two fingers on a touchpad move the shell's lists as far as they
       # move other apps' pages (the file says how).
@@ -394,6 +408,16 @@ in
         passthru = old.passthru // { plugin = stillPlugin old.passthru.plugin; };
 
         postPatch = (old.postPatch or "") + ''
+          # An icon's colour is worked out once the icon is there, not while
+          # another thread loads the same one: that crashed the shell now
+          # and then as it started. From caelestia-dots/shell#2466; when an
+          # update has it, this fails to apply and can go
+          # (tests/icon-colours.nix).
+          substituteInPlace components/effects/ColouredIcon.qml \
+            --replace-fail 'source: root.source' 'source: root.status === Image.Ready ? root.source : ""'
+          substituteInPlace components/widgets/notifs/NotifAvatar.qml \
+            --replace-fail 'source: fadeIcon.source' 'source: fadeIcon.status === Image.Ready ? fadeIcon.source : ""'
+
           substituteInPlace daemons/IdleMonitors.qml \
             --replace-fail 'import Caelestia.Services' 'import Caelestia.Services
           import Caelestia.State as State' \
