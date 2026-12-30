@@ -54,8 +54,13 @@
   # picker writes this; docs/modules.md says what each one is.
   disabledModules = [
     "system/secrets.nix"                # secrets encrypted for an age key of your own (docs/secrets.md)
+    "system/backup.nix"                 # nightly encrypted backups and folder sync with Proton Drive (docs/backups.md)
+    "system/deploy-laptops.nix"         # deploy other machines in hosts/ over SSH from a master machine
     "network/protonvpn.nix"             # needs a ProtonVPN account, kept in those secrets
     "network/tor.nix"                   # a Tor daemon, for one launcher
+    "network/home-network.nix"          # restrict laptop SSH/mDNS/Steam discovery to home Wi-Fi (docs/home-network.md)
+    "network/tailscale.nix"             # Tailscale mesh VPN with default-deny tailnet firewall
+    "network/syncthing.nix"             # peer-to-peer file synchronisation
     "desktop/macropad.nix"              # for one model of macro pad
     "desktop/soundpad.nix"              # a soundboard and its daemon
     "apps/voice-claude.nix"             # talking to Claude out loud: a 2 GB download, and a subscription
@@ -71,5 +76,6 @@
     "gaming/vrchat-avatars.nix"         # Unity Hub, Blender, ALCOM
     "virtualisation/windows-vm.nix"     # a Windows 10 VM, with 8 GiB of RAM while it runs
     "virtualisation/waydroid.nix"       # Android apps: wants 8 GiB of RAM or more
+    "home/apps/deskflow.nix"            # share keyboard and mouse across computers on the network
   ];
 }

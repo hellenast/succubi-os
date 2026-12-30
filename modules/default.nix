@@ -26,11 +26,16 @@
     ./system/disk-health.nix
     # Hourly snapshots of /home on the disk (docs/snapshots.md).
     ./system/snapshots.nix
+    # Nightly encrypted backups to Proton Drive + folder sync (docs/backups.md).
+    ./system/backup.nix
     # An SSH server for the keys in sshAuthorizedKeys; none while that
     # list is empty.
     ./system/ssh.nix
-    # Needed by network/protonvpn.nix. fresh-install.sh leaves both out if
-    # it can't find the age key (docs/installing.md).
+    # Master-machine tool (`deploy-laptops`) to update other machines in hosts/
+    # over SSH. Only active when sshAuthorizedKeys is empty.
+    ./system/deploy-laptops.nix
+    # Needed by network/protonvpn.nix and network/home-network.nix.
+    # fresh-install.sh leaves them out if it can't find the age key (docs/installing.md).
     ./system/secrets.nix
 
     # --- Desktop session ---
@@ -93,5 +98,12 @@
     ./network/protonvpn.nix
     # Its launcher runs Vesktop, from home/apps/vesktop.nix.
     ./network/tor.nix
+    # Restricts laptop SSH/mDNS/Steam discovery to trusted home Wi-Fi networks.
+    # Needs system/secrets.nix.
+    ./network/home-network.nix
+    # Private mesh VPN with a default-deny firewall chain on tailscale0.
+    ./network/tailscale.nix
+    # Continuous peer-to-peer file synchronisation.
+    ./network/syncthing.nix
   ];
 }

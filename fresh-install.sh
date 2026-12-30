@@ -129,6 +129,7 @@ REQUIRED_MODULES=(
 # "# needs: B" after the module's line (parse_imports).
 declare -gA MODULE_NEEDS=(
     [network/protonvpn.nix]="system/secrets.nix"  # reads config.sops.secrets
+    [network/home-network.nix]="system/secrets.nix" # reads trusted home Wi-Fi names from sops secrets
     [gaming/roblox.nix]="desktop/flatpak.nix"     # a Flatpak app
     [desktop/flatpak-store.nix]="desktop/flatpak.nix" # a store for Flathub
     [gaming/vr.nix]="gaming/steam.nix"            # ALVR streams SteamVR

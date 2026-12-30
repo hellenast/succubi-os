@@ -38,12 +38,12 @@ fresh-install.sh     from-scratch install, run from that stick: by its install w
 installer/           the stick's ISOs: the live desktop with its install window (nix build .#installer-iso), and a minimal text one
 modules/
   default.nix        the list of system modules
-  system/            disk, boot, name and logo, GPU, hardware, users, nix (+ the deploy command), the settings command, memory, CPU scheduler, power, disk health, snapshots, SSH, secrets
+  system/            disk, boot, name and logo, GPU, hardware, users, nix (+ the deploy command), the settings command, memory, CPU scheduler, power, disk health, snapshots, backups + Proton Drive sync, SSH, deploy-laptops, secrets
   desktop/           Hyprland session, audio, caelestia (system side), Thunar, GNOME Disks, Mission Center, Flatpak, macro pad, soundboard
   apps/              dev tooling, Claude Code
   gaming/            Steam (+ Millennium theme), Heroic (+ caelestia theme), ProtonPlus, Minecraft, Roblox (+ anti-AFK), CrossMacro, Input Remapper, OpenRazer, trainers, VR, VRChat avatar tools
   virtualisation/    Windows VM, Waydroid
-  network/           ProtonVPN split tunnel, Tor
+  network/           ProtonVPN split tunnel, Tor, home-network firewall, Tailscale, Syncthing
   home/              home-manager: caelestia, Hyprland config, terminal, your own secrets, environments, apps
 tests/               the boot test, the scripts' tests, the linters (docs/deploying.md)
 .github/             the checks GitHub runs on every push, the weekly input bump, the ISO's release
@@ -59,6 +59,8 @@ docs/
 - [Deploying and updating](docs/deploying.md) — the `deploy` command and the bar's Deploy button, and, for work on the OS, the checks on GitHub and the weekly input bump
 - [When something breaks](docs/recovery.md) — going back to an earlier system, from the desktop, the boot menu or the install stick
 - [Snapshots and the health icon](docs/snapshots.md) — getting a file back from the last few days, and what the bar's shield watches
+- [Backups and Proton Drive sync](docs/backups.md) — nightly encrypted restic backups to Proton Drive, folder sync on deploy, and the health icon
+- [The home network](docs/home-network.md) — keeping laptop SSH, mDNS and Steam discovery open on trusted home Wi-Fi only
 - [Keyboard shortcuts](docs/keybinds.md) — every shortcut of the desktop, and which ones SuccubiOS changes
 - [Manual setup](docs/manual-setup.md) — everything a rebuild can't do for you
   - [Secrets](docs/secrets.md) — sops-nix and the age key

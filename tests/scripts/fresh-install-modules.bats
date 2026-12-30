@@ -178,7 +178,7 @@ machine() {
                        for module in "${MOD_KEYS[@]}"; do switch_module "$module" 1 quiet; done
                        echo --; modules_off'
     [ "$status" -eq 0 ]
-    off=$'system/secrets.nix\nnetwork/protonvpn.nix'
+    off=$'system/secrets.nix\nnetwork/protonvpn.nix\nnetwork/home-network.nix'
     [[ $output == "$off"$'\n--\n'* ]]
     [[ $output == *"system/secrets can't be installed: no age key found."* ]]
     [[ $output == *"network/protonvpn can't be installed: it needs system/secrets (no age key found)."* ]]
@@ -190,7 +190,8 @@ machine() {
     [ "$status" -eq 0 ]
     [[ $output == *'"system/secrets.nix"  # no age key found'* ]]
     [[ $output == *'"network/protonvpn.nix"  # needs system/secrets'* ]]
-    [ "$(wc -l <<<"$output")" -eq 4 ]
+    [[ $output == *'"network/home-network.nix"  # needs system/secrets'* ]]
+    [ "$(wc -l <<<"$output")" -eq 5 ]
 }
 
 @test "no secrets in the config: the same modules are off, and the list says that's why" {
@@ -456,7 +457,8 @@ disabled() { awk '/disabledModules = \[/,/\];/' "$T/config/hosts/$1/variables.ni
     [ "$status" -eq 0 ]
     [ "$(jq -r '.[] | select(.key == "system/secrets.nix") | .locked' <<<"$output")" = "this computer has no age key ($T/no-key)" ]
     [ "$(jq -r '.[] | select(.key == "network/protonvpn.nix") | .locked' <<<"$output")" = 'needs system/secrets' ]
-    [ "$(jq -r 'map(select(.locked != "")) | length' <<<"$output")" = 2 ]
+    [ "$(jq -r '.[] | select(.key == "network/home-network.nix") | .locked' <<<"$output")" = 'needs system/secrets' ]
+    [ "$(jq -r 'map(select(.locked != "")) | length' <<<"$output")" = 3 ]
 }
 
 @test "settings_switch: off takes what needs the module, and says which" {
@@ -527,7 +529,7 @@ gaming/vr.nix' ]
     # Off, they can go: a machine that had them and lost its key.
     NOKEY=1 settings all 'settings_switch system/secrets.nix off'
     [ "$status" -eq 0 ]
-    [ "$output" = 'network/protonvpn.nix' ]
+    [ "$output" = $'network/protonvpn.nix\nnetwork/home-network.nix' ]
     # No reason next to an entry that was asked for.
     ! grep -q 'no age key' "$T/config/hosts/all/variables.nix"
     # And with the key, both come.

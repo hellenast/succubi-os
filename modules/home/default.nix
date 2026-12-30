@@ -61,6 +61,7 @@ in
     ./apps/calculator.nix
     ./apps/bitwarden.nix
     ./apps/rustdesk.nix
+    ./apps/deskflow.nix
     # Its bind goes into home/hyprland.nix's Hyprland config.
     ./apps/ocr.nix
   ];
@@ -110,7 +111,6 @@ in
   # gets a module of its own.
   home.packages = with pkgs; [
     cursorPackage      # cursor theme (home.pointerCursor above)
-    deskflow           # shares this keyboard and mouse with another computer
 
     # Microsoft's core fonts (Arial, Times New Roman, Verdana, ...) and
     # Chinese/Japanese/Korean, so documents and pages that ask for them

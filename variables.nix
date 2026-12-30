@@ -126,4 +126,16 @@
   # variables.nix, for example
   #   environments.work.folders = [ "projects/work" ];
   environments = { };
+
+  # --- Backups and Proton Drive sync (system/backup.nix) ---
+  # Extra folders backed up nightly alongside the home folder and age key
+  # (e.g. "/var/lib/my-service"). Missing paths are skipped.
+  backupPaths = [ ];
+  # Extra restic exclude patterns on top of backup.nix's defaults ("~/" is
+  # expanded to the user's home folder).
+  backupExcludes = [ ];
+  # Folders synced from Proton Drive on every deploy (`drive-sync`).
+  backupSyncFolders = [
+    { name = "Wallpapers"; remote = "/my-files/Wallpapers"; local = "$HOME/Pictures/Wallpapers"; }
+  ];
 }
