@@ -200,7 +200,7 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds(hyprctl("version"), timeout=120)
 
         with subtest("the caelestia shell starts, and stays up"):
-            # The dots' execs.lua runs `caelestia shell -d`, which starts
+            # The dots' execs.lua runs `caelestia shell start -d`, which starts
             # quickshell with the shell's config.
             machine.wait_until_succeeds("pgrep -u ${user} -f quickshell", timeout=180)
             # And it's on screen: its bar and panels are layer surfaces,

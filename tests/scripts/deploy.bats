@@ -32,7 +32,8 @@ setup() {
         if IFS= read -r path; then echo "$path" >"$LOG/switched-to"; fi'
     stub nvd 'echo "nvd $*" >>"$LOG/calls"'
     stub systemctl 'echo "systemctl $*" >>"$LOG/calls"'
-    stub restart-shell 'echo restart-shell >>"$LOG/calls"'
+    # The new system's, which knows how its own bar is started.
+    stub restart-shell-if-changed 'echo restart-shell >>"$LOG/calls"' "$SYS"
     deploy=$(testable "$TOOL_DEPLOY")
 }
 
@@ -127,6 +128,21 @@ in_git() {
     grep -q "^nvd diff $FAKE_RUN/current-system $FAKE_OUT" "$LOG/calls"
     grep -q "^restart-shell" "$LOG/calls"
     grep -q "^systemctl --user start succubi-updates.service" "$LOG/calls"
+}
+
+@test "deploy: the bar is restarted by the new system's command, not the outgoing one's" {
+    in_git
+    # The switch replaces the command: only the one there afterwards runs.
+    stub restart-shell-if-changed 'echo outgoing-restart >>"$LOG/calls"' "$SYS"
+    stub pkexec '
+        echo ready
+        if IFS= read -r path; then
+            printf "#!%s\necho incoming-restart >>\"\$LOG/calls\"\n" "$BASH" >"$SYS/restart-shell-if-changed"
+        fi'
+    run "$deploy" switch </dev/null
+    [ "$status" -eq 0 ]
+    grep -q "^incoming-restart" "$LOG/calls"
+    ! grep -q "^outgoing-restart" "$LOG/calls"
 }
 
 @test "deploy: from the bar, it leaves the count to deploy-from-bar" {

@@ -326,7 +326,7 @@ in
       # graphical-session.target, but that target never activates here
       # (greetd execs Hyprland directly — see desktop/session.nix). The
       # shell really starts from the dots' hypr/hyprland/execs.lua
-      # (`caelestia shell -d`), as a Hyprland child. So the unit would be
+      # (`caelestia shell start -d`), as a Hyprland child. So the unit would be
       # dead weight, and any env vars must be set through hl.env() in
       # hypr-user.lua (home/hyprland.nix) to reach the shell.
       systemd.enable = false;
@@ -426,7 +426,7 @@ in
 
           # quickshell never stops a Process's command when it exits, on
           # SIGTERM or SIGKILL, so every bar that ended (a deploy's restart,
-          # a logout, `caelestia shell -k`) left its `nmcli monitor` running
+          # a logout, `caelestia shell stop`) left its `nmcli monitor` running
           # forever, twenty of them by the end of an evening. setpriv
           # has the kernel send it SIGTERM when its parent, the bar, dies.
           # It execs nmcli, so the bar still reads nmcli's own output. The
@@ -1127,7 +1127,7 @@ in
           # had them keeps as they were, and whatever else asks whether
           # game mode is on was told no. Now it's told yes: the daemon
           # turns game mode on when it finds it off, at the start and when
-          # something turns it off (`caelestia shell gameMode disable`),
+          # something turns it off (`caelestia shell ipc gameMode disable`),
           # and applies it without the toast that says so at every login.
           substituteInPlace daemons/GameMode.qml \
             --replace-fail 'function syncState(enableDisable: bool): void {' 'function syncState(enableDisable: bool): void {

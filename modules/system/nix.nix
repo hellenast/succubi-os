@@ -129,7 +129,7 @@ let
 
       # Every running bar as "pid config_path". `list` without --all only
       # shows instances of the build it's run from, so a bar from an older
-      # build would look like no bar at all; the CLI's `caelestia shell -r`
+      # build would look like no bar at all; the CLI's `caelestia shell restart`
       # has the same blind spot, which is why the old bar is stopped here,
       # by PID. With nothing running, quickshell prints a notice instead
       # of JSON, and jq's failure makes that an empty list.
@@ -466,9 +466,11 @@ let
         nvd diff "$before" "$out"
       fi
 
-      # A new version of the bar shows now, not at the next login.
+      # A new version of the bar shows now, not at the next login. The new
+      # system's command, not the one this deploy came with: the bar it
+      # starts is the new one, whose CLI may be started another way.
       if [ "$action" != boot ]; then
-        ${restartShell}/bin/restart-shell-if-changed || true
+        /run/current-system/sw/bin/restart-shell-if-changed || true
       fi
 
       # Files that follow the machine without being in a repo, where a

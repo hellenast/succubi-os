@@ -47,7 +47,6 @@ testable() {
     sed -e "s|^export PATH=\"|export PATH=\"$STUBS:|" \
         -e "s|/run/current-system|$FAKE_RUN/current-system|g" \
         -e "s|/run/wrappers/bin/pkexec|$STUBS/pkexec|g" \
-        -e "s|/nix/store/[a-z0-9]*-restart-shell-if-changed/bin/restart-shell-if-changed|$STUBS/restart-shell|g" \
         "$1" >"$copy"
     chmod +x "$copy"
     grep -q "^export PATH=\"$STUBS:" "$copy" || { echo "testable: $1 has no PATH line to extend" >&2; return 1; }

@@ -236,7 +236,7 @@ pkgs.testers.runNixOSTest {
         button("three", 2)
         wait_for("three to be minimised", lambda: windows()["three"]["workspace"]["name"] == "special:minimised-1")
         wait_for("two to be in use", lambda: active() == "two")
-        wait_for("the bar to have it", lambda: machine.succeed(as_user("caelestia shell windows minimised")).strip() == "three")
+        wait_for("the bar to have it", lambda: machine.succeed(as_user("caelestia shell ipc windows minimised")).strip() == "three")
         machine.sleep(5)
         machine.screenshot("minimised")
 
