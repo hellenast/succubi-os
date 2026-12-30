@@ -201,19 +201,19 @@ let
           Q_INVOKABLE void setStill(bool still);'
       substituteInPlace plugin/src/Caelestia/Config/appearanceconfig.cpp \
         --replace-fail 'void AnimDurations::bindTokens(AnimDurationTokens* tokens) {' 'qreal AnimDurations::effectiveScale() const {
-          return AnimStill::instance()->still ? 0 : m_scale;
-      }
+    return AnimStill::instance()->still ? 0 : m_scale;
+}
 
-      void AnimDurations::setStill(bool still) {
-          auto* const hold = AnimStill::instance();
-          if (hold->still == still)
-              return;
-          hold->still = still;
-          Q_EMIT hold->changed();
-      }
+void AnimDurations::setStill(bool still) {
+    auto* const hold = AnimStill::instance();
+    if (hold->still == still)
+        return;
+    hold->still = still;
+    Q_EMIT hold->changed();
+}
 
-      void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
-          connect(AnimStill::instance(), &AnimStill::changed, this, &AnimDurations::valuesChanged, Qt::UniqueConnection);'
+void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
+    connect(AnimStill::instance(), &AnimStill::changed, this, &AnimDurations::valuesChanged, Qt::UniqueConnection);'
 
       # The ten lengths, each a token times the scale: times the scale
       # in effect.
@@ -227,12 +227,17 @@ let
       substituteInPlace plugin/src/Caelestia/CMakeLists.txt \
         --replace-fail '        toaster.cpp' '        toaster.cpp
               touchpadscroll.cpp'
+
+      # Turn shell transparency off while animations are held still (game
+      # mode, lowMemory), without changing the user's transparency setting.
+      substituteInPlace plugin/src/Caelestia/Scheme/colours.cpp \
+        --replace-fail '#include "config/rootnodes.hpp"' '#include "config/rootnodes.hpp"
+#include "config/appearanceconfig.hpp"' \
+        --replace-fail '    connect(transparency, &config::AppearanceTransparency::layersChanged, this, &Colours::updateLayer);' '    connect(transparency, &config::AppearanceTransparency::layersChanged, this, &Colours::updateLayer);
+    connect(config::AnimStill::instance(), &config::AnimStill::changed, this, &Colours::updateLayer);' \
+        --replace-fail '    if (!transparency->enabled())' '    if (!transparency->enabled() || config::AnimStill::instance()->still)'
     '';
   });
-
-  # The same condition for the shell's transparency, off wherever blur is
-  # (see the Colours.qml patch below).
-  shellOpaque = gifsOff;
 
   # What game mode does outside Hyprland and the shell, on and off.
   gameModeAppsOn = ''${gtkAnimationsOff}
@@ -253,63 +258,49 @@ let
   shellGifsDir = "${config.xdg.dataHome}/caelestia/gifs";
   legacyShellGifsDir = "${config.home.homeDirectory}/Pictures/GIFs";
 
-  # caelestia-cli, patched. Its Thunar style (templates/thunar.css, rendered
-  # into ~/.config/gtk-3.0 and gtk-4.0) has the file view and the sidebar
-  # start invisible and fade in through an animation; with GTK's
-  # animations off (game mode, lowMemory: gtkAnimationsKey below) GTK
-  # skips animations, so they never appeared: an empty Thunar. Visible by
-  # default instead, and the animation fades in from invisible (`both`
-  # holds that first frame through its delay), so with animations on it
-  # looks the same. The shell's with-cli package takes this one too, since
-  # the shell runs its own copy on wallpaper changes. Added to the
-  # package's own patchPhase, which replaces the default one, so a
-  # postPatch would never run.
-  #
-  # dontCheckPythonMetadata: nixpkgs now checks that a Python package's
-  # name here is the one its own metadata gives, and this one's isn't
-  # ("caelestia-cli" here, "caelestia" there), which fails its build.
-  # Upstream's packaging, at a release that won't change (flake.nix).
-  caelestiaCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-    dontCheckPythonMetadata = true;
-    patchPhase = (old.patchPhase or "") + ''
-
-      substituteInPlace src/caelestia/data/templates/thunar.css \
+  # caelestia-lib (the C++ library behind caelestia-cli v2 and caelestia-shell
+  # v2.7), patched:
+  # 1. Its Thunar style (src/theme/data/thunar.css, rendered into
+  #    ~/.config/gtk-3.0 and gtk-4.0) has the file view and sidebar start
+  #    invisible and fade in through an animation; with GTK's animations off
+  #    (game mode, lowMemory) they stayed invisible. Visible by default
+  #    instead, fading from 0 with `both`.
+  # 2. When no scheme.json exists yet (a fresh install), setting the first
+  #    wallpaper generates `dynamic-hard` (near-black surfaces) from it rather
+  #    than falling back to the static default scheme.
+  caelestiaLib = inputs.caelestia-shell.inputs.caelestia-lib.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace src/theme/data/thunar.css \
         --replace-fail '    opacity: 0;
-      ' "" \
+' "" \
         --replace-fail 'ease forwards;' 'ease both;' \
         --replace-fail '@keyframes fading {' '@keyframes fading {
-          from {
-              opacity: 0;
-          }'
+    from {
+        opacity: 0;
+    }'
 
-      # The scheme a new install starts with is "dynamic", the one made
-      # from the wallpaper, in its "hard" flavour (near-black surfaces),
-      # where the CLI's own default is Catppuccin Mocha whatever the
-      # wallpaper is. Until a wallpaper is chosen there
-      # is nothing to make colours from, so it holds Catppuccin Mocha's in
-      # the meantime; the first wallpaper (home/hyprland.nix picks one at
-      # the first login) makes its own. A scheme chosen in the shell is
-      # saved and never comes through here.
-      substituteInPlace src/caelestia/utils/scheme.py \
-        --replace-fail 'self._name = "catppuccin"' 'self._name = "dynamic"' \
-        --replace-fail 'self._flavour = "mocha"' 'self._flavour = "hard"' \
-        --replace-fail 'self._variant = "tonalspot"
-                  self._colours = read_colours_from_file(self.get_colours_path())' 'self._variant = "tonalspot"
-                  self._colours = read_colours_from_file(scheme_data_dir / "catppuccin" / "mocha" / "dark.txt")'
+      substituteInPlace src/wallpaper/wallpaper.cpp \
+        --replace-fail '    if (!state)
+        return scheme::defaultScheme();' '    if (!state)
+        return dynamicScheme(path, { .name = u"dynamic-hard"_s, .flavour = u"tonalspot"_s, .mode = scheme::Mode::Dark }, smart);' \
+        --replace-fail '    return QStringLiteral(CAELESTIA_DEFAULT_WALLPAPER);' '    return u"${import ../system/branding/wallpaper.nix { inherit pkgs; }}"_s;'
     '';
   });
 
-  # A Python interpreter that can import caelestia-cli's own modules (its
-  # site-packages plus dependencies, the same set its wrapper loads), so
-  # renderCaelestiaTemplates can call the CLI's real rendering code.
-  caelestiaCliPython = let
-    cli = config.programs.caelestia.cli.package;
-    python = lib.findFirst (p: (p.pname or "") == "python3") pkgs.python3 cli.propagatedBuildInputs;
-    modules = python.pkgs.requiredPythonModules (builtins.filter (p: p ? pythonModule) cli.propagatedBuildInputs);
-  in pkgs.writeShellScript "caelestia-cli-python" ''
-    export PYTHONPATH=${lib.makeSearchPath python.sitePackages ([ cli ] ++ modules)}
-    exec ${python.interpreter} "$@"
-  '';
+  caelestiaCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+    caelestia-lib = caelestiaLib;
+  };
+
+  # Custom templates registered via `xdg.configFile."caelestia/templates/<name>"`
+  # by app modules, exported as caelestia-lib's `themes/templates.json`
+  # manifest so `caelestia-cli` v2 renders each one into
+  # `~/.local/state/caelestia/theme/<name>`.
+  templateEntries = lib.mapAttrsToList (path: _: let
+    name = lib.removePrefix "caelestia/templates/" path;
+  in {
+    from = "../templates/${name}";
+    to = "${config.xdg.stateHome}/caelestia/theme/${name}";
+  }) (lib.filterAttrs (path: _: lib.hasPrefix "caelestia/templates/" path) config.xdg.configFile);
 in
 {
   imports = [ inputs.caelestia-shell.homeManagerModules.default ];
@@ -393,6 +384,7 @@ in
       # and Back up now buttons. The QML is in ./caelestia-system-health.
       package = (inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.override {
         caelestia-cli = caelestiaCli;
+        caelestia-lib = caelestiaLib;
       }).overrideAttrs (old: {
         # The plugin with game mode's hold on the animations (stillPlugin,
         # above), in place of the shell's own: among what it's built
@@ -493,7 +485,7 @@ in
           substituteInPlace modules/drawers/ContentWindow.qml \
             --replace-fail '    readonly property real roundingScale: ' '    readonly property bool squared: (RuntimeState.gameMode && GlobalConfig.utilities.gameMode.options["decoration:rounding"] === 0) || contentItem.Config.border.rounding === 0
               readonly property real roundingScale: ' \
-            --replace-fail 'radius: Tokens.rounding.extraLarge' 'radius: root.squared ? 0 : Tokens.rounding.extraLarge' \
+            --replace-fail 'radius: Config.border.screenRounding * root.roundingScale' 'radius: root.squared ? 0 : Config.border.screenRounding * root.roundingScale' \
             --replace-fail 'smoothing: root.contentItem.Config.border.smoothing' 'smoothing: root.squared ? 0 : root.contentItem.Config.border.smoothing'
 
           # With their slide gone (the next patch), those panels still
@@ -505,7 +497,7 @@ in
           # so nothing below reaches it: its scale is 0 instead, in game
           # mode and with lowMemory.
           substituteInPlace modules/drawers/ContentWindow.qml \
-            --replace-fail 'deformScale: (deformAmount * Config.appearance.deformScale) / 10000' 'deformScale: ${panelsStill} ? 0 : (deformAmount * Config.appearance.deformScale) / 10000'
+            --replace-fail 'deformScale: Config.appearance.deformScale' 'deformScale: ${panelsStill} ? 0 : Config.appearance.deformScale'
 
           # Beeper has the messages of WhatsApp, Discord and Signal too:
           # with the apps of those open as well, each was notified twice.
@@ -513,9 +505,11 @@ in
           # would leave Discord's unsaid), drops theirs while Beeper runs.
           cp ${./caelestia-beeper/SuccubiMessages.qml} services/SuccubiMessages.qml
           substituteInPlace services/Notifs.qml \
-            --replace-fail 'onNotification: notif => {' 'onNotification: notif => {
+            --replace-fail 'onNotification: notif => store.add(notif, root.shouldShowPopup())' 'onNotification: notif => {
                       if (SuccubiMessages.isDouble(notif))
-                          return;'
+                          return;
+                      store.add(notif, root.shouldShowPopup());
+                  }'
           substituteInPlace modules/nexus/pages/services/NotificationsPage.qml \
             --replace-fail '        StepperRow {
                       label: Tr.tr("Default timeout")' '        ToggleRow {
@@ -592,22 +586,6 @@ in
           substituteInPlace modules/session/Content.qml \
             --replace-fail 'active: Config.paths.sessionGif.trim() !== ""' 'active: !(${gifsOff}) && Config.paths.sessionGif.trim() !== ""'
 
-          # The shell's own transparency (Wallpaper & style, in its
-          # settings) off in game mode, and always with lowMemory, like
-          # the windows' above. It's made to sit on blur, which is off
-          # there: without it the bar, the panels and the lock screen
-          # show the wallpaper and the windows behind sharply through
-          # their text. The setting itself is left alone, so it's back
-          # as game mode goes off, and its switch in the settings shows
-          # the setting rather than what's in effect, or it would read
-          # off in game mode and turn the setting off when clicked on.
-          substituteInPlace services/Colours.qml \
-            --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
-          import Caelestia.State as CState' \
-            --replace-fail 'readonly property bool enabled: Tokens.transparency.enabled' 'readonly property bool enabled: Tokens.transparency.enabled && !(${shellOpaque})'
-          substituteInPlace modules/nexus/pages/WallpaperAndStyle.qml \
-            --replace-fail 'checked: Colours.transparency.enabled' 'checked: GlobalConfig.appearance.transparency.enabled'
-
           # Game mode also tells apps to cut their animations, through
           # GTK's animations setting (gtkAnimationsKey above), which they
           # follow live, and makes kitty's background opaque
@@ -663,22 +641,6 @@ in
                       }
                   },'
 
-          # Nor Wallpaper & style's Colours button, whose page is one more of
-          # those. The page itself stays, with nothing that opens it.
-          substituteInPlace modules/nexus/pages/WallpaperAndStyle.qml \
-            --replace-fail '            IconTextButton {
-                          icon: "palette"
-                          text: Tr.tr("Colours")
-                          font: Tokens.font.body.large
-                          isRound: true
-                          shapeMorph: true
-                          type: IconTextButton.Tonal
-                          horizontalPadding: Tokens.padding.extraLarge
-                          verticalPadding: Tokens.padding.medium
-                          onClicked: root.nState.openSubPage(3) // Colours page
-                      }
-          ' ""
-
           # No fade-out for an item a list drops, in the launcher's results
           # and the lock screen's notifications. With one, a list that
           # changed again while an item was still fading (typing on, a
@@ -721,9 +683,9 @@ in
           # Every list of the shell's with transitions, and each of
           # their transitions but the two fade-outs taken out above.
           moving='GlobalConfig.appearance.anim.durations.effectiveScale > 0'
-          lists="components/filedialog/FolderContents.qml modules/bar/components/Tray.qml modules/bar/popouts/kblayout/KbLayout.qml
+          lists="modules/bar/components/Tray.qml modules/bar/popouts/kblayout/KbLayout.qml
             modules/launcher/AppList.qml modules/lock/NotifDock.qml modules/nexus/common/ItemList.qml modules/nexus/common/ListEditor.qml
-            modules/notifications/Content.qml modules/utilities/cards/RecordingList.qml"
+            modules/utilities/cards/RecordingList.qml"
           for list in $lists; do
             grep -q '^import Caelestia.Config$' "$list" || { echo "$list doesn't import Caelestia.Config, which the patch below needs" >&2; exit 1; }
             awk -v moving="$moving" '
@@ -741,8 +703,8 @@ in
           done
           given=$(cat $lists | grep -cF "enabled: $moving")
           all=$(cat $lists | grep -cE '^ *(add|remove|move|displaced|addDisplaced|removeDisplaced|moveDisplaced|populate): Transition \{$')
-          if [ "$given" != 29 ] || [ "$all" != 31 ]; then
-            echo "The shell's lists have $all transitions, $given of them now off with the animations: not the 31 and 29 this patch knows." >&2
+          if [ "$given" != 24 ] || [ "$all" != 26 ]; then
+            echo "The shell's lists have $all transitions, $given of them now off with the animations: not the 26 and 24 this patch knows." >&2
             exit 1
           fi
           # A list with transitions that isn't among those: the shell has a new one.
@@ -751,42 +713,6 @@ in
             echo "Lists with transitions this patch doesn't know: $others" >&2
             exit 1
           fi
-
-          # The lock screen's notifications, one line each under their
-          # app's name: the lines of one app were drawn on top of each
-          # other whenever game mode was on. A line appears by growing
-          # from no height to its text's, and that animation starts
-          # before the text has a height, so it grows to none. With time
-          # to run, it picks the height up on the way; game mode gives
-          # animations no time, and the line stayed at no height for
-          # good, with the next one drawn 4 pixels below it. Once the
-          # line has appeared, its height is its text's (a line going
-          # away keeps shrinking to nothing, as before).
-          substituteInPlace modules/lock/NotifGroup.qml \
-            --replace-fail '                    ParallelAnimation {
-                                  running: true
-          ' '                    ParallelAnimation {
-                                  running: true
-                                  onFinished: {
-                                      if (!notif.modelData?.closed)
-                                          notif.Layout.preferredHeight = Qt.binding(() => notif.implicitHeight);
-                                  }
-          '
-
-          # With no wallpaper chosen yet, the shell shows a picture of
-          # its own and chooses it too, by running the CLI. A new
-          # install's first login has no choice yet, and its own pick
-          # (home/first-wallpaper.nix) then ran against the shell's:
-          # either could come last, so a machine could start on the
-          # shell's picture, with a scheme made from it. The picture
-          # shown meanwhile is SuccubiOS's own wallpaper, and the shell
-          # chooses nothing: the first login's pick is the only one.
-          substituteInPlace services/Wallpapers.qml \
-            --replace-fail 'Quickshell.shellPath("assets/wallpaper.webp")' '"${import ../system/branding/wallpaper.nix { inherit pkgs; }}"' \
-            --replace-fail '                wall = root.fallback;
-                          Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '                wall = root.fallback;' \
-            --replace-fail '            root.previewColourLock = false;
-                      Quickshell.execDetached(["caelestia", "wallpaper", "-f", root.fallback, ...root.smartArg]);' '            root.previewColourLock = false;'
 
           # A tray icon's menu read each entry's text, icon and state as
           # if the entry were always there. A program that rebuilds its
@@ -804,7 +730,7 @@ in
             --replace-fail 'item.modelData.triggered();' 'item.modelData?.triggered();' \
             --replace-fail 'active: item.modelData.icon !== ""' 'active: (item.modelData?.icon ?? "") !== ""' \
             --replace-fail 'source: item.modelData.icon' 'source: item.modelData?.icon ?? ""' \
-            --replace-fail 'item.modelData.enabled ? Colours.palette.m3onSurface' 'item.modelData?.enabled ? Colours.palette.m3onSurface' \
+            --replace-fail 'item.modelData.enabled ? Colours.palette.onSurface' 'item.modelData?.enabled ? Colours.palette.onSurface' \
             --replace-fail 'text: item.modelData.text' 'text: item.modelData?.text ?? ""' \
             --replace-fail 'active: item.modelData.hasChildren' 'active: item.modelData?.hasChildren ?? false'
           # And the same of the icon itself, where each icon's menu is
@@ -829,7 +755,7 @@ in
             --replace-fail 'AnimatedLogo {' 'ColouredIcon {
                               source: SysInfo.osLogo
                               implicitSize: 112
-                              colour: Colours.palette.m3primary' \
+                              colour: Colours.palette.primary' \
             --replace-fail 'text: "Caelestia"' 'text: "SuccubiOS"' \
             --replace-fail 'text: CUtils.version ? `v''${CUtils.version}` : "…"' 'text: "v${succubiosVersion}"' \
             --replace-fail 'value: CUtils.version || "…"' 'value: ${shellVersionQml}
@@ -945,7 +871,7 @@ in
           substituteInPlace shell.qml \
             --replace-fail 'import qs.services' 'import qs.services
           import qs.modules' \
-            --replace-fail '    AreaPicker {}' '    AreaPicker {}
+            --replace-fail '    Drawers {}' '    Drawers {}
               WindowSwitcher {}
               SnapPreview {}'
           substituteInPlace modules/bar/Bar.qml \
@@ -968,14 +894,16 @@ in
                                   }
                               }'
           substituteInPlace modules/nexus/pages/WallpaperAndStyle.qml \
+            --replace-fail 'import qs.modules.nexus.common' 'import qs.modules.nexus.common
+          import qs.services' \
             --replace-fail '            last: true
                       text: Tr.tr("Dark theme")
-                      checked: !Colours.light
-                      onToggled: Colours.setMode(checked ? "dark" : "light")
+                      checked: Colours.mode === ColoursImpl.Dark
+                      onToggled: Colours.setMode(checked ? ColoursImpl.Dark : ColoursImpl.Light)
                   }' '            last: true
                       text: Tr.tr("Dark theme")
-                      checked: !Colours.light
-                      onToggled: Colours.setMode(checked ? "dark" : "light")
+                      checked: Colours.mode === ColoursImpl.Dark
+                      onToggled: Colours.setMode(checked ? ColoursImpl.Dark : ColoursImpl.Light)
                   }
 
                   DescribedSwitchRow {
@@ -1231,19 +1159,21 @@ in
       # The module's `settings` option (shell.json) is deliberately unused —
       # see seedCaelestiaShellConfig below.
 
-      # cli.json. The app modules add to this too: theme.enableDiscord and
-      # toggles.communication (apps/vesktop.nix), theme.enableChromium
+      # cli.json. The app modules add to this too: theme.targets.discord and
+      # toggles.communication (apps/vesktop.nix), theme.targets.chromium
       # (apps/helium.nix).
       cli.settings = {
         theme = {
-          enableTerm = true;
-          enableHypr = true;
-          enableFuzzel = true;
-          enableBtop = true;
-          enableGtk = true;
-          enableQt = true;
-          enableZed = false;  # Zed isn't installed
-          enableSpicetify = false;  # nor is Spotify
+          targets = {
+            terminal = true;
+            hypr = true;
+            fuzzel = true;
+            btop = true;
+            gtk = true;
+            qt = true;
+            zed = false;        # Zed isn't installed
+            spicetify = false;  # nor is Spotify
+          };
           iconTheme = "Papirus-Dark";
           iconThemeLight = "Papirus-Light";
           iconThemeDark = "Papirus-Dark";
@@ -1396,37 +1326,31 @@ in
       "org/gnome/desktop/interface".enable-animations = false;
     };
 
-    # The CLI only renders ~/.config/caelestia/templates on a scheme change,
-    # so a new or edited template would do nothing until the next wallpaper
-    # change. This renders them once per activation from the current scheme,
-    # using the CLI's own apply_user_templates() — the same output as a
-    # scheme change, without re-applying everything else. Runs after
-    # linkGeneration, once the template symlinks are in place. Non-fatal: if
-    # a CLI update moves these functions, the next scheme change still
-    # renders everything.
-    home.activation.renderCaelestiaTemplates = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      if [ -f "${config.xdg.stateHome}/caelestia/scheme.json" ]; then
-        $DRY_RUN_CMD ${caelestiaCliPython} -c 'from caelestia.utils.scheme import get_scheme; from caelestia.utils.theme import apply_user_templates; s = get_scheme(); apply_user_templates(s.colours, s.mode)' \
-          || echo "renderCaelestiaTemplates: rendering failed; templates render on the next scheme change instead" >&2
-      fi
-    '';
+    # Manifest telling caelestia-lib v2 which custom templates to render into
+    # ~/.local/state/caelestia/theme/ on every scheme change, and config.json
+    # (what caelestia-lib v2 reads; upstream's hm-module still writes cli.json).
+    xdg.configFile."caelestia/themes/templates.json".text = builtins.toJSON templateEntries;
+    xdg.configFile."caelestia/config.json".text = builtins.toJSON config.programs.caelestia.cli.settings;
 
-    # Thunar's style is rendered by the CLI only on a scheme change too, so
-    # a fix to its template (caelestiaCli above) would wait for the next
-    # wallpaper. Rendered here the same way the CLI does, into the GTK
-    # folders that already have one (none when the CLI's GTK theming is
-    # off).
-    home.activation.renderCaelestiaThunarStyle = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      if [ -f "${config.xdg.stateHome}/caelestia/scheme.json" ]; then
-        $DRY_RUN_CMD ${caelestiaCliPython} -c '
-      from caelestia.utils import theme
-      from caelestia.utils.scheme import get_scheme
-      css = theme.gen_replace(get_scheme().colours, theme.templates_dir / "thunar.css", hash=True)
-      for version in ("gtk-3.0", "gtk-4.0"):
-          dest = theme.config_dir / version / "thunar.css"
-          if dest.exists():
-              theme.atomic_write(dest, css)
-      ' || echo "renderCaelestiaThunarStyle: rendering failed; Thunar's style renders on the next scheme change instead" >&2
+    # The CLI only renders user templates and Thunar's style on a scheme
+    # change, so a new or edited template would wait for the next wallpaper.
+    # Re-applying the current scheme through `caelestia scheme set` renders
+    # both (and migrates the v1 "dynamic" + "hard" pair to v2's "dynamic-hard").
+    # Runs after linkGeneration, once templates.json and template symlinks are
+    # in place. Non-fatal if no wallpaper/scheme is set yet.
+    home.activation.renderCaelestiaTemplates = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      scheme_file="${config.xdg.stateHome}/caelestia/scheme.json"
+      if [ -f "$scheme_file" ]; then
+        name=$(${pkgs.jq}/bin/jq -r '.name // ""' "$scheme_file" 2>/dev/null || true)
+        flavour=$(${pkgs.jq}/bin/jq -r '.flavour // ""' "$scheme_file" 2>/dev/null || true)
+        mode=$(${pkgs.jq}/bin/jq -r '.mode // "dark"' "$scheme_file" 2>/dev/null || echo dark)
+        if [ "$name" = "dynamic" ] && [ "$flavour" = "hard" ]; then
+          $DRY_RUN_CMD ${caelestiaCli}/bin/caelestia scheme set -n dynamic-hard -m "$mode" >/dev/null \
+            || echo "renderCaelestiaTemplates: rendering failed; templates render on the next scheme change instead" >&2
+        else
+          $DRY_RUN_CMD ${caelestiaCli}/bin/caelestia scheme set -m "$mode" >/dev/null \
+            || echo "renderCaelestiaTemplates: rendering failed; templates render on the next scheme change instead" >&2
+        fi
       fi
     '';
 

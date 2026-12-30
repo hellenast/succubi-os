@@ -117,10 +117,10 @@ let
         # The same scripts as Print and Shift+Print (home/hyprland.nix).
         (exec "$HOME/.local/bin/screenshot-region.sh")
         (exec "$HOME/.local/bin/screenshot-full.sh")
-        (exec "caelestia record")
+        (exec "caelestia record toggle")
 
-        (exec "pkill fuzzel || caelestia clipboard")
-        (exec "pkill fuzzel || caelestia emoji -p")
+        (exec "pkill fuzzel || caelestia clipboard pick")
+        (exec "pkill fuzzel || caelestia emoji pick")
         (exec "hyprpicker -a")
 
         micKnob.press

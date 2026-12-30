@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -58,7 +59,7 @@ ConnectedRect {
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 font: Tokens.font.label.small
             }
 
@@ -67,7 +68,7 @@ ConnectedRect {
                 visible: text.length > 0
                 text: root.note
                 wrapMode: Text.Wrap
-                color: root.failed ? Colours.palette.m3error : Colours.palette.m3primary
+                color: root.failed ? Colours.palette.error : Colours.palette.primary
                 font: Tokens.font.label.small
             }
         }

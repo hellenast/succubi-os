@@ -31,6 +31,7 @@ ShellRoot {
 
     function check(): void {
         const found = shell.lines(dock, []);
+        found.sort((a, b) => a.mapToItem(dock, 0, 0).y - b.mapToItem(dock, 0, 0).y);
         const problems = [];
         if (found.length !== shell.expected)
             problems.push(`${found.length} lines, not ${shell.expected}`);

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -58,7 +59,7 @@ PageBase {
             visible: root.several
             wrapMode: Text.Wrap
             text: "Drag the screens to where they stand on your desk. Click one to change it."
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
 
@@ -157,7 +158,7 @@ PageBase {
                                 return "Going back to how it was...";
                             return `Back to how it was in ${SuccubiDisplay.left} second${SuccubiDisplay.left === 1 ? "" : "s"}`;
                         }
-                        color: Colours.palette.m3outline
+                        color: Colours.palette.outline
                         font: Tokens.font.label.small
                     }
                 }

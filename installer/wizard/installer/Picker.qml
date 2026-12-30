@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -55,7 +56,7 @@ ColumnLayout {
         visible: root.matches.length > 0
         implicitHeight: Math.min(list.contentHeight, 220) + Tokens.padding.small * 2
         radius: Tokens.rounding.medium
-        color: Colours.layer(Colours.palette.m3surfaceContainer, 1)
+        color: Colours.layer(Colours.palette.surfaceContainer, 1)
 
         StyledListView {
             id: list

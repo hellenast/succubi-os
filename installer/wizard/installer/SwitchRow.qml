@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -21,7 +22,7 @@ StyledRect {
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
     radius: Tokens.rounding.medium
-    color: Colours.layer(Colours.palette.m3surfaceContainer, 1)
+    color: Colours.layer(Colours.palette.surfaceContainer, 1)
 
     RowLayout {
         id: row
@@ -51,7 +52,7 @@ StyledRect {
                     implicitWidth: tagText.implicitWidth + Tokens.padding.small * 2
                     implicitHeight: tagText.implicitHeight + Tokens.padding.extraSmall
                     radius: Tokens.rounding.full
-                    color: Colours.palette.m3secondaryContainer
+                    color: Colours.palette.secondaryContainer
 
                     StyledText {
                         id: tagText
@@ -59,7 +60,7 @@ StyledRect {
                         anchors.centerIn: parent
                         text: root.tag
                         font: Tokens.font.label.small
-                        color: Colours.palette.m3onSecondaryContainer
+                        color: Colours.palette.onSecondaryContainer
                     }
                 }
 
@@ -75,7 +76,7 @@ StyledRect {
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
             }
         }
 

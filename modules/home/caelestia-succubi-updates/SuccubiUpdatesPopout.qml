@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -37,7 +38,7 @@ ColumnLayout {
         text: SuccubiUpdates.deploying
             ? `Downloading the rest of this machine: ${SuccubiUpdates.setup} modules beyond the core. A notification says when it's done.`
             : `${SuccubiUpdates.setup} of this machine's modules are still to be downloaded. It starts by itself once online; Deploy starts it now.`
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     // How far the deploy has got: a bar, the count of packages, and the
@@ -55,7 +56,7 @@ ColumnLayout {
         visible: text !== ""
         wrapMode: Text.Wrap
         text: SuccubiUpdates.progressText
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     StyledText {
@@ -63,7 +64,7 @@ ColumnLayout {
         visible: SuccubiUpdates.deploying && SuccubiUpdates.step === "fetching" && SuccubiUpdates.fetching !== ""
         elide: Text.ElideMiddle
         text: `Now: ${SuccubiUpdates.fetching}`
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     // Why the count above may be wrong. "no-repo" lasts until the first
@@ -75,7 +76,7 @@ ColumnLayout {
         text: SuccubiUpdates.problem === "no-repo"
             ? "~/succubi-os isn't a git checkout yet, and GitHub couldn't be reached to make it one. Check now tries again."
             : "Counted against the last check that reached GitHub. Check now tries again."
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     Repeater {
@@ -87,14 +88,14 @@ ColumnLayout {
             Layout.maximumWidth: 420
             text: modelData
             elide: Text.ElideRight
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
     }
 
     StyledText {
         visible: SuccubiUpdates.count > SuccubiUpdates.commits.length
         text: `and ${SuccubiUpdates.count - SuccubiUpdates.commits.length} more`
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     // Files waiting, a line per folder.
@@ -107,7 +108,7 @@ ColumnLayout {
             Layout.maximumWidth: 420
             wrapMode: Text.Wrap
             text: modelData
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
     }
 
@@ -120,13 +121,13 @@ ColumnLayout {
         text: SuccubiUpdates.checkFailed
             ? "The check failed: journalctl --user -u succubi-updates says why."
             : SuccubiUpdates.lastChecked ? `Checked at ${Qt.formatTime(SuccubiUpdates.lastChecked, Qt.locale().timeFormat(Locale.ShortFormat))}` : ""
-        color: SuccubiUpdates.checkFailed ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+        color: SuccubiUpdates.checkFailed ? Colours.palette.error : Colours.palette.onSurfaceVariant
     }
 
     StyledText {
         visible: SuccubiUpdates.dirty
         text: "Running uncommitted changes"
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     RowLayout {
@@ -136,8 +137,8 @@ ColumnLayout {
 
         IconTextButton {
             Layout.fillWidth: true
-            inactiveColour: Colours.palette.m3primaryContainer
-            inactiveOnColour: Colours.palette.m3onPrimaryContainer
+            inactiveColour: Colours.palette.primaryContainer
+            inactiveOnColour: Colours.palette.onPrimaryContainer
             verticalPadding: Tokens.padding.extraSmall
             disabled: SuccubiUpdates.checking || SuccubiUpdates.deploying
             text: SuccubiUpdates.checking ? "Checking..." : "Check now"
@@ -149,8 +150,8 @@ ColumnLayout {
         // git pull + deploy (deploy-from-bar, polkit asks for the password).
         IconTextButton {
             Layout.fillWidth: true
-            inactiveColour: Colours.palette.m3primary
-            inactiveOnColour: Colours.palette.m3onPrimary
+            inactiveColour: Colours.palette.primary
+            inactiveOnColour: Colours.palette.onPrimary
             verticalPadding: Tokens.padding.extraSmall
             disabled: SuccubiUpdates.pending === 0 || SuccubiUpdates.checking || SuccubiUpdates.deploying
             text: SuccubiUpdates.deploying ? "Deploying..." : "Deploy"

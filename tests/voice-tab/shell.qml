@@ -6,6 +6,7 @@
 // verdict is one line of the log, "RESULT ok" or "RESULT failed: ...".
 import QtQuick
 import Quickshell
+import Caelestia.Scheme
 import qs.components
 import qs.components.filedialog
 import qs.services
@@ -374,7 +375,7 @@ ShellRoot {
 
             width: dashboard.implicitWidth
             height: dashboard.implicitHeight
-            color: Colours.palette.m3surface
+            color: Colours.palette.surface
 
             Content {
                 id: dashboard

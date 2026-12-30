@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia
 import Caelestia.Config
+import Caelestia.Scheme
 import Caelestia.State
 import qs.components
 import qs.services
@@ -43,7 +44,7 @@ PageBase {
             visible: RuntimeState.gameMode
             wrapMode: Text.Wrap
             text: "Game mode is on, and holds all of this off until it's over."
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
 

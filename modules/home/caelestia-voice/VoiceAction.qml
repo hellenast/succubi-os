@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -17,7 +18,7 @@ RowLayout {
     MaterialIcon {
         Layout.alignment: Qt.AlignTop
         text: ({ running: "pending", done: "check", failed: "error", refused: "block", stopped: "stop_circle" })[root.state] ?? "check"
-        color: root.bad ? Colours.palette.m3error : Colours.palette.m3onSurfaceVariant
+        color: root.bad ? Colours.palette.error : Colours.palette.onSurfaceVariant
         fontStyle: Tokens.font.icon.small
     }
 
@@ -27,6 +28,6 @@ RowLayout {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font: Tokens.font.mono.small
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 }

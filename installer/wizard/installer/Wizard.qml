@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -199,7 +200,7 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.large
                     text: "This is the system running from the stick: nothing on this computer has been touched. Look around for as long as you like — what you change here is gone at the next start."
                 }
@@ -208,7 +209,7 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.medium
                     text: "Installing puts it on this computer's disk, in a few minutes. Nothing is erased before you've seen a summary and agreed to it."
                 }
@@ -240,7 +241,7 @@ Item {
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    color: Colours.palette.m3outline
+                    color: Colours.palette.outline
                     text: "This window is in the launcher as “Install SuccubiOS”, for later."
                 }
             }
@@ -270,7 +271,7 @@ Item {
 
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     text: "Its hardware and disks, and what there is to install. Nothing is changed."
                 }
 
@@ -278,7 +279,7 @@ Item {
                 // a minute or so.
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    color: Colours.palette.m3outline
+                    color: Colours.palette.outline
                     text: Setup.lastLine.replace(/^==> /, "")
                     font: Tokens.font.label.medium
                 }
@@ -299,7 +300,7 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     text: "error"
                     fontStyle: Tokens.font.icon.extraLarge
-                    color: Colours.palette.m3error
+                    color: Colours.palette.error
                 }
 
                 StyledText {
@@ -345,7 +346,7 @@ Item {
             StyledRect {
                 Layout.fillHeight: true
                 implicitWidth: 220
-                color: Colours.layer(Colours.palette.m3surfaceContainer, 1)
+                color: Colours.layer(Colours.palette.surfaceContainer, 1)
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -382,7 +383,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: entryRow.implicitHeight + Tokens.padding.medium * 2
                             radius: Tokens.rounding.full
-                            color: current ? Colours.palette.m3secondaryContainer : "transparent"
+                            color: current ? Colours.palette.secondaryContainer : "transparent"
                             opacity: open ? 1 : 0.45
 
                             StateLayer {
@@ -403,14 +404,14 @@ Item {
                                     text: entry.index < root.page && !entry.modelData.problem ? "check_circle" : entry.modelData.icon
                                     fill: entry.current ? 1 : 0
                                     fontStyle: Tokens.font.icon.medium
-                                    color: entry.current ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
+                                    color: entry.current ? Colours.palette.onSecondaryContainer : Colours.palette.onSurfaceVariant
                                 }
 
                                 StyledText {
                                     Layout.fillWidth: true
                                     text: entry.modelData.label
                                     font: Tokens.font.body.medium
-                                    color: entry.current ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
+                                    color: entry.current ? Colours.palette.onSecondaryContainer : Colours.palette.onSurface
                                 }
                             }
                         }
@@ -423,7 +424,7 @@ Item {
                     StyledText {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
-                        color: Colours.palette.m3outline
+                        color: Colours.palette.outline
                         text: "Nothing is written to any disk until the summary's last button."
                     }
                 }
@@ -453,7 +454,7 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         wrapMode: Text.Wrap
                         text: root.pages[root.page].problem
-                        color: Colours.palette.m3error
+                        color: Colours.palette.error
                     }
 
                     TextButton {
@@ -481,8 +482,8 @@ Item {
                     IconTextButton {
                         visible: root.last
                         horizontalPadding: Tokens.padding.extraLarge
-                        inactiveColour: Colours.palette.m3error
-                        inactiveOnColour: Colours.palette.m3onError
+                        inactiveColour: Colours.palette.error
+                        inactiveOnColour: Colours.palette.onError
                         disabled: !Setup.agreed
                         icon: "install_desktop"
                         text: "Erase the disk and install"

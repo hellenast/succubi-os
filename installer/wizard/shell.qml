@@ -4,6 +4,7 @@
 import QtQuick
 import Quickshell
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.installer
@@ -16,7 +17,7 @@ ShellRoot {
         id: win
 
         title: "Install SuccubiOS"
-        color: Colours.palette.m3surface
+        color: Colours.palette.surface
 
         implicitWidth: 1040
         implicitHeight: 720

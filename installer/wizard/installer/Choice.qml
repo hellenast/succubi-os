@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -22,13 +23,13 @@ StyledRect {
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + Tokens.padding.large * 2
     radius: Tokens.rounding.medium
-    color: selected ? Colours.palette.m3primaryContainer : Colours.layer(Colours.palette.m3surfaceContainer, 1)
+    color: selected ? Colours.palette.primaryContainer : Colours.layer(Colours.palette.surfaceContainer, 1)
     opacity: disabled ? 0.5 : 1
 
     StateLayer {
         radius: root.radius
         disabled: root.disabled
-        color: root.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+        color: root.selected ? Colours.palette.onPrimaryContainer : Colours.palette.onSurface
         onClicked: root.clicked()
     }
 
@@ -43,7 +44,7 @@ StyledRect {
             visible: root.icon.length > 0
             text: root.icon
             fontStyle: Tokens.font.icon.large
-            color: root.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+            color: root.selected ? Colours.palette.onPrimaryContainer : Colours.palette.onSurfaceVariant
         }
 
         ColumnLayout {
@@ -55,7 +56,7 @@ StyledRect {
                 text: root.title
                 font: Tokens.font.body.large
                 elide: Text.ElideRight
-                color: root.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                color: root.selected ? Colours.palette.onPrimaryContainer : Colours.palette.onSurface
             }
 
             StyledText {
@@ -63,7 +64,7 @@ StyledRect {
                 visible: text.length > 0
                 text: root.subtitle
                 wrapMode: Text.Wrap
-                color: root.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
+                color: root.selected ? Colours.palette.onPrimaryContainer : Colours.palette.onSurfaceVariant
             }
 
             StyledText {
@@ -71,14 +72,14 @@ StyledRect {
                 visible: text.length > 0
                 text: root.warning
                 wrapMode: Text.Wrap
-                color: Colours.palette.m3error
+                color: Colours.palette.error
             }
         }
 
         MaterialIcon {
             text: root.selected ? "radio_button_checked" : "radio_button_unchecked"
             fontStyle: Tokens.font.icon.medium
-            color: root.selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3outline
+            color: root.selected ? Colours.palette.onPrimaryContainer : Colours.palette.outline
         }
     }
 }

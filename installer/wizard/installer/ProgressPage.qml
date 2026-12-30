@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -44,7 +45,7 @@ Item {
             visible: !root.running
             text: root.done ? "check_circle" : "error"
             fontStyle: Tokens.font.icon.extraLarge
-            color: root.done ? Colours.palette.m3primary : Colours.palette.m3error
+            color: root.done ? Colours.palette.primary : Colours.palette.error
         }
 
         StyledText {
@@ -58,7 +59,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             font: Tokens.font.body.large
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             text: {
                 if (root.running)
                     return Setup.step;
@@ -82,7 +83,7 @@ Item {
             Layout.maximumWidth: root.width - Tokens.padding.extraLarge * 4
             visible: root.running
             elide: Text.ElideMiddle
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             text: root.fraction > 0 ? `${Math.round(root.fraction * 100)}% · ${Setup.detail}` : Setup.detail
         }
 
@@ -130,7 +131,7 @@ Item {
             Layout.fillHeight: true
             visible: root.showLog
             radius: Tokens.rounding.medium
-            color: Colours.layer(Colours.palette.m3surfaceContainer, 1)
+            color: Colours.layer(Colours.palette.surfaceContainer, 1)
 
             StyledListView {
                 id: logView
@@ -153,7 +154,7 @@ Item {
                     text: modelData
                     font: Tokens.font.mono.medium
                     wrapMode: Text.WrapAnywhere
-                    color: modelData.startsWith("!!") ? Colours.palette.m3error : modelData.startsWith("==>") ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                    color: modelData.startsWith("!!") ? Colours.palette.error : modelData.startsWith("==>") ? Colours.palette.primary : Colours.palette.onSurfaceVariant
                 }
             }
         }

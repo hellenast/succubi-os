@@ -159,14 +159,14 @@ let
         # Over SSH there's no HYPRLAND_INSTANCE_SIGNATURE: the first instance.
         hypr=(hyprctl)
         [ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || hypr+=(-i 0)
-        "''${hypr[@]}" eval 'hl.exec_cmd("caelestia shell -d")' > /dev/null
+        "''${hypr[@]}" eval 'hl.exec_cmd("caelestia shell start -d")' > /dev/null
       fi
 
       for _ in $(seq 1 30); do
         if new_up; then sleep 1; exit 0; fi
         sleep 0.5
       done
-      echo "The bar didn't come back by itself: caelestia shell -d" >&2
+      echo "The bar didn't come back by itself: caelestia shell start -d" >&2
     '';
   };
 

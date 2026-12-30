@@ -43,7 +43,6 @@ runCommand "succubi-installer" { nativeBuildInputs = [ makeWrapper ]; } ''
   makeWrapper ${qs}/bin/qs $out/bin/succubi-installer \
     --prefix PATH : ${lib.makeBinPath (shell.propagatedBuildInputs ++ [ freshInstall jq coreutils util-linux ])} \
     --prefix NIXPKGS_QT6_QML_IMPORT_PATH : ${shell.plugin}/lib/qt-6/qml \
-    --set CAELESTIA_LIB_DIR ${shell.extras}/lib \
     --add-flags "-p $conf"
 
   ln -s ${desktopItem}/share/applications/succubi-installer.desktop $out/share/applications/

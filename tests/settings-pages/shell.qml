@@ -111,12 +111,11 @@ ShellRoot {
                 shell.expect("what Modules opens", shell.listed("Modules"), "1: Modules");
                 shell.expect("what Updates opens", shell.listed("Updates"), "2: Updates");
                 shell.expect("as many names as pages", PageRegistry.pages.length, PageCompRegistry.pageComps.length);
-                // Wallpaper & style has no button to a page that says it's
-                // under construction.
+                // Wallpaper & style has both Wallpapers and Colours buttons.
                 const style = wallpaperAndStyle.createObject(holder);
                 const has = name => !!shell.find(style, item => item.text === name && typeof item.clicked === "function");
                 shell.expect("the Wallpapers button", has("Wallpapers"), true);
-                shell.expect("the Colours button", has("Colours"), false);
+                shell.expect("the Colours button", has("Colours"), true);
                 style.destroy();
                 shell.expect("steam", shell.state(modules, "gaming/steam"), "on");
                 shell.expect("vr", shell.state(modules, "gaming/vr"), "on");

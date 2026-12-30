@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.services
@@ -42,7 +43,7 @@ LazyLoader {
             implicitWidth: content.implicitWidth + Tokens.padding.large * 2
             implicitHeight: content.implicitHeight + Tokens.padding.large * 2
             radius: Tokens.rounding.large
-            color: Colours.palette.m3surfaceContainer
+            color: Colours.palette.surfaceContainer
 
             ColumnLayout {
                 id: content
@@ -69,7 +70,7 @@ LazyLoader {
                             implicitWidth: win.cell
                             implicitHeight: win.cell
                             radius: Tokens.rounding.medium
-                            color: index === SuccubiWindows.current ? Colours.palette.m3secondaryContainer : "transparent"
+                            color: index === SuccubiWindows.current ? Colours.palette.secondaryContainer : "transparent"
 
                             WindowIcon {
                                 anchors.centerIn: parent

@@ -1,4 +1,5 @@
 import QtQuick
+import Caelestia.Scheme
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.components
@@ -28,7 +29,7 @@ Item {
         anchors.centerIn: parent
         visible: root.source === ""
         text: Icons.getAppCategoryIcon(root.appClass, "terminal")
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
         font.pointSize: Math.max(1, root.size * 0.6)
     }
 }

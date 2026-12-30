@@ -70,7 +70,7 @@ let
         fi
 
         active=$(hyprctl activewindow -j | jq -r '.class // ""')
-        locked=$(caelestia shell lock isLocked 2>/dev/null || echo false)
+        locked=$(caelestia shell ipc lock isLocked 2>/dev/null || echo false)
         if [ "$active" = ${soberClass} ] && [ "$locked" != true ]; then
           # Each CLI call gets a fresh virtual keyboard; the delay gives
           # Hyprland time to pick it up before the key goes out. Held

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -16,7 +17,7 @@ StyledRect {
     visible: text.length > 0
     implicitHeight: row.implicitHeight + Tokens.padding.medium * 2
     radius: Tokens.rounding.medium
-    color: error ? Colours.palette.m3errorContainer : Colours.layer(Colours.palette.m3surfaceContainer, 1)
+    color: error ? Colours.palette.errorContainer : Colours.layer(Colours.palette.surfaceContainer, 1)
 
     RowLayout {
         id: row
@@ -29,14 +30,14 @@ StyledRect {
             Layout.alignment: Qt.AlignTop
             text: root.icon
             fontStyle: Tokens.font.icon.medium
-            color: root.error ? Colours.palette.m3onErrorContainer : Colours.palette.m3primary
+            color: root.error ? Colours.palette.onErrorContainer : Colours.palette.primary
         }
 
         StyledText {
             Layout.fillWidth: true
             text: root.text
             wrapMode: Text.Wrap
-            color: root.error ? Colours.palette.m3onErrorContainer : Colours.palette.m3onSurfaceVariant
+            color: root.error ? Colours.palette.onErrorContainer : Colours.palette.onSurfaceVariant
             font: Tokens.font.body.medium
         }
     }

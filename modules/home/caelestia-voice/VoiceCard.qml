@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -15,7 +16,7 @@ StyledRect {
     required property var modelData
     readonly property string name: modelData.name
     readonly property bool mine: SuccubiVoice.open && SuccubiVoice.assistant === name
-    readonly property color accent: name === "gemini" ? Colours.palette.m3tertiary : Colours.palette.m3primary
+    readonly property color accent: name === "gemini" ? Colours.palette.tertiary : Colours.palette.primary
     readonly property var limits: SuccubiVoice.usage[name]?.limits ?? []
     readonly property string error: SuccubiVoice.usage[name]?.error ?? ""
 
@@ -30,7 +31,7 @@ StyledRect {
         return `resets in ${Math.round(minutes / 1440)} days`;
     }
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.large
     implicitHeight: row.implicitHeight + Tokens.padding.large * 2
 
@@ -127,7 +128,7 @@ StyledRect {
                     text: root.modelData.models.some(m => m.model === root.modelData.model) ? "" : root.modelData.model
                     elide: Text.ElideRight
                     font: Tokens.font.body.small
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                 }
             }
 
@@ -140,7 +141,7 @@ StyledRect {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
             }
 
             Repeater {
@@ -168,7 +169,7 @@ StyledRect {
                             text: root.until(limit.modelData.resets)
                             elide: Text.ElideRight
                             font: Tokens.font.body.small
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                         }
                     }
 
@@ -176,7 +177,7 @@ StyledRect {
                         Layout.fillWidth: true
                         implicitHeight: 6
                         value: limit.modelData.used / 100
-                        fgColour: limit.modelData.used >= 90 ? Colours.palette.m3error : root.accent
+                        fgColour: limit.modelData.used >= 90 ? Colours.palette.error : root.accent
                     }
                 }
             }
@@ -187,7 +188,7 @@ StyledRect {
                 text: root.error ? `Usage: ${root.error}` : "Reading the usage..."
                 wrapMode: Text.Wrap
                 font: Tokens.font.body.small
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
             }
 
             Item {

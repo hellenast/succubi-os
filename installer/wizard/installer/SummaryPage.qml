@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -42,7 +43,7 @@ Page {
                 Layout.alignment: Qt.AlignTop
                 text: row.modelData.icon
                 fontStyle: Tokens.font.icon.medium
-                color: Colours.palette.m3primary
+                color: Colours.palette.primary
             }
 
             StyledText {
@@ -50,7 +51,7 @@ Page {
                 Layout.preferredWidth: 170
                 text: row.modelData.label
                 font: Tokens.font.body.medium
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
             }
 
             StyledText {

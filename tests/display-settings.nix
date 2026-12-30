@@ -154,7 +154,7 @@ pkgs.testers.runNixOSTest {
         hyprctl("output create headless SECOND")
         wait_for("the second screen", lambda: "SECOND" in screens())
         machine.sleep(5)
-        machine.succeed(as_user("caelestia shell nexus open"))
+        machine.succeed(as_user("caelestia shell ipc nexus open"))
         wait_for("the settings window", lambda: any("ettings" in w["title"] or "exus" in w["title"] or "quickshell" in w["class"] for w in json.loads(hyprctl("clients -j"))))
         machine.sleep(4)
         window = next(w for w in json.loads(hyprctl("clients -j")) if w["class"] == "org.quickshell")

@@ -55,8 +55,9 @@ pkgs.runCommand "utilities-panel-test"
       export HOME=$PWD/$name/home XDG_RUNTIME_DIR=$PWD/$name/run STATE=$PWD/$name/pointer EXPECT_GAME_MODE=$3
       export STARTED=$PWD/$name/started CAELESTIA_RECORDINGS_DIR=$PWD/$name/recordings
       export XDG_STATE_HOME=$HOME/state XDG_CONFIG_HOME=$HOME/config XDG_CACHE_HOME=$HOME/cache XDG_DATA_HOME=$HOME/data
-      mkdir -p "$XDG_STATE_HOME/caelestia" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR/caelestia" "$STATE"
+      mkdir -p "$XDG_STATE_HOME/caelestia" "$XDG_CONFIG_HOME/caelestia" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR/caelestia" "$STATE"
       chmod 700 "$XDG_RUNTIME_DIR"
+      printf '{"paths":{"recordingsDir":"%s"}}\n' "$CAELESTIA_RECORDINGS_DIR" >"$XDG_CONFIG_HOME/caelestia/config.json"
       echo flat >"$STATE/profile"
       mkdir -p "$CAELESTIA_RECORDINGS_DIR"
       : >"$CAELESTIA_RECORDINGS_DIR/recording_20260101_12-00-00.mp4"

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -58,7 +59,7 @@ Page {
     StyledText {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
         text: "Asked every time the computer starts, before anything else. Without it nothing on the disk can be read, by anyone: there's no way to recover it."
     }
 

@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import Caelestia.Scheme
 import Quickshell
 import Quickshell.Io
 

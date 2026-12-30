@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Caelestia
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.modules.nexus.common
@@ -55,7 +56,7 @@ PageBase {
             Layout.leftMargin: Tokens.padding.small
             wrapMode: Text.Wrap
             text: "The next change of wallpaper uses it."
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
     }

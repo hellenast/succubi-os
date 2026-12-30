@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Shapes
 import M3Shapes
 import Caelestia.Config
+import Caelestia.Scheme
 import Caelestia.Services
 import qs.components
 import qs.services
@@ -17,7 +18,7 @@ Item {
     required property string icon
     property bool speaking
     property bool busy
-    property color accent: Colours.palette.m3primary
+    property color accent: Colours.palette.primary
 
     readonly property int count: 32
     readonly property real inner: face.implicitSize / 2 + 5
@@ -76,7 +77,7 @@ Item {
         anchors.centerIn: parent
         implicitSize: 64
         shape: MaterialShape.Cookie9Sided
-        color: root.speaking || root.busy ? root.accent : Colours.palette.m3secondaryContainer
+        color: root.speaking || root.busy ? root.accent : Colours.palette.secondaryContainer
 
         RotationAnimation on rotation {
             running: root.busy
@@ -95,7 +96,7 @@ Item {
         anchors.centerIn: parent
         text: root.icon
         fill: 1
-        color: root.speaking || root.busy ? Colours.palette.m3surface : Colours.palette.m3onSecondaryContainer
+        color: root.speaking || root.busy ? Colours.palette.surface : Colours.palette.onSecondaryContainer
         fontStyle: Tokens.font.icon.large
     }
 }

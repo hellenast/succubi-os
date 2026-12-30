@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -201,7 +202,7 @@ PageBase {
 
                 MaterialIcon {
                     text: "rocket_launch"
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     fontStyle: Tokens.font.icon.medium
                 }
 
@@ -220,7 +221,7 @@ PageBase {
                         Layout.fillWidth: true
                         text: `The low-end settings go ${SuccubiSettings.lowMemory ? "on" : "off"} with a deploy, which rebuilds the system and asks for the password. Restart afterwards for all of it.`
                         wrapMode: Text.Wrap
-                        color: Colours.palette.m3outline
+                        color: Colours.palette.outline
                         font: Tokens.font.label.small
                     }
                 }
@@ -319,7 +320,7 @@ PageBase {
             visible: SuccubiSettings.loaded
             wrapMode: Text.WordWrap
             text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/user.json (the low-end setting in its variables.nix). Nothing changes until it's deployed.`
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
     }

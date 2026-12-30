@@ -313,12 +313,12 @@ pkgs.testers.runNixOSTest {
             wait_for_bar_pixel(opaque, same=False)
             machine.screenshot("transparent")
 
-            machine.succeed(as_user("caelestia shell gameMode enable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode enable"))
             wait_for_bar_pixel(opaque, same=True)
             machine.screenshot("game-mode")
 
             # And back with game mode off: the setting was left alone.
-            machine.succeed(as_user("caelestia shell gameMode disable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode disable"))
             wait_for_bar_pixel(opaque, same=False)
 
         with subtest("the desktop's clock, one of the Fun page's extras, is off in game mode"):
@@ -347,9 +347,9 @@ pkgs.testers.runNixOSTest {
             set_clock("true")
             wait_for_clock(without, same=False)
             machine.screenshot("clock")
-            machine.succeed(as_user("caelestia shell gameMode enable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode enable"))
             wait_for_clock(without, same=True)
-            machine.succeed(as_user("caelestia shell gameMode disable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode disable"))
             wait_for_clock(without, same=False)
             set_clock("false")
             wait_for_clock(without, same=True)
@@ -488,14 +488,14 @@ pkgs.testers.runNixOSTest {
 
             # Game mode, and a reload of the config while it's on.
             held = ["decoration:glow:enabled", "decoration:dim_inactive", "decoration:wobble:enabled", "decoration:motion_blur:enabled"]
-            machine.succeed(as_user("caelestia shell gameMode enable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode enable"))
             for name in held:
                 wait_for(name, "false")
             wait_for("general:col.active_border", before["general:col.active_border"])
             effect("border", "plain")
             for name in held:
                 wait_for(name, "false")
-            machine.succeed(as_user("caelestia shell gameMode disable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode disable"))
             for name in held:
                 wait_for(name, "true")
 
@@ -549,9 +549,9 @@ pkgs.testers.runNixOSTest {
             effect("inactive", "see-through")
             wait_for_opacity("opacity_inactive", "0[.]8")
             wait_for_opacity("opacity", "0[.]95")
-            machine.succeed(as_user("caelestia shell gameMode enable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode enable"))
             wait_for_opacity("opacity_inactive", "1([.]0+)?")
-            machine.succeed(as_user("caelestia shell gameMode disable"))
+            machine.succeed(as_user("caelestia shell ipc gameMode disable"))
             wait_for_opacity("opacity_inactive", "0[.]8")
             effect("inactive", "normal")
             wait_for_opacity("opacity_inactive", "0[.]95")

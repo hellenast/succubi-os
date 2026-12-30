@@ -18,7 +18,7 @@ in
   programs.caelestia.cli.settings = {
     # Writes the theme to ~/.config/vesktop/themes/caelestia.theme.css on
     # every scheme change.
-    theme.enableDiscord = true;
+    theme.targets.discord = true;
 
     # Disabled so Super+D (and anything else using the dots' "communication"
     # toggle) doesn't spawn or move Vesktop onto a special workspace

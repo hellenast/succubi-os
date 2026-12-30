@@ -37,12 +37,21 @@ let
     printf '{ "gameMode": %s }\n' "$game_mode" >"$XDG_RUNTIME_DIR/caelestia/state.json"
 
     if [ "$how" = saved ]; then
-      jq -n '[range(3) | {
-        time: (now - 60 * (. + 1) | strftime("%Y-%m-%dT%H:%M:%S.000Z")),
-        summary: ["Alpha", "Bravo", "Charlie"][.], body: "the body of this one",
-        appIcon: "", appName: "testapp", image: "",
-        expireTimeout: -1, urgency: 1, resident: false, hasActionIcons: false, actions: []
-      }]' >"$XDG_STATE_HOME/caelestia/notifs.json"
+      now=$(date +%s)
+      ${pkgs.sqlite}/bin/sqlite3 "$XDG_STATE_HOME/caelestia/notifs.db" "
+        PRAGMA user_version = 1;
+        CREATE TABLE IF NOT EXISTS notifications (
+          id TEXT PRIMARY KEY, time INTEGER NOT NULL, summary TEXT NOT NULL,
+          body TEXT NOT NULL, app_icon TEXT NOT NULL,
+          app_name TEXT NOT NULL, image TEXT NOT NULL,
+          expire_timeout REAL NOT NULL, urgency INTEGER NOT NULL,
+          resident INTEGER NOT NULL, has_action_icons INTEGER NOT NULL,
+          actions TEXT NOT NULL, progress INTEGER NOT NULL
+        );
+        INSERT INTO notifications VALUES ('1', $(( (now - 180) * 1000 )), 'Alpha', 'the body of this one', char(), 'testapp', char(), -1, 1, 0, 0, '[]', -1);
+        INSERT INTO notifications VALUES ('2', $(( (now - 120) * 1000 )), 'Bravo', 'the body of this one', char(), 'testapp', char(), -1, 1, 0, 0, '[]', -1);
+        INSERT INTO notifications VALUES ('3', $(( (now - 60) * 1000 )), 'Charlie', 'the body of this one', char(), 'testapp', char(), -1, 1, 0, 0, '[]', -1);
+      "
     fi
 
     weston --backend=headless --socket=wl-test --idle-time=0 >"$dir/weston.log" 2>&1 &

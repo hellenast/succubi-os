@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -32,7 +33,7 @@ ColumnLayout {
     StyledRect {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        color: Colours.tPalette.m3surfaceContainerHighest
+        color: Colours.tPalette.surfaceContainerHighest
         radius: Tokens.rounding.medium
 
         StyledFlickable {
@@ -71,7 +72,7 @@ ColumnLayout {
             maximumLineCount: 2
             elide: Text.ElideRight
             font: Tokens.font.body.small
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
 
         IconTextButton {

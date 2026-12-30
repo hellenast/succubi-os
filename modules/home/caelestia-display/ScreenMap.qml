@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -29,7 +30,7 @@ StyledRect {
     implicitHeight: 170
     clip: true
     radius: Tokens.rounding.extraLarge
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
 
     Repeater {
         model: root.boxes.length
@@ -64,7 +65,7 @@ StyledRect {
             height: box.height * root.factor - 2
 
             radius: Tokens.rounding.small
-            color: isCurrent ? Colours.palette.m3primary : Colours.palette.m3secondaryContainer
+            color: isCurrent ? Colours.palette.primary : Colours.palette.secondaryContainer
             opacity: area.pressed ? 0.85 : 1
 
             Column {
@@ -75,7 +76,7 @@ StyledRect {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: screen.title
-                    color: screen.isCurrent ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                    color: screen.isCurrent ? Colours.palette.onPrimary : Colours.palette.onSecondaryContainer
                     font: Tokens.font.body.small
                     elide: Text.ElideRight
                 }
@@ -85,7 +86,7 @@ StyledRect {
                     visible: screen.title !== screen.name
                     horizontalAlignment: Text.AlignHCenter
                     text: screen.name
-                    color: screen.isCurrent ? Colours.palette.m3onPrimary : Colours.palette.m3onSecondaryContainer
+                    color: screen.isCurrent ? Colours.palette.onPrimary : Colours.palette.onSecondaryContainer
                     font: Tokens.font.label.small
                     elide: Text.ElideRight
                 }

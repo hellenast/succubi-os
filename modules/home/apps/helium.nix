@@ -71,7 +71,7 @@ in
   # caelestia's Chromium integration writes a BrowserThemeColor policy (into
   # /etc, with `sudo -n tee`), which would override this theme ("blocked by
   # the administrator") — and it only knows chromium/brave/chrome anyway.
-  programs.caelestia.cli.settings.theme.enableChromium = false;
+  programs.caelestia.cli.settings.theme.targets.chromium = false;
 
   # The CLI renders templates into ~/.local/state/caelestia/theme, but
   # Chrome needs a directory of its own with the file named manifest.json,

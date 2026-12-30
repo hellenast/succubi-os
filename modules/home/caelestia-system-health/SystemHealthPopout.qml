@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -45,14 +46,14 @@ ColumnLayout {
                         return "check_circle";
                     }
                 }
-                color: modelData.level === "error" ? Colours.palette.m3error : modelData.level === "ok" ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+                color: modelData.level === "error" ? Colours.palette.error : modelData.level === "ok" ? Colours.palette.primary : Colours.palette.onSurfaceVariant
             }
 
             StyledText {
                 Layout.fillWidth: true
                 text: `${modelData.name}: ${modelData.text}`
                 wrapMode: Text.Wrap
-                color: modelData.level === "ok" ? Colours.palette.m3onSurfaceVariant : Colours.palette.m3onSurface
+                color: modelData.level === "ok" ? Colours.palette.onSurfaceVariant : Colours.palette.onSurface
             }
         }
     }
@@ -64,8 +65,8 @@ ColumnLayout {
 
         IconTextButton {
             Layout.fillWidth: true
-            inactiveColour: Colours.palette.m3primaryContainer
-            inactiveOnColour: Colours.palette.m3onPrimaryContainer
+            inactiveColour: Colours.palette.primaryContainer
+            inactiveOnColour: Colours.palette.onPrimaryContainer
             verticalPadding: Tokens.padding.extraSmall
             disabled: SystemHealth.checking
             text: SystemHealth.checking ? "Checking..." : "Check now"
@@ -77,8 +78,8 @@ ColumnLayout {
         IconTextButton {
             visible: SystemHealth.canBackUp
             Layout.fillWidth: true
-            inactiveColour: Colours.palette.m3primary
-            inactiveOnColour: Colours.palette.m3onPrimary
+            inactiveColour: Colours.palette.primary
+            inactiveOnColour: Colours.palette.onPrimary
             verticalPadding: Tokens.padding.extraSmall
             disabled: SystemHealth.backingUp
             text: SystemHealth.backingUp ? "Backing up..." : "Back up now"

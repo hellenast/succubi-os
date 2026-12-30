@@ -23,7 +23,7 @@ setup() {
     stub caelestia '
 echo "caelestia $*" >>"$LOG/calls"
 [ "${CAELESTIA_RC:-0}" -eq 0 ] || exit "$CAELESTIA_RC"
-if [ "$1 $2" = "wallpaper -f" ]; then
+if [ "$1 $2" = "wallpaper set" ]; then
     mkdir -p "$XDG_STATE_HOME/caelestia/wallpaper"
     printf "%s" "${WRITES:-$3}" >"$XDG_STATE_HOME/caelestia/wallpaper/path.txt"
 fi'
@@ -49,7 +49,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     printf '%s' succubios.png >"$HOME/.config/succubios/default-wallpaper"
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/succubios.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/succubios.png" ]
     [ ! -e "$mark" ]
 
     # And so with no name written at all, or an empty one.
@@ -57,11 +57,11 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     : >"$HOME/.config/succubios/default-wallpaper"
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/succubios.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/succubios.png" ]
     rm "$chosen" "$LOG/calls" "$HOME/.config/succubios/default-wallpaper"
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/succubios.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/succubios.png" ]
     [ ! -e "$mark" ]
 }
 
@@ -73,7 +73,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     echo mine >"$walls/my wall.png"
     XDG_CONFIG_HOME=$T/config run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/my wall.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/my wall.png" ]
 }
 
 @test "first wallpaper: the one the machine names, when it's there" {
@@ -82,7 +82,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     theirs
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/theirs.jpg" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/theirs.jpg" ]
     [ ! -e "$mark" ]
 }
 
@@ -91,7 +91,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     own
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/succubios.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/succubios.png" ]
     [ -e "$mark" ]
 }
 
@@ -114,7 +114,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     theirs
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls | tail -n 1)" = "caelestia wallpaper -f $walls/theirs.jpg" ]
+    [ "$(calls | tail -n 1)" = "caelestia wallpaper set $walls/theirs.jpg" ]
     [ "$(cat "$chosen")" = "$walls/theirs.jpg" ]
     [ ! -e "$mark" ]
     # And it's a choice like any other from then on.
@@ -130,7 +130,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     theirs
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls | tail -n 1)" = "caelestia wallpaper -f $walls/theirs.jpg" ]
+    [ "$(calls | tail -n 1)" = "caelestia wallpaper set $walls/theirs.jpg" ]
     [ ! -e "$mark" ]
 }
 
@@ -170,7 +170,7 @@ theirs() { echo theirs >"$walls/theirs.jpg"; }
     : >"$chosen"
     run "$pick"
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "caelestia wallpaper -f $walls/succubios.png" ]
+    [ "$(calls)" = "caelestia wallpaper set $walls/succubios.png" ]
     [ -e "$mark" ]
 }
 

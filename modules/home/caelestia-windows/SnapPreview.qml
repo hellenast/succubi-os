@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.services
@@ -34,9 +35,9 @@ LazyLoader {
             width: SuccubiWindows.snap?.width ?? 0
             height: SuccubiWindows.snap?.height ?? 0
             radius: Tokens.rounding.medium
-            color: Qt.alpha(Colours.palette.m3primary, 0.2)
+            color: Qt.alpha(Colours.palette.primary, 0.2)
             border.width: 2
-            border.color: Colours.palette.m3primary
+            border.color: Colours.palette.primary
         }
     }
 }

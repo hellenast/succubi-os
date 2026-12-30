@@ -14,26 +14,16 @@
     nix-flatpak.url = "github:gmodena/nix-flatpak";
 
     # The desktop shell (bar, launcher, lock screen, dynamic theming...) and
-    # the CLI that drives it. The CLI in use is the one the shell's own
-    # flake.lock names (home/caelestia.nix), which at a release of the
-    # shell is that release's CLI; the caelestia-cli input below is the
-    # same release by its own tag, and isn't referenced directly.
-    #
-    # Both at a release, not at their newest commit: a week after 2.6.0 the
-    # CLI was rewritten in C++ (2026-12-20), and the theming here is built
-    # on the Python one (home/caelestia.nix renders the apps' templates with
-    # its code, and patches its Thunar style). The shell's commits after
-    # the release expect the new CLI. `nix flake update` leaves a tag where
-    # it is: moving on is a new tag in both URLs, once that module works
-    # with the new CLI.
+    # the C++ CLI that drives it. Both are pinned to releases so `nix flake
+    # update` leaves them where they are until we're ready to move on.
     caelestia-shell = {
-      url = "github:caelestia-dots/shell/v2.6.0";
+      url = "github:caelestia-dots/shell/v2.7.0";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.quickshell.follows = "quickshell";
     };
 
     caelestia-cli = {
-      url = "github:caelestia-dots/cli/v1.1.4";
+      url = "github:caelestia-dots/cli/v2.0.0";
       inputs.nixpkgs.follows = "nixpkgs";
       # The CLI's own copy of the shell, for the same reason.
       inputs.caelestia-shell.inputs.quickshell.follows = "quickshell";

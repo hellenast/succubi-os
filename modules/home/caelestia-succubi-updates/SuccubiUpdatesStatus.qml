@@ -1,5 +1,6 @@
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -85,7 +86,7 @@ Item {
             width: Math.max(height, label.implicitWidth + 6)
             height: label.implicitHeight + 1
             radius: height / 2
-            color: Colours.palette.m3primary
+            color: Colours.palette.primary
 
             Behavior on opacity {
                 Anim {
@@ -102,7 +103,7 @@ Item {
 
                 anchors.centerIn: parent
                 text: SuccubiUpdates.pending > 99 ? "99+" : `${SuccubiUpdates.pending}`
-                color: Colours.palette.m3onPrimary
+                color: Colours.palette.onPrimary
                 font.family: Tokens.font.label.small.family
                 font.pixelSize: 9
                 font.weight: Font.Bold
@@ -122,7 +123,7 @@ Item {
             radius: 3
             x: icon.x - width / 3
             y: icon.y + icon.height - height * 2 / 3
-            color: Colours.palette.m3error
+            color: Colours.palette.error
 
             Behavior on opacity {
                 Anim {

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -33,7 +34,7 @@ RowLayout {
         visible: SuccubiVoice.conversations.length === 0
         horizontalAlignment: Text.AlignHCenter
         text: SuccubiVoice.historyLoading ? "Reading..." : "No conversations yet"
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
     }
 
     ColumnLayout {
@@ -57,7 +58,7 @@ RowLayout {
             visible: root.found.length === 0
             text: "Nothing found"
             horizontalAlignment: Text.AlignHCenter
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
         }
 
         StyledListView {
@@ -78,7 +79,7 @@ RowLayout {
                 width: list.width
                 implicitHeight: words.implicitHeight + Tokens.padding.medium * 2
                 radius: Tokens.rounding.medium
-                color: current ? Colours.palette.m3secondaryContainer : "transparent"
+                color: current ? Colours.palette.secondaryContainer : "transparent"
 
                 StateLayer {
                     onClicked: root.file = entry.modelData.file
@@ -106,7 +107,7 @@ RowLayout {
                         text: `${SuccubiVoice.title(entry.modelData.assistant)} · ${entry.modelData.messages[entry.modelData.messages.length - 1].at}`
                         elide: Text.ElideRight
                         font: Tokens.font.body.small
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                     }
                 }
             }
@@ -173,7 +174,7 @@ RowLayout {
                     implicitWidth: Math.min(message.width * 0.85, text.implicitWidth + Tokens.padding.medium * 2)
                     implicitHeight: text.implicitHeight + Tokens.padding.small * 2
                     radius: Tokens.rounding.medium
-                    color: message.own ? Colours.palette.m3primaryContainer : Colours.tPalette.m3surfaceContainerHigh
+                    color: message.own ? Colours.palette.primaryContainer : Colours.tPalette.surfaceContainerHigh
 
                     StyledText {
                         id: text
@@ -185,7 +186,7 @@ RowLayout {
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
                         font: Tokens.font.body.medium
-                        color: message.own ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
+                        color: message.own ? Colours.palette.onPrimaryContainer : Colours.palette.onSurface
                     }
                 }
             }

@@ -52,7 +52,7 @@ pkgs.writeShellApplication {
 
     if [ -z "$chosen" ]; then
       if [ -e "$named" ]; then
-        caelestia wallpaper -f "$named"
+        caelestia wallpaper set "$named"
       elif [ -e "$own" ]; then
         # Marked first: the CLI takes a while after it has written the
         # choice down, and a sync that ends meanwhile looks for the mark.
@@ -60,14 +60,14 @@ pkgs.writeShellApplication {
         # choice written, the next login starts over.
         mkdir -p "$state/succubios"
         : > "$mark"
-        caelestia wallpaper -f "$own"
+        caelestia wallpaper set "$own"
       fi
     elif [ -e "$mark" ]; then
       # (The same file, whichever way the CLI wrote its path down.)
       if ! [ "$chosen" -ef "$own" ]; then
         rm -f "$mark"
       elif [ -e "$named" ]; then
-        caelestia wallpaper -f "$named"
+        caelestia wallpaper set "$named"
         rm -f "$mark"
       fi
     fi

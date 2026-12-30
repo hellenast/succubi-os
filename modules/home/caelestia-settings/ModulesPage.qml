@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -159,7 +160,7 @@ PageBase {
             visible: SuccubiSettings.modulesLoaded
             wrapMode: Text.WordWrap
             text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/variables.nix (disabledModules). A module comes with what it needs, and goes with what needs it. Nothing is installed or removed until it's deployed.`
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
     }

@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -195,7 +196,7 @@ PageBase {
 
                     MaterialIcon {
                         text: root.statusIcon
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.primary
                         fontStyle: Tokens.font.icon.large
                     }
 
@@ -211,7 +212,7 @@ PageBase {
                     Layout.fillWidth: true
                     text: root.detail
                     wrapMode: Text.Wrap
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                 }
 
@@ -228,7 +229,7 @@ PageBase {
                     visible: text !== ""
                     elide: Text.ElideMiddle
                     text: SuccubiUpdates.progressText + (SuccubiUpdates.deploying && SuccubiUpdates.step === "fetching" && SuccubiUpdates.fetching !== "" ? `. Now: ${SuccubiUpdates.fetching}` : "")
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                 }
 
@@ -245,7 +246,7 @@ PageBase {
                             return "The check failed: journalctl --user -u succubi-updates says why.";
                         return SuccubiUpdates.lastChecked ? `Checked at ${Qt.formatTime(SuccubiUpdates.lastChecked, Qt.locale().timeFormat(Locale.ShortFormat))}` : "";
                     }
-                    color: SuccubiUpdates.checkFailed && !SuccubiUpdates.checking ? Colours.palette.m3error : Colours.palette.m3outline
+                    color: SuccubiUpdates.checkFailed && !SuccubiUpdates.checking ? Colours.palette.error : Colours.palette.outline
                     font: Tokens.font.label.small
                 }
 
@@ -254,7 +255,7 @@ PageBase {
                     visible: SuccubiUpdates.dirty
                     wrapMode: Text.Wrap
                     text: "This computer runs changes that aren't committed."
-                    color: Colours.palette.m3outline
+                    color: Colours.palette.outline
                     font: Tokens.font.label.small
                 }
 
@@ -267,8 +268,8 @@ PageBase {
                     IconTextButton {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        inactiveColour: Colours.palette.m3primaryContainer
-                        inactiveOnColour: Colours.palette.m3onPrimaryContainer
+                        inactiveColour: Colours.palette.primaryContainer
+                        inactiveOnColour: Colours.palette.onPrimaryContainer
                         verticalPadding: Tokens.padding.small
                         disabled: SuccubiUpdates.checking || SuccubiUpdates.deploying
                         text: SuccubiUpdates.checking ? "Checking..." : "Check now"
@@ -282,8 +283,8 @@ PageBase {
                     IconTextButton {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        inactiveColour: Colours.palette.m3primary
-                        inactiveOnColour: Colours.palette.m3onPrimary
+                        inactiveColour: Colours.palette.primary
+                        inactiveOnColour: Colours.palette.onPrimary
                         verticalPadding: Tokens.padding.small
                         disabled: (SuccubiUpdates.pending === 0 && !root.channelWaiting) || root.channelChanging || SuccubiUpdates.checking || SuccubiUpdates.deploying
                         text: SuccubiUpdates.deploying ? "Deploying..." : "Deploy"
@@ -345,7 +346,7 @@ PageBase {
                     return "Unstable gets every change as it's made, and things may break. It goes for every computer that shares this config.";
                 return "Unstable gets every change before it's released, and things may break. The choice goes for every computer that shares this config.";
             }
-            color: root.channelProblem && !root.channelChanging ? Colours.palette.m3error : Colours.palette.m3outline
+            color: root.channelProblem && !root.channelChanging ? Colours.palette.error : Colours.palette.outline
             font: Tokens.font.label.small
         }
 
@@ -437,7 +438,7 @@ PageBase {
             Layout.leftMargin: Tokens.padding.small
             wrapMode: Text.WordWrap
             text: "Counted are the commits of SuccubiOS and of this computer's own config that it doesn't run yet. It checks by itself every two hours, and the bar shows the count."
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.label.small
         }
     }

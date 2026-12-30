@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -135,7 +136,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: !root.showHistory
-            color: Colours.tPalette.m3surfaceContainer
+            color: Colours.tPalette.surfaceContainer
             radius: Tokens.rounding.large
 
             ColumnLayout {
@@ -152,7 +153,7 @@ Item {
                         implicitWidth: 10
                         implicitHeight: 10
                         radius: Tokens.rounding.full
-                        color: SuccubiVoice.phase === "listening" ? Colours.palette.m3error : Colours.palette.m3outline
+                        color: SuccubiVoice.phase === "listening" ? Colours.palette.error : Colours.palette.outline
                     }
 
                     StyledText {
@@ -160,7 +161,7 @@ Item {
                         Layout.fillWidth: true
                         text: root.status
                         elide: Text.ElideRight
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                     }
 
                     IconTextButton {
@@ -198,7 +199,7 @@ Item {
                         implicitWidth: 10
                         implicitHeight: 10
                         radius: Tokens.rounding.full
-                        color: SuccubiVoice.beside === "listening" ? Colours.palette.m3error : Colours.palette.m3outline
+                        color: SuccubiVoice.beside === "listening" ? Colours.palette.error : Colours.palette.outline
                     }
 
                     StyledText {
@@ -211,7 +212,7 @@ Item {
                                 sending: "Reading your message..."
                             })[SuccubiVoice.beside] ?? ""
                         elide: Text.ElideRight
-                        color: Colours.palette.m3onSurfaceVariant
+                        color: Colours.palette.onSurfaceVariant
                     }
 
                     VoiceRecording {
@@ -228,7 +229,7 @@ Item {
 
                     MaterialIcon {
                         text: "error"
-                        color: Colours.palette.m3error
+                        color: Colours.palette.error
                     }
 
                     StyledText {
@@ -239,7 +240,7 @@ Item {
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
                         elide: Text.ElideRight
-                        color: Colours.palette.m3error
+                        color: Colours.palette.error
                     }
 
                     IconTextButton {
@@ -311,7 +312,7 @@ Item {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             font: Tokens.font.body.medium
-                            color: Colours.palette.m3primary
+                            color: Colours.palette.primary
                         }
 
                         StyledText {
@@ -332,7 +333,7 @@ Item {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             font: Tokens.font.body.medium
-                            color: Colours.palette.m3onSurfaceVariant
+                            color: Colours.palette.onSurfaceVariant
                         }
                     }
                 }

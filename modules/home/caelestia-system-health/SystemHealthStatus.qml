@@ -1,5 +1,6 @@
 import QtQuick
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -33,7 +34,7 @@ Item {
                 return "gpp_maybe";
             return "verified_user";
         }
-        color: SystemHealth.level === "error" ? Colours.palette.m3error : root.colour
+        color: SystemHealth.level === "error" ? Colours.palette.error : root.colour
         opacity: SystemHealth.level === "ok" && !SystemHealth.backingUp ? 0.4 : 1
 
         Behavior on opacity {
