@@ -415,6 +415,10 @@ class Voices:
             self.manner, self.pace = style(voice["style_ttl"]), style(voice["style_dp"])
             options = onnxruntime.SessionOptions()
             options.intra_op_num_threads = self.THREADS
+            # Its threads would otherwise wait for each other by going round
+            # in circles: twice the work for the processor, taken from
+            # whatever else runs, and hardly any sooner done.
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
             models = {
                 name: onnxruntime.InferenceSession(self.files[name], options, providers=["CPUExecutionProvider"])
                 for name in ("duration_predictor", "text_encoder", "vector_estimator", "vocoder")

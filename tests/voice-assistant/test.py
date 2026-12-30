@@ -927,9 +927,11 @@ class Text(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # Each test waits for speech in real time: all of them at once.
+    # Each test waits for speech in real time, so several at once. Each has
+    # voices of its own to load and speak with, though: on GitHub's four
+    # cores six of them kept one another from hearing anything in time.
     tests = [t for group in unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]) for t in group]
-    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max(2, min(6, (os.cpu_count() or 1) // 2))) as pool:
         results = list(pool.map(lambda test: (test, test.run()), tests))
     failed = False
     for test, result in results:
