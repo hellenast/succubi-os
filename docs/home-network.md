@@ -6,7 +6,7 @@
 - Home is one of the password-protected Wi-Fi names below. NetworkManager re-checks on every connect and disconnect.
 - It's what lets `deploy-laptops` find and reach a laptop at home, and lets a laptop reach local services on your home network.
 
-Needs `system/secrets.nix`: the names are a sops secret.
+Needs `system/secrets.nix`, as the names are a sops secret, and the file below. A laptop missing either keeps its ports open on every network, as without this module, and each deploy warns about it.
 
 ## The Wi-Fi names that count as home
 

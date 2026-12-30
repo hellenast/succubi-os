@@ -1,4 +1,4 @@
-{ config, lib, pkgs, configRoot, isLaptop, ... }:
+{ config, options, lib, pkgs, configRoot, isLaptop, ... }:
 
 # Laptops: the few ports they open are open on the home network only. A
 # laptop joins any network, a café's or a hotel's included, and there it
@@ -26,12 +26,23 @@
 # (`journalctl -u NetworkManager-dispatcher`) says what it decided.
 #
 # The desktop never leaves home: there this module does nothing, and its
-# ports stay as the other modules set them. Needs system/secrets.nix.
+# ports stay as the other modules set them.
+#
+# Needs system/secrets.nix and the list. A laptop missing either has no way
+# to tell home from anywhere else: its ports stay as the other modules set
+# them too, instead of closed at home as well, and a deploy says so.
 let
   # The firewall chain the home rules go in, checked before the final
   # refusal.
   chain = "nixos-fw-home";
   secret = config.sops.secrets.home-wifi.path;
+  list = configRoot + "/secrets/home-network.yaml";
+
+  # Without system/secrets.nix there's no `sops` option, and setting one
+  # that doesn't exist is an error even inside an mkIf that's false: what
+  # sets it has to be left out altogether (optionalAttrs, below).
+  hasSecrets = options ? sops;
+  hasList = hasSecrets && builtins.pathExists list;
 
   # Straight to ACCEPT, not the firewall's own nixos-fw-accept chain: it
   # deletes and recreates that one each time it loads, which fails while
@@ -100,41 +111,50 @@ let
   };
 in
 {
-  config = lib.mkIf isLaptop {
-    sops.secrets.home-wifi.sopsFile = configRoot + "/secrets/home-network.yaml";
+  config = lib.mkMerge [
+    (lib.mkIf (isLaptop && !hasList) {
+      warnings = [
+        ("network/home-network.nix can't tell which Wi-Fi is home without "
+          + (if hasSecrets then "secrets/home-network.yaml" else "system/secrets.nix")
+          + ", so this laptop's ports are open on every network. docs/home-network.md says how to set it up; or leave the module out, in disabledModules.")
+      ];
+    })
+    (lib.optionalAttrs hasSecrets (lib.mkIf (isLaptop && hasList) {
+      sops.secrets.home-wifi.sopsFile = list;
 
-    # Closed everywhere by default; the home rules open them.
-    services.openssh.openFirewall = false;
-    # system/base.nix opens mDNS for every machine.
-    services.avahi.openFirewall = lib.mkForce false;
+      # Closed everywhere by default; the home rules open them.
+      services.openssh.openFirewall = false;
+      # system/base.nix opens mDNS for every machine.
+      services.avahi.openFirewall = lib.mkForce false;
 
-    # Avahi starts at home only (above), not at boot. Its socket would
-    # otherwise start it again on the first .local lookup anywhere.
-    systemd.services.avahi-daemon.wantedBy = lib.mkForce [ ];
-    systemd.sockets.avahi-daemon.wantedBy = lib.mkForce [ ];
+      # Avahi starts at home only (above), not at boot. Its socket would
+      # otherwise start it again on the first .local lookup anywhere.
+      systemd.services.avahi-daemon.wantedBy = lib.mkForce [ ];
+      systemd.sockets.avahi-daemon.wantedBy = lib.mkForce [ ];
 
-    networking.firewall.extraCommands = ''
-      for iptables in iptables ip6tables; do
-        "$iptables" -w -N ${chain} 2> /dev/null || "$iptables" -w -F ${chain}
-        "$iptables" -w -A nixos-fw -j ${chain}
-      done
-      ${apply}/bin/home-network-firewall || true
-    '';
-    networking.firewall.extraStopCommands = ''
-      for iptables in iptables ip6tables; do
-        "$iptables" -w -F ${chain} 2> /dev/null || true
-      done
-    '';
+      networking.firewall.extraCommands = ''
+        for iptables in iptables ip6tables; do
+          "$iptables" -w -N ${chain} 2> /dev/null || "$iptables" -w -F ${chain}
+          "$iptables" -w -A nixos-fw -j ${chain}
+        done
+        ${apply}/bin/home-network-firewall || true
+      '';
+      networking.firewall.extraStopCommands = ''
+        for iptables in iptables ip6tables; do
+          "$iptables" -w -F ${chain} 2> /dev/null || true
+        done
+      '';
 
-    networking.networkmanager.dispatcherScripts = [
-      { source = "${apply}/bin/home-network-firewall"; type = "basic"; }
-    ];
+      networking.networkmanager.dispatcherScripts = [
+        { source = "${apply}/bin/home-network-firewall"; type = "basic"; }
+      ];
 
-    environment.systemPackages = [ apply ];
+      environment.systemPackages = [ apply ];
 
-    assertions = [{
-      assertion = !config.networking.nftables.enable;
-      message = "network/home-network.nix writes iptables rules; with nftables it needs rewriting.";
-    }];
-  };
+      assertions = [{
+        assertion = !config.networking.nftables.enable;
+        message = "network/home-network.nix writes iptables rules; with nftables it needs rewriting.";
+      }];
+    }))
+  ];
 }

@@ -1,4 +1,4 @@
-{ config, pkgs, lib, username, hostname, backupPaths, backupExcludes, backupSyncFolders, ... }:
+{ config, options, pkgs, lib, username, hostname, backupPaths, backupExcludes, backupSyncFolders, ... }:
 
 # Daily backups to Proton Drive (docs/backups.md), and the wallpapers that
 # come down from it (drive-sync, further down).
@@ -13,6 +13,11 @@
 # client is good at: upload what is missing, skip the rest.
 let
   home = "/home/${username}";
+
+  # A machine may leave system/disk-health.nix out, and its option with it:
+  # setting that then is an error, so what goes to the bar's health icon is
+  # only there along with the icon.
+  hasHealth = options.succubios ? health;
 
   # --- What is backed up ---
   # The home folder, the age key (SuccubiOS's docs/secrets.md), and
@@ -709,13 +714,16 @@ in
   # What SuccubiOS does with these two: `deploy` and the bar's Deploy button
   # run drive-sync after every deploy, the bar counts the files waiting on
   # the Drive with the commits (its system/nix.nix), and the health icon
-  # has a line for the backup (its system/disk-health.nix). The settings
-  # are those two modules', so this one goes with them.
-  succubios.sync = {
-    command = "${driveSync}/bin/drive-sync";
-    source = "Proton Drive";
+  # has a line for the backup (its system/disk-health.nix, on a machine
+  # that has it).
+  succubios = {
+    sync = {
+      command = "${driveSync}/bin/drive-sync";
+      source = "Proton Drive";
+    };
+  } // lib.optionalAttrs hasHealth {
+    health.checks = [ "${backupHealth}/bin/backup-health" ];
   };
-  succubios.health.checks = [ "${backupHealth}/bin/backup-health" ];
 
   # Runs as the user, who owns the repository and holds Proton's session,
   # with the one capability that lets it read files it doesn't own (the age
@@ -731,9 +739,8 @@ in
       ExecStart = "${backup}/bin/backup run";
       # The bar's health icon (system/disk-health.nix) checks again when a
       # backup starts, to say it's running. "+" runs it as root, as the
-      # check needs; "-" lets the backup go ahead on a machine that leaves
-      # disk-health.nix out.
-      ExecStartPre = [ "-+${config.systemd.package}/bin/systemctl start --no-block system-health.service" ];
+      # check needs; "-" lets the backup go ahead if that fails.
+      ExecStartPre = lib.optionals hasHealth [ "-+${config.systemd.package}/bin/systemctl start --no-block system-health.service" ];
       # Out of the way of whatever else the machine is doing.
       Nice = 10;
       IOSchedulingClass = "idle";
@@ -741,8 +748,8 @@ in
   };
 
   # And again once it's done, to say how it went.
-  systemd.services.backup.onSuccess = [ "system-health.service" ];
-  systemd.services.backup.onFailure = [ "system-health.service" ];
+  systemd.services.backup.onSuccess = lib.optionals hasHealth [ "system-health.service" ];
+  systemd.services.backup.onFailure = lib.optionals hasHealth [ "system-health.service" ];
 
   # Every night; a night the machine was off is caught up at the next boot.
   systemd.timers.backup = {

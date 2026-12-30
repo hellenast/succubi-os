@@ -734,6 +734,15 @@
       # (tests/first-boot.nix).
       first-boot = import ./tests/first-boot.nix { pkgs = nixpkgs.legacyPackages.${system}; };
 
+      # The module that keeps a laptop's ports for the home Wi-Fi, on
+      # machines with and without the secrets it reads
+      # (tests/home-network.nix).
+      home-network = import ./tests/home-network.nix { pkgs = nixpkgs.legacyPackages.${system}; inherit inputs; };
+
+      # The backup, on machines with and without the bar's health icon
+      # (tests/backup.nix).
+      backup = import ./tests/backup.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+
       # The links Millennium is loaded through, made in a stand-in for
       # Steam's folder (tests/millennium-links.nix).
       millennium-links = import ./tests/millennium-links.nix { pkgs = nixpkgs.legacyPackages.${system}; };

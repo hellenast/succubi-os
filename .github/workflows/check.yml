@@ -277,6 +277,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.zen-spaces
 
+      # The module that keeps a laptop's ports for the home Wi-Fi: a
+      # machine without the secrets it reads still evaluates
+      # (tests/home-network.nix).
+      - name: Test the home network's module
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.home-network
+
+      # The backup: a machine without the bar's health icon still
+      # evaluates (tests/backup.nix).
+      - name: Test the backup's module
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.backup
+
       # Beeper's stylesheet: a real file in its folder, not a link, which
       # Beeper refuses to read (tests/beeper-css.nix).
       - name: Test Beeper's stylesheet
