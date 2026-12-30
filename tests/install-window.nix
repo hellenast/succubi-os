@@ -5,6 +5,9 @@
 # on it does, and that the install is then asked for what it says (the
 # answers' lowMemory, which fresh-install.sh writes in the machine's
 # settings: tests/scripts/fresh-install-machine.bats has that half).
+# And an install that stopped, started again with the same answers: the
+# script deletes their file once it has read it, so each start needs it
+# written anew.
 #
 #   nix build .#checks.x86_64-linux.install-window -L
 #
@@ -160,10 +163,23 @@ pkgs.runCommand "install-window-test"
         installed '[false,"lap"]' '[.lowMemory, .host]'
     }
 
+    # Stopped, and started again: from the answers, which are the same
+    # ones, and twice with "Try again".
+    again() {
+      stopped() { until_is failed phase && is "why it stopped" "Stopped on purpose." error; }
+      ready && ipc install && stopped &&
+        ipc set phase questions && ipc page 6 && ipc toggle "Erase A disk (500G)" && ipc install && stopped &&
+        [ "$(jq -r .host "$ANSWERED")" = desk ] &&
+        ipc tryAgain && stopped &&
+        ipc tryAgain && until_is done phase &&
+        [ "$(tr '\n' ',' <"$ANSWERED.runs")" = "install,install,install again,install again," ]
+    }
+
     failed=0
     round little_memory small.json || failed=1
     round by_the_machine config.json || failed=1
     round switched_off config.json || failed=1
+    STOPS=3 round again config.json || failed=1
     [ "$failed" -eq 0 ]
     touch $out
   ''

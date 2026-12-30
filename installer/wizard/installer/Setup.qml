@@ -287,9 +287,18 @@ Singleton {
         return a;
     }
 
+    // The answers' file, for one start of the script, which deletes it. A
+    // FileView doesn't write what it wrote last, even with the file gone:
+    // the same answers again left the script without any ("--answers needs
+    // a readable file"). Emptied first, they're always new to it.
+    function write(text: string): void {
+        answersView.setText("");
+        answersView.setText(text);
+    }
+
     function install(): void {
         begin();
-        answersView.setText(JSON.stringify(answers()));
+        write(JSON.stringify(answers()));
         installer.running = true;
     }
 
@@ -298,7 +307,7 @@ Singleton {
     // file has nothing to say, only that nobody is at a terminal.
     function tryAgain(): void {
         begin();
-        answersView.setText("{}");
+        write("{}");
         resumer.running = true;
     }
 

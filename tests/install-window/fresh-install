@@ -1,13 +1,24 @@
 #!/bin/sh
 # In place of `sudo fresh-install` for the install window's test
 # (tests/install-window.nix): it describes the computer the test made up
-# and, told to install, keeps the answers it was given and says it's done.
+# and, told to install, keeps the answers it was given, deletes their file
+# as the real one does, and says it's done. The first $STOPS times it
+# stops instead; each time it ran is a line of $ANSWERED.runs.
+[ "$1" != --resume ] || { resume=" again"; shift; }
 case "$1" in
 --describe)
     cat "$DESCRIBED"
     ;;
 --answers)
+    [ -r "$2" ] || { echo "!!  --answers needs a readable file." >&2; exit 1; }
     cp "$2" "$ANSWERED"
+    rm "$2"
+    echo "install$resume" >>"$ANSWERED.runs"
+    if [ "$(wc -l <"$ANSWERED.runs")" -le "${STOPS:-0}" ]; then
+        echo "@@resumable"
+        echo "!!  Stopped on purpose." >&2
+        exit 1
+    fi
     echo "==> Nothing to install: this is the window's test."
     ;;
 *)
