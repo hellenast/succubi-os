@@ -284,7 +284,7 @@ return function(options)
   end
 
   function self.drag()
-    if dragging or not hl.plugin.hyprbars then return end
+    if dragging or not (hl.plugin.hyprbars and hl.plugin.hyprbars.dragged) then return end
     local address, right, down = hl.plugin.hyprbars.dragged()
     local w = address and hl.get_window("address:" .. address)
     if not w or not w.floating or (w.fullscreen or 0) > 0 then return end
@@ -363,14 +363,35 @@ return function(options)
   -- a second one. (Picture in picture has none to have.)
   local own_bar = {
     { class = "^(zen|zen-.*|firefox|librewolf|helium|chromium|chromium-browser|google-chrome|brave-browser|vivaldi.*)$" },
-    { class = "^(org\\.gnome\\..*|com\\.github\\.maoschanz\\.drawing|io\\.github\\..*|steam)$" },
+    { class = "^(org\\.gnome\\..*|com\\.github\\.maoschanz\\.drawing|io\\.github\\..*|steam|vesktop)$" },
     { title = "^Picture(-| )in(-| )[Pp]icture$" },
   }
   function self.has_bar(w)
     return w ~= nil and not tagged(w, "succubi-own-bar")
   end
 
+  -- The title bars' plugin stays in Hyprland once it has been loaded, until
+  -- the session ends: with tiles it's only turned off. Taken out, its code
+  -- would stay in memory anyway, and what was left of it has crashed
+  -- Hyprland, and so has another build put in its place, as an update
+  -- brings. So the one that's in memory is the one that's used, and a new
+  -- one comes with the next login.
+  local function loaded()
+    local found
+    for line in io.lines("/proc/self/maps") do
+      local path = line:match("(/nix/store/%S+/libhyprbars%.so)")
+      if path == options.plugin then return path end
+      found = path or found
+    end
+    return found
+  end
+  local plugin = loaded()
+
   if not options.floating then
+    if plugin then
+      hl.plugin.load(plugin)
+      if hl.plugin.hyprbars then hl.config({ plugin = { hyprbars = { enabled = false } } }) end
+    end
     hl.on("config.reloaded", tile_all)
     return self
   end
@@ -379,11 +400,12 @@ return function(options)
 
   -- The plugin registers its settings as it loads, and has the config read
   -- again: the first time through there's nothing to set.
-  hl.plugin.load(options.plugin)
+  hl.plugin.load(plugin or options.plugin)
   if hl.plugin.hyprbars then
     local scheme = require("scheme.current")
     local function colour(name, alpha) return "rgba(" .. scheme[name] .. (alpha or "ff") .. ")" end
     hl.config({ plugin = { hyprbars = {
+      enabled = true,
       bar_height = bar_height,
       bar_color = colour("surfaceContainer"),
       col = { text = colour("onSurface") },
@@ -395,7 +417,8 @@ return function(options)
       bar_padding = 12,
       bar_button_padding = 8,
       on_double_click = "hyprctl eval 'succubi_windows.maximise()'",
-      on_drag = "hyprctl eval 'succubi_windows.drag()'",
+      -- (One from before it could: see loaded(), above.)
+      on_drag = hl.plugin.hyprbars.dragged and "hyprctl eval 'succubi_windows.drag()'" or nil,
     } } })
     -- From the right.
     local function button(icon, action, background, foreground)

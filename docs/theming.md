@@ -30,7 +30,7 @@ Windows that behave as on Windows, in place of tiles that share the screen: **Ov
 - **Super** and an arrow: left or right for half the screen, up to maximise, down to put it back and then to minimise. **Alt+F4** closes. (With tiles, Super and an arrow goes to the next window, as always.)
 - An app that draws its own title bar gets no second one. The ones known to are listed in `home/windows/windows.lua` (`own_bar`): an app with two bars goes there. GTK's own get all three buttons.
 - In a terminal: `succubi-windows get`, and `succubi-windows set floating` or `set tiles`. Back to tiles, minimised windows return and those that were floated are tiles again.
-- The title bars are a Hyprland plugin (hyprbars, with a patch of ours that has it say when a window is being dragged), which runs inside Hyprland and is only loaded while this is on.
+- The title bars are a Hyprland plugin (hyprbars, with a patch of ours that has it say when a window is being dragged), which runs inside Hyprland. It's loaded the first time this is on, and stays until the next login: back to tiles it's only turned off, and an update of it waits for the next login too. Taking it out of a running Hyprland crashes it.
 
 ## Wallpapers
 

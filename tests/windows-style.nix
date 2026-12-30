@@ -10,6 +10,34 @@
 # `host` is the core of the example desktop (flake.nix's machineParts).
 # What a VM can't have is swapped out as in tests/desktop-boot.nix, which
 # says why.
+let
+  # An X11 app that draws its own title bar, as Steam does: pressed, it asks
+  # for the window to be moved, and leaves the rest to who manages them.
+  ownBar = pkgs.writers.writePython3Bin "x11-own-bar" { libraries = [ pkgs.python3Packages.xlib ]; flakeIgnore = [ "E501" ]; } ''
+    from Xlib import X, display
+    from Xlib.protocol import event
+
+    d = display.Display()
+    root = d.screen().root
+    w = root.create_window(0, 0, 700, 450, 0, d.screen().root_depth, background_pixel=0x204060, event_mask=X.ButtonPressMask)
+    w.set_wm_class("steam", "steam")
+    w.set_wm_name("own")
+    w.map()
+    while True:
+        e = d.next_event()
+        if e.type == X.ButtonPress:
+            d.ungrab_pointer(e.time)
+            root.send_event(
+                event.ClientMessage(window=w, client_type=d.intern_atom("_NET_WM_MOVERESIZE"), data=(32, [e.root_x, e.root_y, 8, 1, 1])),
+                event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask,
+            )
+            d.flush()
+  '';
+  otherBuild = pkgs.runCommand "hyprbars-other-build" { } ''
+    mkdir -p $out/lib
+    cp ${(import ../modules/home/windows { inherit pkgs; }).titleBars}/lib/libhyprbars.so $out/lib/
+  '';
+in
 pkgs.testers.runNixOSTest {
   name = "windows-style";
 
@@ -26,6 +54,11 @@ pkgs.testers.runNixOSTest {
     virtualisation.restrictNetwork = true;
     disko.enableConfig = false;
     boot.plymouth.enable = lib.mkForce false;
+
+    # Freed memory is written over: something that still reads it, as a
+    # plugin's leftovers can, falls over here every time and not only now
+    # and then.
+    environment.sessionVariables.MALLOC_PERTURB_ = "165";
   };
 
   testScript = let
@@ -402,6 +435,31 @@ pkgs.testers.runNixOSTest {
         wait_for("it to be gone", lambda: "browser" not in windows())
         wait_for("one to be in use", lambda: active() == "one")
 
+    with subtest("Discord draws its own title bar too"):
+        terminal("discord", of="vesktop")
+        press("meta_l", "up")
+        wait_for("it to be maximised up to the top", lambda: box("discord")[2] > area["width"] * 0.9 and box("discord")[1] < top + 20)
+        press("alt", "f4")
+        wait_for("it to be gone", lambda: "discord" not in windows())
+
+    with subtest("an X11 app is dragged by its own title bar, as Steam's is"):
+        machine.succeed(as_user("DISPLAY=:0 setsid ${ownBar}/bin/x11-own-bar >/tmp/own-bar.log 2>&1 &"))
+        wait_for("it to open", lambda: "own" in windows())
+        assert windows()["own"]["xwayland"]
+        machine.sleep(1)
+        own = box("own")
+        drag((own[0] + 200, own[1] + 15), middle)
+        drop()
+        wait_for("it to have moved", lambda: abs(box("own")[0] + 200 - middle[0]) < 20 and box("own")[2:] == own[2:])
+        drag((box("own")[0] + 200, box("own")[1] + 15), middle, (left + 5, middle[1]))
+        wait_for("where it would go to show", previewed)
+        drop()
+        wait_for("it on the left", lambda: on_left("own"))
+        machine.screenshot("own-bar-x11")
+        press("alt", "f4")
+        wait_for("it to be gone", lambda: "own" not in windows())
+        wait_for("one to be in use", lambda: active() == "one")
+
     with subtest("something else going to a minimised window brings it back"):
         press("meta_l", "down")
         wait_for("one to be minimised", lambda: windows()["one"]["workspace"]["name"] == "special:minimised-1")
@@ -417,7 +475,9 @@ pkgs.testers.runNixOSTest {
         wait_for("two to be minimised", lambda: windows()["two"]["workspace"]["name"] == "special:minimised-1")
         layout("tiles")
         wait_for("both to be tiles", lambda: all(not w["floating"] and w["workspace"]["name"] == "1" for w in windows().values()))
-        assert "hyprbars" not in hyprctl("plugin list")
+        # Still loaded, and with nothing to see of it.
+        assert "hyprbars" in hyprctl("plugin list")
+        wait_for("no room left for a title bar", lambda: all(w["at"][1] < top + 32 for w in windows().values()))
         assert not any("succubi" in tag for w in windows().values() for tag in w["tags"]), "a tag was left on a window"
         machine.sleep(1)
         machine.screenshot("tiles")
@@ -425,8 +485,8 @@ pkgs.testers.runNixOSTest {
         wait_for("both to be tiles still", lambda: all(not w["floating"] for w in windows().values()))
 
     with subtest("on and off again: what's dragged snaps, and then doesn't"):
-        # The plugin's code stays in Hyprland once it's unloaded: anything of
-        # it still called then takes the whole session down.
+        # Taken out of Hyprland each time, what was left of the plugin took the
+        # whole session down.
         for _ in range(2):
             layout("floating")
             wait_for("both to float", lambda: all(w["floating"] for w in windows().values()))
@@ -441,6 +501,20 @@ pkgs.testers.runNixOSTest {
             tile_dragged()
         terminal("after")
         assert not windows()["after"]["floating"]
+        assert machine.succeed(compositor) == started_as, "Hyprland was started again"
+
+    with subtest("an update that brings another build of the plugin waits for the next login"):
+        # Another file with the same in it, as this session's was replaced.
+        # Put in place of the one that's loaded, it crashed Hyprland.
+        config = machine.succeed(as_user("grep -RlE libhyprbars ~/.config/hypr ~/.config/caelestia 2>/dev/null | head -1")).strip()
+        assert config, "the config that names the plugin wasn't found"
+        was = machine.succeed(f"grep -oE '/nix/store/[^\" ]*/libhyprbars.so' {config} | head -1").strip()
+        machine.succeed(f"readlink -f {config} >/tmp/config; sed 's|{was}|${otherBuild}/lib/libhyprbars.so|' $(cat /tmp/config) >/tmp/new; rm {config}; install -o ${user} -m 0644 /tmp/new {config}")
+        for style in ("floating", "tiles", "floating", "tiles"):
+            layout(style)
+            machine.sleep(1)
+            terminal(f"updated-{style}-{len(windows())}")
+        assert "${otherBuild}" not in machine.succeed("cat /proc/$(pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?' | head -1)/maps"), "the other build was loaded"
         assert machine.succeed(compositor) == started_as, "Hyprland was started again"
         press("alt", "tab")
         machine.succeed("pgrep -u ${user} -x '\\.?Hyprland(-wrapp)?'")

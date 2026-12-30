@@ -25,7 +25,8 @@
 # `titleBars` is the title bars' plugin (hyprbars), with a patch that has it
 # say when a window starts being dragged, by whatever, and which: Hyprland's
 # config has no event for it, and dragging one to the side of the screen is
-# how it gets half of it.
+# how it gets half of it. The patch also has X11 apps that draw their own
+# title bar (Steam) be dragged by it, which Hyprland leaves undone.
 { pkgs }:
 
 {
