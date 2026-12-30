@@ -688,6 +688,13 @@
         lowEndShell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-laptop-intel.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # The window that asks for a Wi-Fi password, with a network that
+      # takes its time to connect (tests/wifi-password.nix).
+      wifi-password = import ./tests/wifi-password.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # The install window's switch for a low-end machine: what it starts
       # as, what a click does, and what the install is then asked for
       # (tests/install-window.nix).

@@ -442,6 +442,31 @@ in
           substituteInPlace services/Nmcli.qml services/VPN.qml \
             --replace-fail 'command: ["nmcli", "monitor"]' 'command: ["${pkgs.util-linux}/bin/setpriv", "--pdeathsig", "TERM", "--", "nmcli", "monitor"]'
 
+          # A Wi-Fi password: "Connection failed. Please check your
+          # password", whatever the password. Before it connects, the shell
+          # asks nmcli whether the network is saved already, and the "no" of
+          # a new one counted as the connection having failed; and one that
+          # took more than 4 seconds, as many do, was given up on and
+          # deleted while it was coming up. Now only connecting can fail at
+          # connecting, and it has 45 seconds: nmcli mostly knows sooner,
+          # and then so does the window. Each try has that time to itself,
+          # and one that failed no longer leaves the clock running, which
+          # would delete the next one.
+          substituteInPlace services/Nmcli.qml \
+            --replace-fail 'if (!success && cmdIsConnection && root.pendingConnection) {' 'if (!success && (proc.cmdArgs[2] === "up" || proc.cmdArgs[3] === "connect") && root.pendingConnection) {' \
+            --replace-fail 'interval: 4000' 'interval: 45000' \
+            --replace-fail 'connectionCheckTimer.start();' 'connectionCheckTimer.restart();' \
+            --replace-fail '
+                  executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
+                      if (callback)' '
+                  executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
+                      if (!result.success) {
+                          connectionCheckTimer.stop();
+                          immediateCheckTimer.stop();
+                          root.pendingConnection = null;
+                      }
+                      if (callback)'
+
           # Game mode (utilities panel) applies a list of Hyprland options:
           # animations, blur, shadows, gaps and rounding off, tearing
           # allowed. A low-memory machine (lowMemory, home/hyprland.nix) has

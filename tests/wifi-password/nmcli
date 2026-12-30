@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# A stand-in for nmcli in the Wi-Fi password window's test
+# (tests/wifi-password.nix): one network, "Home", whose connection takes
+# $SLOW seconds to come up, and whose password is "right". $STATE holds
+# what's saved ("saved", with the password in it) and what's up ("up");
+# every change asked for is a line of $STATE/asked.
+args="$*"
+echo "$(date +%T.%N | cut -c1-10) $args" >>"$STATE/calls"
+case $args in
+    monitor)
+        # Says so when what's up changes, as nmcli does.
+        before=
+        while sleep 0.2; do
+            now=$(cat "$STATE/up" 2>/dev/null)
+            [[ $now == "$before" ]] || echo "Home: changed"
+            before=$now
+        done ;;
+    "radio wifi") echo enabled ;;
+    *" d w")
+        active=no; [[ -s $STATE/up ]] && active=yes
+        echo "$active:80:5180:Home:AA\\:BB\\:CC\\:DD\\:EE\\:FF:WPA2" ;;
+    "-t -f NAME,TYPE connection show") [[ ! -e $STATE/saved ]] || echo "Home:802-11-wireless" ;;
+    "connection show Home")
+        [[ -e $STATE/saved ]] || { echo "Error: Home - no such connection profile." >&2; exit 10; } ;;
+    "connection add "*)
+        echo "add" >>"$STATE/asked"
+        echo "${!#}" >"$STATE/saved" ;;
+    "connection delete Home")
+        [[ -e $STATE/saved ]] || { echo "Error: unknown connection 'Home'." >&2; exit 10; }
+        echo "delete" >>"$STATE/asked"
+        rm -f "$STATE/saved" "$STATE/up" ;;
+    "connection up Home")
+        echo "up" >>"$STATE/asked"
+        for ((i = 0; i < SLOW * 10; i++)); do
+            sleep 0.1
+            [[ -e $STATE/saved ]] || { echo "Error: Connection activation failed: The connection was deleted." >&2; exit 4; }
+        done
+        case $(cat "$STATE/saved") in
+            right) echo yes >"$STATE/up"; echo "Connection successfully activated" ;;
+            far) echo "Error: Connection activation failed: The Wi-Fi network could not be found" >&2; exit 4 ;;
+            *) echo "Error: Connection activation failed: Secrets were required, but not provided" >&2; exit 4 ;;
+        esac ;;
+    *) exit 0 ;;
+esac

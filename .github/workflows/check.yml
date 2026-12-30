@@ -562,6 +562,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.utilities-panel
 
+      # The window that asks for a Wi-Fi password, with a network that
+      # takes its time to connect (tests/wifi-password.nix). Here for the
+      # same reason.
+      - name: Test the Wi-Fi password window
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.wifi-password
+
       - name: Upload the screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
