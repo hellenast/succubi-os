@@ -505,6 +505,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.fullscreen-hdr
 
+      # The Display page's settings with the real Hyprland: tried, kept,
+      # and back on their own (tests/display-settings.nix). Here for the
+      # same reason.
+      - name: Test the screens' settings
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.display-settings
+
       # A drive that doesn't answer doesn't hold up the installer
       # (tests/fresh-install-stuck-drive.nix). Here because this job can
       # start a VM.
@@ -542,6 +549,11 @@ jobs:
       - name: Test the settings window's Fun page
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.fun-page
+
+      # Its Display page (tests/display-page.nix), the same way.
+      - name: Test the settings window's Display page
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.display-page
 
       # The launcher's list, typed into at random
       # (tests/launcher-list.nix). Here for the same reason.

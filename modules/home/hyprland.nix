@@ -18,6 +18,9 @@ let
   # What picks it, at every login: ./first-wallpaper.nix.
   firstWallpaper = import ./first-wallpaper.nix { inherit pkgs; own = ownWallpaper; };
 
+  # The screens' settings picked in the settings window: ./display.
+  display = import ./display { inherit pkgs; };
+
   # Whether the pointer speeds up with the mouse or follows it evenly,
   # which the shell's utilities panel has a toggle for: ./pointer.nix.
   pointer = import ./pointer.nix { inherit pkgs; };
@@ -282,6 +285,9 @@ in
     -- monitor, get the dots' catch-all rule: preferred mode, placed
     -- automatically.
     ${monitorRules}
+    -- And what the user picked on the settings window's Display page
+    -- (home/display), which comes before it.
+    succubi_display = dofile("${./display/display.lua}")("${display}/bin/succubi-display")
 
     -- No lock screen on session start: greetd logs in automatically, and
     -- the LUKS passphrase at boot already gates access.
@@ -412,6 +418,7 @@ in
     firstWallpaper
     pointer
     effects
+    display
     windows.command
     pkgs.grimblast  # freeze-then-select screenshots (via hyprpicker)
     # Drawing, used for annotation, is installed in home/apps/media.nix.

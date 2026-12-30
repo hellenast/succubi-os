@@ -401,6 +401,8 @@
         succubiPointer = import ./modules/home/pointer.nix { pkgs = nixpkgs.legacyPackages.${system}; };
         # And the windows' effects (home/effects.nix).
         succubiEffects = import ./modules/home/effects.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+        # And the screens' settings (home/display).
+        succubiDisplay = import ./modules/home/display { pkgs = nixpkgs.legacyPackages.${system}; };
         # And tiles or windows that lie over each other (home/windows).
         succubiWindows = (import ./modules/home/windows { pkgs = nixpkgs.legacyPackages.${system}; }).command;
       };
@@ -661,6 +663,25 @@
       fun-page = import ./tests/fun-page.nix {
         pkgs = nixpkgs.legacyPackages.${system};
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The settings window's Display page: what it offers, how the screens
+      # are put next to each other, and trying, keeping and going back
+      # (tests/display-page.nix).
+      display-page = import ./tests/display-page.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
+      # The same settings with the real Hyprland and two screens, in a VM
+      # (tests/display-settings.nix).
+      display-settings = import ./tests/display-settings.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        host = machineParts {
+          vars = hostVars "example";
+          hardware = ./hosts/example/hardware-configuration.nix;
+          leftOut = nonCoreModules;
+        };
       };
 
       # The launcher's list while keys are typed at random: every line

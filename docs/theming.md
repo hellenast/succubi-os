@@ -32,6 +32,17 @@ Windows that behave as on Windows, in place of tiles that share the screen: **Ov
 - In a terminal: `succubi-windows get`, and `succubi-windows set floating` or `set tiles`. Back to tiles, minimised windows return and those that were floated are tiles again.
 - The title bars are a Hyprland plugin (hyprbars, with a patch of ours that has it say when a window is being dragged), which runs inside Hyprland. It's loaded the first time this is on, and stays until the next login: back to tiles it's only turned off, and an update of it waits for the next login too. Taking it out of a running Hyprland crashes it.
 
+## The Display page (`home/display/`)
+
+**Display**, in the settings window, has each screen's resolution, refresh rate, scale and rotation. With more than one, a map shows how they stand: drag a screen to where it is on the desk, click one to change it.
+
+- **Apply** makes the changes together and asks whether to keep them. With no answer in 15 seconds they're undone, by Hyprland itself: a screen that went black comes back on its own.
+- Screens always end up touching each other and never overlapping, since the pointer only crosses where they touch. When one changes size, those to its right and under it move along.
+- The scales offered are the ones that leave whole pixels at that resolution, nearest to 100%, 125%, 150% and so on. Hyprland takes no others.
+- What's kept needs no deploy, and each user of a machine has their own, in `~/.local/state/succubios/displays`. It comes before the machine's `monitors` ([machines.md](machines.md#the-machines-variables)), for the screens in it. **Back to this computer's own** forgets it.
+- It goes by the connector (`DP-2`): another screen plugged in to the same one gets the same settings, or its nearest mode when it doesn't have that one.
+- In a terminal: `succubi-display get` lists what's kept, `succubi-display try "DP-2 2560x1440@165.00 0x0 1 0"` tries it (then `keep` or `revert`), and `succubi-display reset` forgets it all.
+
 ## Wallpapers
 
 The shell's wallpaper picker shows what's in `~/Pictures/Wallpapers`, images and videos alike, and the colour scheme is made from the one picked.

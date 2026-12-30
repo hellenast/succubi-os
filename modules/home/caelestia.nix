@@ -1031,12 +1031,32 @@ in
                       }
                   },'
 
+          # Its Display page: the screens' settings, through
+          # `succubi-display` (home/display). Upstream has a place for one,
+          # commented out, before pages the bar opens by their number:
+          # this one is the first of the system's group.
+          cp ${./caelestia-display/SuccubiDisplay.qml} services/SuccubiDisplay.qml
+          cp ${./caelestia-display/ScreenMap.qml} modules/nexus/common/ScreenMap.qml
+          cp ${./caelestia-display/DisplayPage.qml} modules/nexus/pages/DisplayPage.qml
+          # A long drop-down stays inside the window: a screen has more
+          # resolutions than fit under their row, and the last ones were
+          # past the window's edge.
+          substituteInPlace components/controls/Menu.qml \
+            --replace-fail 'return item.mapToItem(root.parent, 0, off).y + root.marginY;' \
+              'return Math.max(0, Math.min(root.parent.height - height, item.mapToItem(root.parent, 0, off).y + root.marginY));'
+
           cp ${./caelestia-settings/SuccubiSettings.qml} services/SuccubiSettings.qml
           cp ${./caelestia-settings/DescribedSwitchRow.qml} modules/nexus/common/DescribedSwitchRow.qml
           cp ${./caelestia-settings/ThisComputerPage.qml} modules/nexus/pages/ThisComputerPage.qml
           cp ${./caelestia-settings/ModulesPage.qml} modules/nexus/pages/ModulesPage.qml
           substituteInPlace modules/nexus/PageRegistry.qml \
             --replace-fail '        // System' '        // System
+                  {
+                      label: "Display",
+                      icon: "monitor",
+                      description: "Resolution, refresh rate, scale, position",
+                      category: "system"
+                  },
                   {
                       label: "This computer",
                       icon: "computer",
@@ -1051,6 +1071,14 @@ in
                   },'
           substituteInPlace modules/nexus/PageCompRegistry.qml \
             --replace-fail '        // System' '        // System
+                  Component {
+                      // Display
+                      StackPage {
+                          Component {
+                              DisplayPage {}
+                          }
+                      }
+                  },
                   Component {
                       // This computer
                       StackPage {

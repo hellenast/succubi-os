@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# `succubi-display` for the Display page's test (tests/display-page.nix):
+# what's tried becomes what the screens are, and going back undoes it. 50 Hz
+# is refused.
+cd "$SCREENS" || exit 1
+echo "$*" >>asked
+case "$1" in
+    screens) cat now.json ;;
+    get) cat saved 2>/dev/null || true ;;
+    try)
+        shift
+        if [[ $* == *@50.00* ]]; then
+            echo "succubi-display: Hyprland didn't take it (no)." >&2
+            exit 1
+        fi
+        printf '%s\n' "$@" >trying
+        cp now.json before.json
+        jq --rawfile lines trying '
+          ($lines | rtrimstr("\n") | split("\n") | map(split(" ") | { key: .[0], value: . }) | from_entries) as $tried
+          | map(($tried[.name] // null) as $line | if $line == null then . else
+              ($line[1] | capture("(?<w>.*)x(?<h>.*)@(?<r>.*)")) as $mode
+              | ($line[2] | capture("(?<x>.*)x(?<y>.*)")) as $at
+              | . + { width: ($mode.w | tonumber), height: ($mode.h | tonumber), refreshRate: ($mode.r | tonumber),
+                      x: ($at.x | tonumber), y: ($at.y | tonumber),
+                      scale: (($line[3] | tonumber) * 100 | round / 100), transform: ($line[4] | tonumber) } end)
+        ' before.json >now.json
+        ;;
+    keep) mv trying saved ;;
+    revert) rm trying; mv before.json now.json ;;
+    reset) rm saved; cp first.json now.json ;;
+esac
