@@ -248,12 +248,12 @@ pkgs.testers.runNixOSTest {
         with subtest("a new install's colours are made from its wallpaper"):
             # The first login picks the wallpaper (home/hyprland.nix), and
             # the scheme a new install starts with is "dynamic", the one
-            # made from the wallpaper (home/caelestia.nix). The CLI's own
+            # made from the wallpaper, and hard (home/caelestia.nix). The CLI's own
             # default is Catppuccin Mocha, which stays whatever the
             # wallpaper is: the desktop would never follow it.
             state = machine.succeed("getent passwd ${user} | cut -d: -f6").strip() + "/.local/state/caelestia"
             machine.wait_until_succeeds(f"test -s {state}/wallpaper/path.txt", timeout=120)
-            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e '.name == \"dynamic\"' {state}/scheme.json", timeout=120)
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e '.name == \"dynamic\" and .flavour == \"hard\"' {state}/scheme.json", timeout=120)
             # And they're the wallpaper's, not the ones it holds until
             # there is a wallpaper (Catppuccin Mocha's).
             cli = machine.succeed("dirname $(dirname $(readlink -f /etc/profiles/per-user/${user}/bin/caelestia))").strip()
@@ -286,7 +286,7 @@ pkgs.testers.runNixOSTest {
             machine.wait_until_succeeds(f"test \"$(cat {state}/wallpaper/path.txt)\" = {walls}/theirs.jpg", timeout=120)
             machine.succeed(f"test ! -e {mark}")
             # The colours follow it.
-            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg before {stood_in} '.name == \"dynamic\" and .colours.primary != $before' {state}/scheme.json", timeout=120)
+            machine.wait_until_succeeds(f"${pkgs.jq}/bin/jq -e --arg before {stood_in} '.name == \"dynamic\" and .flavour == \"hard\" and .colours.primary != $before' {state}/scheme.json", timeout=120)
             machine.screenshot("their-wallpaper")
 
         with subtest("the shell's transparency is off in game mode"):

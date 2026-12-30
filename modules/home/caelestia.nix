@@ -283,15 +283,16 @@ let
           }'
 
       # The scheme a new install starts with is "dynamic", the one made
-      # from the wallpaper, where the CLI's own default is Catppuccin
-      # Mocha whatever the wallpaper is. Until a wallpaper is chosen there
+      # from the wallpaper, in its "hard" flavour (near-black surfaces),
+      # where the CLI's own default is Catppuccin Mocha whatever the
+      # wallpaper is. Until a wallpaper is chosen there
       # is nothing to make colours from, so it holds Catppuccin Mocha's in
       # the meantime; the first wallpaper (home/hyprland.nix picks one at
       # the first login) makes its own. A scheme chosen in the shell is
       # saved and never comes through here.
       substituteInPlace src/caelestia/utils/scheme.py \
         --replace-fail 'self._name = "catppuccin"' 'self._name = "dynamic"' \
-        --replace-fail 'self._flavour = "mocha"' 'self._flavour = "default"' \
+        --replace-fail 'self._flavour = "mocha"' 'self._flavour = "hard"' \
         --replace-fail 'self._variant = "tonalspot"
                   self._colours = read_colours_from_file(self.get_colours_path())' 'self._variant = "tonalspot"
                   self._colours = read_colours_from_file(scheme_data_dir / "catppuccin" / "mocha" / "dark.txt")'
