@@ -19,11 +19,18 @@ Singleton {
     readonly property bool available: assistants.length > 0
 
     // The open conversation: whose, and "starting", "listening", "paused",
-    // "thinking" or "speaking"; "" with none.
+    // "thinking", "speaking" or "waiting", which is for the message below;
+    // "" with none.
     property string assistant: ""
     property string phase: ""
     readonly property bool open: phase !== ""
     readonly property bool recording: ["starting", "listening", "paused"].includes(phase)
+    // The same of a message that's recorded while the assistant works, or
+    // "sending" while it's turned into text; its words; and those it was
+    // sent meanwhile and hasn't read yet.
+    property string beside: ""
+    property string adding: ""
+    property string queued: ""
     // The words, while they're said too, and the answer. The last ones
     // stay when it's over.
     property string said: ""
@@ -58,6 +65,15 @@ Singleton {
 
     function title(name: string): string {
         return assistants.find(a => a.name === name)?.title ?? name;
+    }
+
+    // Whether there can be another message now: with nothing open, or to the
+    // one that's working. Talk not twice at a time.
+    function canType(name: string): bool {
+        return !open || (assistant === name && !recording);
+    }
+    function canTalk(name: string): bool {
+        return canType(name) && beside === "";
     }
 
     // Detached: a conversation outlives a shell that restarts.
@@ -96,7 +112,8 @@ Singleton {
         changeProc.running = true;
     }
 
-    // "pause" (and again to go on), "send", "stop" or "unmute-microphone".
+    // "pause" (and again to go on), "send", "discard", "stop" or
+    // "unmute-microphone".
     function act(what: string): void {
         Quickshell.execDetached(["voice-assistant", "--do", what]);
     }
@@ -188,6 +205,9 @@ Singleton {
                 root.answer = now.answer;
                 root.seconds = now.seconds;
                 root.problem = now.problem;
+                root.beside = now.recording ?? "";
+                root.adding = now.adding ?? "";
+                root.queued = now.queued ?? "";
                 root.muted = now.muted;
                 // Only when they're news: both are lists to draw again.
                 if (JSON.stringify(now.actions) !== JSON.stringify(root.actions))

@@ -14,7 +14,8 @@ It's all in the **AI** tab.
 - **Talk** records one message. Two rising notes: it's listening. Take as long as you like, a silence doesn't send it, and press **Send**. The answer is read out. Two falling notes: it's over.
 - Talk again goes on with the same conversation, after a reboot too. The button next to it, a speech bubble with a plus, starts a new one.
 - Your words show up while you say them. That's a first reading: the whole message is read once more when it's sent, so a word can still change.
-- **Pause** closes the microphone and keeps what was said, **Resume** goes on, **Discard** drops it. **Stop** cuts an answer short, or what the assistant is doing.
+- **Pause** closes the microphone and keeps what was said, **Resume** goes on, **Discard** drops it. **Stop** cuts an answer short, or what the assistant is doing, and drops what waits for it.
+- **While it works or talks**, Talk and the box take the next message. Talk makes it quiet at once, and it goes on working while you speak. Claude reads the message at its next step and works it into what it's doing. Gemini can't: it would start over and run its commands twice, so the message waits until it's done. Until it's read, it's there as **Not read yet**. Only to the one that's working: the other's Talk is off until then.
 - **The box under each one** takes a message that's typed: a link, a name, or when talking isn't an option. Enter sends it, Escape leaves it. While there's a cursor in it the panel stays open, and it keeps what's typed if it's closed.
 - **What it does** is listed under your words, each command as it runs it, with what failed or was refused.
 - **When it needs permission**, the tab shows all of what it wants to do, with **Allow once** and **Deny**, and a notification says so. No answer in five minutes is a no. [More below](#what-they-may-do).
@@ -33,10 +34,23 @@ They run commands as you do, in `claude`'s and `agy`'s auto mode: each judges by
 
 Read the whole of what you allow: it's shown as it will run, and a long one scrolls. Auto mode is a judgement, not a wall. Don't leave one listening next to a video or to someone you wouldn't let use the keyboard.
 
+## Voice messages through Beeper
+
+"Send Ana a voice message that I'm ten minutes late": the assistant writes it, and it's sent in the assistant's voice as a voice message, on whatever network the chat is. With [Beeper Desktop](https://www.beeper.com/) open, connect it once in a terminal:
+
+```sh
+voice-assistant beeper connect
+```
+
+Beeper asks in the browser whether to allow it; `voice-assistant beeper disconnect` undoes that. It works with both assistants, and is apart from a Beeper connection that `claude` itself may have.
+
+**Nothing is sent without your yes.** The AI tab shows who it goes to and every word of it, with **Allow once** and **Deny**; after 100 seconds without an answer it isn't sent. Look at the name: two people can share one. The person who gets it hears an artificial voice, not yours.
+
 ## What's kept, and what leaves the computer
 
 - **Written down**: every conversation, both sides and what was done, one file each in `~/Documents/Assistant`, which only you can read.
 - **The sound stays here.** Whisper turns your speech into text and Supertonic reads the answer out, in a calm woman's voice, both on this computer, and no recording is kept. The text goes to Anthropic or Google, as whatever is typed to `claude` or `agy` does.
+- **Beeper**, once connected: finding a chat gives the assistant the names of the chats that match. The key to it is in `~/.local/state/voice-assistant/beeper.json`, which only you can read; whoever has it can read and write your messages.
 - Claude Code deletes its own copy of a session after 30 days (`cleanupPeriodDays` in its settings). Going on with an older one starts a new session, which is told to read the file in `Assistant` first.
 
 ## Settings
@@ -46,14 +60,14 @@ In a module of the config repo ([getting-started.md](getting-started.md#modules-
 ```nix
 {
   succubios.voiceAssistant = {
-    languages = [ "en" "pt" ];      # what you speak: English, Brazilian Portuguese or both (["en"] unless set)
+    languages = [ "en-US" "pt-BR" ]; # what you speak: American English, Brazilian Portuguese or both (["en-US"] unless set)
     microphone = "bluez_input";     # part of the microphone's PipeWire name; the default input unless set, which is best for most
     assistants.claude.model = "claude-sonnet-5-6";
   };
 }
 ```
 
-`transcripts` is the folder the conversations go in, and `whisperUrl` a whisper.cpp server that already runs on the machine, to use instead of starting one for each conversation. `modules/apps/voice-assistant/default.nix` describes them all.
+The languages are also how it answers: in that country's words, and with its accent. `transcripts` is the folder the conversations go in, and `whisperUrl` a whisper.cpp server that already runs on the machine, to use instead of starting one for each conversation. `modules/apps/voice-assistant/default.nix` describes them all.
 
 ## Notes
 

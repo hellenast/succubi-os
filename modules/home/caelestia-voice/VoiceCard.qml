@@ -85,13 +85,13 @@ StyledRect {
                     onClicked: SuccubiVoice.talk(root.name, true)
                 }
 
-                // With either one's conversation open: what's being
-                // recorded for the other would be lost.
+                // Also while it works: the message is added to what it's
+                // doing. Not with the other one's open, which it would end.
                 IconTextButton {
                     objectName: `talk-${root.name}`
                     icon: "mic"
                     text: "Talk"
-                    disabled: SuccubiVoice.open
+                    disabled: !SuccubiVoice.canTalk(root.name)
                     onClicked: SuccubiVoice.talk(root.name, false)
                 }
             }
@@ -202,8 +202,8 @@ StyledRect {
                 name: root.name
                 placeholderText: `Type to ${root.modelData.title}`
                 onAccepted: {
-                    // It keeps what's in it while a conversation is open.
-                    if (SuccubiVoice.open || !text.trim())
+                    // It keeps what's in it when nobody can take it.
+                    if (!SuccubiVoice.canType(root.name) || !text.trim())
                         return;
                     SuccubiVoice.say(root.name, text);
                     clear();

@@ -8,14 +8,17 @@
                                       in it, it's sent when told to
     voice-assistant ASSISTANT --text TEXT
                                       one message that's typed
+                                      Both also while it works on the one
+                                      before: it's added to it
     voice-assistant ASSISTANT --again read its last answer out again
     voice-assistant ASSISTANT --model NAME
                                       the model that answers from now on
     voice-assistant ASSISTANT --open FILE
                                       go on with a written-down conversation
-    voice-assistant --do pause|send|stop
+    voice-assistant --do pause|send|discard|stop
                                       to the conversation that's open; pause
-                                      again goes on recording
+                                      again goes on recording, and discard
+                                      drops only the recording
     voice-assistant --do allow|deny --request ID
                                       to what the assistant asks to do
     voice-assistant --do mute|unmute  whether answers are read out
@@ -24,6 +27,14 @@
                                       for the shell's AI tab, as JSON: the
                                       assistants, how much of their limits is
                                       used, what was said
+    voice-assistant beeper connect|disconnect
+                                      whether they can send voice messages
+                                      through Beeper
+    voice-assistant beeper chats NAME
+    voice-assistant beeper send CHAT TEXT
+                                      for the assistants: who there is, and
+                                      a voice message, once it's allowed in
+                                      the AI tab
 
 A conversation takes turns: a beep, you speak, a pause sends it, the answer
 is read out, and it listens again. One process runs it; a second one started
@@ -37,15 +48,19 @@ own command, `claude` or `agy`, with the login it has.
 
 import argparse
 import array
+import base64
 import collections
 import datetime
 import fcntl
+import hashlib
+import http.server
 import json
 import math
 import os
 import pathlib
 import queue
 import re
+import secrets
 import select
 import signal
 import socket
@@ -54,6 +69,8 @@ import sys
 import threading
 import time
 import unicodedata
+import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -70,6 +87,10 @@ LONGEST_MESSAGE = 600.0
 MIC_WARM_UP = 2.0  # a Bluetooth headset sends silence while it switches over
 STILL_WORKING = 8.0  # seconds without an answer until it says so
 ANSWER_WITHIN = 300.0  # seconds until something nobody allowed is refused
+# The same for a voice message: the command that waits for it is the
+# assistant's, which gives up on one after two minutes.
+ANSWER_VOICE_WITHIN = 100.0
+LONGEST_VOICE_MESSAGE = 1500  # characters, a minute and a half or so
 
 PHRASES = {
     "en": {
@@ -89,6 +110,15 @@ PHRASES = {
         "refused": "Certo, não vou fazer.",
     },
 }
+# What the settings call the languages, which are "en" and "pt" in here.
+VARIETIES = {
+    "en-US": "American English",
+    "pt-BR": "Brazilian Portuguese, in Brazil's words and grammar and never Portugal's",
+}
+# The voice knows one Portuguese, and says one short sentence in five with
+# Portugal's accent. Going on from a sentence that has the right one, it
+# keeps to it. This one is full of sounds only Brazil has; nobody hears it.
+LEAD_INS = {"pt-BR": "Gente, de repente a noite ficou quente, né?"}
 WHISPER_NAMES = {"english": "en", "portuguese": "pt"}
 COMMON_WORDS = {
     "en": set("the and is are you your to of it in that this i for with was not on have what".split()),
@@ -98,13 +128,20 @@ SWITCH_MODEL = re.compile(r"(?:please |por favor )?(?:use|switch to|usa|usar|mud
 
 INSTRUCTIONS = """\
 You are a voice assistant on the user's Linux desktop (NixOS, Hyprland). What they say reaches you through \
-speech recognition, and your answer is read aloud. Answer in the language they spoke, in short, plain \
+speech recognition, and your answer is read aloud. Answer in the language they spoke ({languages}), in short, plain \
 sentences: no markdown, lists, code, paths or links unless they ask. A misheard word is likely: if a request \
 is odd, or would delete, send, buy or publish something, say what you understood and ask before doing it. \
 You can act on this computer. The home folder is {home}. Start a program so that it outlives you: \
 systemd-run --user --collect -- PROGRAM. sudo needs a password you can't type, so never try it. If an action \
 is blocked, say so instead of looking for a way around it. The user sees each thing you do on a panel, and is \
 asked there to allow what needs their permission."""
+# With Beeper connected.
+VOICE_MESSAGES = """ \
+When the user asks for a voice message to somebody, you can send one in your own voice, through their Beeper \
+(WhatsApp, Telegram and the like). `voice-assistant beeper chats NAME` finds the chat; if it isn't clear which \
+one, ask. `voice-assistant beeper send CHAT_ID 'TEXT'` shows them the person and the words, waits up to two \
+minutes for them to allow it, and sends it: so don't ask them yourself first. TEXT is only what the person will \
+hear, in the language they speak with the user. Say it was sent only if the command says so."""
 # To an assistant that no longer has the conversation it goes on with.
 EARLIER = " This goes on from an earlier conversation with the user, written down in {file}: read it first."
 
@@ -120,14 +157,19 @@ def notify(title, body=""):
 class Status:
     """What the conversation is doing, in a file the shell's AI tab watches.
     `phase` is starting, listening, paused, thinking or speaking, and empty
-    with no conversation open: the rest is then what the last one left."""
+    with no conversation open: the rest is then what the last one left.
+
+    `recording` is the same for a message that's recorded while the assistant
+    works (or sending, while it's turned into text), and `adding` its words;
+    `phase` is waiting once nothing but that is going on. `queued` is what was
+    said meanwhile and the assistant hasn't read yet."""
 
     def __init__(self, path):
         self.path = path
         self.lock = threading.Lock()
         self.closed = False
         self.now = {"assistant": "", "phase": "", "said": "", "answer": "", "seconds": 0, "problem": "",
-                    "muted": False, "actions": [], "request": None}  # fmt: skip
+                    "muted": False, "actions": [], "request": None, "recording": "", "adding": "", "queued": ""}  # fmt: skip
         try:
             self.now.update(json.loads(path.read_text()))
         except (OSError, ValueError):
@@ -143,20 +185,35 @@ class Status:
             temporary.replace(self.path)
 
     def close(self):
-        self.set(phase="", request=None)
+        self.set(phase="", request=None, recording="", adding="", queued="")
         self.closed = True
+
+
+class Beside:
+    """The status of a message that's recorded while the assistant works,
+    which is apart from its own."""
+
+    NAMES = {"phase": "recording", "said": "adding"}
+
+    def __init__(self, status):
+        self.status = status
+
+    def set(self, **changes):
+        self.status.set(**{self.NAMES.get(name, name): value for name, value in changes.items()})
 
 
 class Controls:
     """What the person pressed."""
 
     def __init__(self):
-        self.stop = threading.Event()
+        self.stop = threading.Event()  # everything
+        self.discard = threading.Event()  # only what's being recorded
         self.send = threading.Event()
         self.paused = threading.Event()
         self.answers = queue.Queue()  # (the request's id, whether it's allowed)
 
     def reset(self):
+        self.discard.clear()
         self.send.clear()
         self.paused.clear()
 
@@ -327,8 +384,10 @@ class Voices:
     # More threads than that get in each other's way.
     THREADS = min(4, os.cpu_count() or 1)
 
-    def __init__(self, files):
+    def __init__(self, files, varieties=()):
         self.files = files  # by name: the four models, tts, unicode_indexer and voice
+        self.varieties = varieties  # as the settings have them: "pt-BR"
+        self.leads = {}  # by language: the sentence it goes on from, and its sound before the last step
         self.models = None
         self.lock = threading.Lock()
         threading.Thread(target=self._load, daemon=True).start()
@@ -356,10 +415,14 @@ class Voices:
             self.manner, self.pace = style(voice["style_ttl"]), style(voice["style_dp"])
             options = onnxruntime.SessionOptions()
             options.intra_op_num_threads = self.THREADS
-            self.models = {
+            models = {
                 name: onnxruntime.InferenceSession(self.files[name], options, providers=["CPUExecutionProvider"])
                 for name in ("duration_predictor", "text_encoder", "vector_estimator", "vocoder")
             }
+            for variety in self.varieties:
+                if variety in LEAD_INS:
+                    self.leads[variety[:2]] = self._lead_in(models, LEAD_INS[variety], variety[:2])
+            self.models = models
 
     def pieces(self, text):
         """A long text, cut between words."""
@@ -380,33 +443,77 @@ class Voices:
         for piece in self.pieces(spelled_out(text, lang)):
             if piece[-1] not in ".!?;:,":
                 piece += "."
-            marked = f"<{lang}>{unicodedata.normalize('NFKD', piece)}</{lang}>"
-            numbers = [self.letters[ord(c)] for c in marked if ord(c) < len(self.letters)]
-            ids = numpy.array([[n for n in numbers if n >= 0]], dtype=numpy.int64)
-            words = {"text_ids": ids, "text_mask": numpy.ones((1, 1, ids.shape[1]), dtype=numpy.float32)}
-            seconds = self.models["duration_predictor"].run(None, {**words, "style_dp": self.pace})[0]
-            read = self.models["text_encoder"].run(None, {**words, "style_ttl": self.manner})[0]
-            samples = int(seconds[0] * self.rate)
-            columns = max(1, -(-samples // self.column))
-            # From noise to speech, a step at a time.
-            sound = numpy.random.default_rng().standard_normal((1, self.depth, columns), dtype=numpy.float32)
-            for step in range(self.STEPS):
-                sound = self.models["vector_estimator"].run(None, {
-                    "noisy_latent": sound, "text_emb": read, "style_ttl": self.manner, "text_mask": words["text_mask"],
-                    "latent_mask": numpy.ones((1, 1, columns), dtype=numpy.float32),
-                    "current_step": numpy.array([step], dtype=numpy.float32),
-                    "total_step": numpy.array([self.STEPS], dtype=numpy.float32),
-                })[0]  # fmt: skip
-            sound = self.models["vocoder"].run(None, {"latent": sound})[0].reshape(-1)[:samples]
-            yield (sound.clip(-1, 1) * 32767).astype("<i2").tobytes()
+            yield self._say(piece, lang)
+
+    def _lead_in(self, models, text, lang):
+        """The same one each time, so with the same accent, and only a
+        moment of the silence it ends in."""
+        import numpy
+
+        seconds = self._seconds(models, text, lang)
+        columns = -(-int(seconds * self.rate) // self.column)
+        sound = self._shape(models, text, lang, columns, numpy.random.default_rng(0))
+        loud = numpy.abs(models["vocoder"].run(None, {"latent": sound})[0].reshape(-1)) > 0.01
+        end = int(loud.nonzero()[0][-1] + 0.12 * self.rate)
+        return text, sound[:, :, : -(-end // self.column)]
+
+    def _say(self, text, lang):
+        import numpy
+
+        samples = int(self._seconds(self.models, text, lang) * self.rate)
+        columns = max(1, -(-samples // self.column))
+        before, lead = self.leads.get(lang, ("", None))
+        skipped = 0 if lead is None else lead.shape[2]
+        whole = f"{before} {text}".strip()
+        sound = self._shape(self.models, whole, lang, skipped + columns, numpy.random.default_rng(), lead)
+        sound = self.models["vocoder"].run(None, {"latent": sound})[0].reshape(-1)
+        sound = sound[skipped * self.column :][:samples]
+        return (sound.clip(-1, 1) * 32767).astype("<i2").tobytes()
+
+    def _words(self, text, lang):
+        import numpy
+
+        marked = f"<{lang}>{unicodedata.normalize('NFKD', text)}</{lang}>"
+        numbers = [self.letters[ord(c)] for c in marked if ord(c) < len(self.letters)]
+        ids = numpy.array([[n for n in numbers if n >= 0]], dtype=numpy.int64)
+        return {"text_ids": ids, "text_mask": numpy.ones((1, 1, ids.shape[1]), dtype=numpy.float32)}
+
+    def _seconds(self, models, text, lang):
+        return models["duration_predictor"].run(None, {**self._words(text, lang), "style_dp": self.pace})[0][0]
+
+    def _shape(self, models, text, lang, columns, chance, lead=None):
+        """From noise to speech, a step at a time. What it goes on from is
+        put in its place at each step, with as much noise as the rest has."""
+        import numpy
+
+        words = self._words(text, lang)
+        read = models["text_encoder"].run(None, {**words, "style_ttl": self.manner})[0]
+        noise = chance.standard_normal((1, self.depth, columns), dtype=numpy.float32)
+        sound = noise.copy()
+        for step in range(self.STEPS):
+            if lead is not None:
+                known, there = lead.shape[2], step / self.STEPS
+                sound[:, :, :known] = (1 - there) * noise[:, :, :known] + there * lead
+            sound = models["vector_estimator"].run(None, {
+                "noisy_latent": sound, "text_emb": read, "style_ttl": self.manner, "text_mask": words["text_mask"],
+                "latent_mask": numpy.ones((1, 1, columns), dtype=numpy.float32),
+                "current_step": numpy.array([step], dtype=numpy.float32),
+                "total_step": numpy.array([self.STEPS], dtype=numpy.float32),
+            })[0]  # fmt: skip
+        if lead is not None:
+            sound[:, :, : lead.shape[2]] = lead
+        return sound
 
 
 class Speaker:
     """Reads one answer out: a sentence is turned into sound while the one
     before it plays."""
 
-    def __init__(self, voices, heard=lambda speaking: None, quiet=None):
+    def __init__(self, voices, heard=lambda speaking: None, quiet=None, hold=None):
         self.voices = voices
+        self.hold = hold or threading.Event()  # set: it waits, as the person is talking
+        self.part = 0  # what's of an earlier one was cut off
+        self.loud = False
         self.quiet = quiet or threading.Event()  # set: nothing is read out
         self.heard = heard  # told when its voice starts and stops
         self.texts = queue.Queue()
@@ -419,7 +526,7 @@ class Speaker:
             thread.start()
 
     def say(self, text, lang):
-        self.texts.put((text, lang))
+        self.texts.put((self.part, text, lang))
 
     def finish(self):
         self.texts.put(None)
@@ -432,6 +539,11 @@ class Speaker:
         self.texts.put(None)
         self.hush()
 
+    def cut(self):
+        """Leaves out what it was given until now; the rest is still read."""
+        self.part += 1
+        self.hush()
+
     def hush(self):
         """Cuts off what's playing; the next sentence is `quiet`'s to stop."""
         with self.lock:
@@ -441,10 +553,11 @@ class Speaker:
     def _make(self):
         try:
             while (item := self.texts.get()) and not self.silenced.is_set():
-                if self.quiet.is_set():
+                part, *words = item
+                if self.quiet.is_set() or part != self.part:
                     continue
-                for sound in self.voices.speak(*item):
-                    if not self._put(sound):
+                for sound in self.voices.speak(*words):
+                    if not self._put((part, sound)):
                         return
         except Exception as error:  # a voice that fails must not leave the turn waiting
             log("speaking failed:", repr(error))
@@ -463,26 +576,35 @@ class Speaker:
     def _play(self):
         while not self.silenced.is_set():
             try:
-                sound = self.sounds.get(timeout=0.1)
+                item = self.sounds.get(timeout=0.1)
             except queue.Empty:
                 continue
-            if sound is None:
+            if item is None:
                 return
+            part, sound = item
+            while self.hold.is_set() and part == self.part and not self.silenced.wait(0.05):
+                self._tell(False)
             with self.lock:
                 if self.silenced.is_set():
                     return
-                if self.quiet.is_set():
+                if self.quiet.is_set() or part != self.part:
+                    self._tell(False)
                     continue
                 self.player = subprocess.Popen(
                     play_command(self.voices.rate), stdin=subprocess.PIPE, stderr=subprocess.DEVNULL
                 )
-            self.heard(True)
+            self._tell(True)
             try:
                 self.player.communicate(sound)
             except OSError:
                 pass
             if self.sounds.empty():
-                self.heard(False)
+                self._tell(False)
+
+    def _tell(self, loud):
+        if loud != self.loud:
+            self.loud = loud
+            self.heard(loud)
 
 
 # --- Hearing ---
@@ -636,7 +758,7 @@ def listen(microphone, controls, status, preview, message):
                     recorder.kill()
                     recorder.wait()
                     recorder = None
-                if controls.stop.is_set():
+                if controls.stop.is_set() or controls.discard.is_set():
                     return None
                 if controls.send.is_set():
                     return bytes(heard) if speaking else None
@@ -647,7 +769,7 @@ def listen(microphone, controls, status, preview, message):
                 buffer, ready, voiced = b"", False, 0
                 started = quiet_since = time.monotonic()
             now = time.monotonic()
-            if controls.stop.is_set():
+            if controls.stop.is_set() or controls.discard.is_set():
                 return None
             if controls.send.is_set():
                 return bytes(heard) if speaking else None
@@ -711,6 +833,9 @@ def listen(microphone, controls, status, preview, message):
 #   ("blocked", action, detail, reason)
 #                                    refused without asking, but the person
 #                                    can say otherwise: approve()
+#   ("taken", id)                    it read what was sent while it worked,
+#                                    send()'s id: a turn of its own if the
+#                                    one before had ended, else part of it
 #   ("done", error)                  the end of the turn; error may be None
 
 
@@ -725,6 +850,9 @@ def in_full(values):
 
 
 class Claude:
+    # Whether it takes a message in the middle of its turn: it reads it
+    # after the step it's at, and goes on.
+    TAKES_MORE = True
     # Its own bookkeeping, and nothing it does on the computer.
     SILENT = {"ToolSearch", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"}
 
@@ -735,13 +863,16 @@ class Claude:
             # comes here. Its questions with choices have nowhere to go.
             "--permission-mode", "auto", "--permission-prompt-tool", "stdio", "--disallowedTools", "AskUserQuestion",
             "--input-format", "stream-json", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+            "--replay-user-messages",
             "--append-system-prompt", instructions, "--add-dir", str(pathlib.Path.home()),
         ]  # fmt: skip
         self.process = start(command + (["--resume", session] if session else []), folder, errors)
         self.inputs = {}  # of the tools it used, by the use's id
 
     def send(self, text):
-        write(self.process, {"type": "user", "message": {"role": "user", "content": text}})
+        id_ = str(uuid.uuid4())
+        write(self.process, {"type": "user", "uuid": id_, "message": {"role": "user", "content": text}})
+        return id_
 
     @staticmethod
     def what(tool, values):
@@ -765,6 +896,8 @@ class Claude:
                 yield "text", delta.get("text", "")
             elif inner.get("type") == "content_block_stop":
                 yield ("paragraph",)
+        elif kind == "user" and event.get("isReplay"):
+            yield "taken", event.get("uuid")
         elif kind in ("assistant", "user"):
             content = event["message"].get("content")
             for block in content if isinstance(content, list) else []:
@@ -815,6 +948,10 @@ class Claude:
 class Gemini:
     """`agy` as an editor runs it, over the Agent Client Protocol: unlike
     `agy --print`, it can ask before it does something."""
+
+    # It would drop what it's doing and start over, and run its commands a
+    # second time: what's sent meanwhile waits for the end of the turn.
+    TAKES_MORE = False
 
     def __init__(self, model, session, instructions, folder, errors):
         self.process = start(["agy", "acp"], folder, errors)
@@ -926,6 +1063,150 @@ def write(process, message):
         pass  # it ended already: its exit says why
 
 
+# --- Beeper ---
+
+
+class BeeperError(Exception):
+    """In words for the assistant to pass on."""
+
+
+class Beeper:
+    """Beeper Desktop's own interface on this computer: sending a voice
+    message is something the tools it gives to assistants can't do."""
+
+    def __init__(self, url):
+        self.url = url
+        self.file = state_folder() / "beeper.json"
+
+    @property
+    def connected(self):
+        return self.file.exists()
+
+    def _ask(self, path, values=None, form=False, signed=True):
+        headers = {"Content-Type": "application/x-www-form-urlencoded" if form else "application/json"}
+        if signed:
+            try:
+                headers["Authorization"] = f"Bearer {json.loads(self.file.read_text())['token']}"
+            except (OSError, ValueError, KeyError):
+                raise BeeperError("Beeper isn't connected: that takes `voice-assistant beeper connect` in a terminal.") from None
+        body = None
+        if values is not None:
+            body = (urllib.parse.urlencode(values) if form else json.dumps(values)).encode()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.url + path, body, headers), timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 401:
+                raise BeeperError("Beeper no longer accepts the connection: `voice-assistant beeper connect` again.") from None
+            try:
+                why = json.load(error)
+                why = why.get("message") or why.get("error") or ""
+            except (OSError, ValueError, AttributeError):
+                why = ""
+            raise BeeperError(f"Beeper refused: {one_line(why or error.reason)} ({error.code})") from None
+        except (OSError, ValueError) as error:
+            raise BeeperError(f"Beeper doesn't answer. Is it open? ({one_line(getattr(error, 'reason', error))})") from None
+
+    def connect(self):
+        """Its own login page, in the browser, where the person agrees."""
+        came = queue.Queue()
+        state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
+
+        class Back(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                values = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+                ours = secrets.compare_digest(values.get("state", "").encode(), state.encode())
+                self.send_response(200 if ours else 404)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.end_headers()
+                if ours:
+                    self.wfile.write(b"You can close this page and go back to the terminal.")
+                    came.put(values)
+
+            def log_message(self, *_):
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Back) as server:
+            back = f"http://127.0.0.1:{server.server_port}/"
+            client = self._ask("/oauth/register", {"client_name": "Voice assistant", "redirect_uris": [back]}, signed=False)
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+            page = self.url + "/oauth/authorize?" + urllib.parse.urlencode({
+                "client_id": client["client_id"], "redirect_uri": back, "response_type": "code", "scope": "read write",
+                "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
+            })  # fmt: skip
+            print(f"Allow it in the page that opens, within five minutes. If none does, open it yourself:\n{page}", flush=True)
+            subprocess.Popen(["xdg-open", page], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                values = came.get(timeout=300)
+            except queue.Empty:
+                raise BeeperError("Nobody allowed it.") from None
+            finally:
+                server.shutdown()
+        if not values.get("code"):
+            raise BeeperError(f"It wasn't allowed: {one_line(values.get('error_description') or values.get('error'))}")
+        answer = self._ask("/oauth/token", {
+            "grant_type": "authorization_code", "code": values["code"], "code_verifier": verifier,
+            "client_id": client["client_id"], "redirect_uri": back,
+        }, form=True, signed=False)  # fmt: skip
+        self.file.unlink(missing_ok=True)
+        # Whoever can read it can read and write the person's messages.
+        with open(os.open(self.file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
+            json.dump({"token": answer["access_token"]}, file)
+
+    def disconnect(self):
+        try:
+            token = json.loads(self.file.read_text())["token"]
+        except (OSError, ValueError, KeyError):
+            return
+        self.file.unlink()
+        self._ask("/oauth/revoke", {"token": token}, form=True, signed=False)
+
+    def chats(self, name):
+        """By title and by who's in them, the last ones used first."""
+        found = {}
+        for scope in ("titles", "participants"):
+            values = urllib.parse.urlencode({"query": name, "scope": scope, "limit": 10})
+            for chat in self._ask(f"/v1/chats/search?{values}")["items"]:
+                found.setdefault(chat["id"], chat)
+        kept = ("id", "title", "network", "type", "lastActivity")
+        chats = [{key: chat.get(key) for key in kept} for chat in found.values() if not chat.get("isReadOnly")]
+        return sorted(chats, key=lambda chat: chat["lastActivity"] or "", reverse=True)
+
+    def chat(self, id_):
+        return self._ask(f"/v1/chats/{urllib.parse.quote(id_, safe='')}")
+
+    def send_voice(self, chat, sound, rate):
+        """16-bit samples, as what's recorded with the button in a chat."""
+        command = ["opusenc", "--quiet", "--raw", "--raw-bits", "16", "--raw-rate", str(rate), "--raw-chan", "1"]
+        encoded = subprocess.run([*command, "--bitrate", "32", "-", "-"], input=sound, capture_output=True, check=True)
+        content = base64.b64encode(encoded.stdout).decode()
+        name, kind = "voice-message.ogg", "audio/ogg"
+        file = self._ask("/v1/assets/upload/base64", {"content": content, "fileName": name, "mimeType": kind})
+        if not file.get("uploadID"):
+            raise BeeperError(f"Beeper didn't take the sound: {one_line(file.get('error'))}")
+        attachment = {"uploadID": file["uploadID"], "type": "voice-note", "duration": round(len(sound) / 2 / rate, 2),
+                      "fileName": name, "mimeType": kind}  # fmt: skip
+        sent = self._ask(f"/v1/chats/{urllib.parse.quote(chat, safe='')}/messages", {"attachment": attachment})
+        # It has only been handed to Beeper by now: whether the network took
+        # it comes a moment later.
+        where = "/v1/chats/{}/messages/{}".format(
+            *(urllib.parse.quote(id_, safe="") for id_ in (sent["chatID"], sent["pendingMessageID"]))
+        )
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                status = self._ask(where).get("sendStatus") or {}
+            except BeeperError:
+                status = {}
+            if status.get("status") == "SUCCESS":
+                return True
+            if str(status.get("status")).startswith("FAIL"):
+                raise BeeperError(f"It wasn't delivered: {one_line(status.get('message') or status.get('reason'))}")
+            time.sleep(0.5)
+        return False
+
+
 class Conversation:
     """What's remembered of one between key presses, in the state folder: the
     file it's written down in, the assistant's own session of each file, and
@@ -1010,12 +1291,13 @@ class App:
     def __init__(self, config, status):
         self.config = config
         self.status = status
-        self.languages = config["languages"]
+        self.languages = [variety[:2] for variety in config["languages"]]
         self.transcripts = pathlib.Path(config["transcripts"]).expanduser()
         self.state = state_folder()
         # A person's conversations: nobody else's to read.
         self.transcripts.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.voices = Voices(config["speech"])
+        self.voices = Voices(config["speech"], config["languages"])
+        self.beeper = Beeper(config["beeper"])
         self.whisper = None
         self.controls = Controls()
         self.quiet = threading.Event()
@@ -1023,17 +1305,140 @@ class App:
             self.quiet.set()
         self.speaking = None
         self.next = None
+        # What the keys and buttons, each in a thread of its own, find it at.
+        self.lock = threading.Lock()
+        self.working = None  # the conversation whose answer is being made or read
+        self.closing = False
+        self.recorder = None  # records a message meanwhile
+        self.hold = threading.Event()  # nothing is read out into that
+        self.extras = collections.deque()  # those messages: (text, language)
+        self.asks = None  # voice messages to be allowed, while there's a turn to ask in
 
     def key(self, wanted, current):
         """The key again, from another process."""
-        if wanted["new"] or wanted["name"] != current:
-            self.next = wanted
-        self.controls.stop.set()
+        with self.lock:
+            if wanted["message"] and not wanted["new"] and wanted["name"] == current:
+                if self.working and not self.recorder:
+                    self.controls.reset()
+                    self.hold.set()
+                    if self.speaking:
+                        self.speaking.cut()
+                    self.recorder = threading.Thread(target=self.beside, args=(self.working,), daemon=True)
+                    self.recorder.start()
+                    return
+                if self.working:
+                    return
+                if self.closing:
+                    self.next = wanted
+                    return
+            if wanted["new"] or wanted["name"] != current:
+                self.next = wanted
+            self.controls.stop.set()
+
+    def typed(self, name, text):
+        """A typed message for the conversation that's open: "ok", "wait" if
+        it's about to be over, or "no"."""
+        with self.lock:
+            if self.working and self.working.name == name:
+                self.extras.append((text, language_of(text, self.languages, self.language(self.working))))
+                self.show_queued()
+                return "ok"
+            return "wait" if self.closing else "no"
+
+    def language(self, conversation):
+        return conversation.language if conversation.language in self.languages else self.languages[0]
+
+    def show_queued(self, *sent):
+        """Those the assistant hasn't read, with those it was sent already."""
+        self.status.set(queued="\n\n".join(text for text, _ in [*sent, *self.extras]))
+
+    def beside(self, conversation):
+        """A message recorded while the assistant works."""
+        view, lang = Beside(self.status), self.language(conversation)
+        try:
+            view.set(phase="starting", said="", seconds=0)
+            self.start_whisper()
+            preview = Preview(self.whisper, self.languages, lang, lambda text: view.set(said=text))
+            sound = listen(self.config["microphone"], self.controls, view, preview, True)
+            if sound is None:
+                return
+            beep(880)
+            view.set(phase="sending")
+            said, lang = self.whisper.transcribe(sound, self.languages, lang)
+            if self.controls.stop.is_set():
+                return
+            if not re.search(r"\w", said):
+                self.status.set(problem="No words were heard in that message.")
+                return
+            with self.lock:
+                self.extras.append((said, lang))
+                self.show_queued()
+        except Muted as silence:
+            self.silent_microphone(silence)
+        except Exception as error:  # the turn beside it goes on
+            log("recording failed:", repr(error))
+            self.problem("The message couldn't be recorded", str(error))
+        finally:
+            view.set(phase="", said="")
+            with self.lock:
+                self.recorder = None
+                self.hold.clear()
+
+    def start_whisper(self):
+        self.whisper = self.whisper or Whisper(self.config["whisper"]["url"], self.config["whisper"]["command"])
+
+    def silent_microphone(self, silence):
+        self.status.set(muted=silence.known)
+        if silence.known:
+            self.problem("Your microphone is muted", "Unmute it in the AI tab or the volume mixer (Ctrl+Alt+V).")
+        else:
+            self.problem("Your microphone is silent", "It's not muted, but no sound comes from it.")
+
+    def voice_message(self, chat, text):
+        """From the assistant's own command: what came of it, for it to read.
+        Nothing is sent without the person's yes to who and what."""
+        text = speakable(text)
+        if not text:
+            return {"error": "There's nothing to say in that."}
+        if len(text) > LONGEST_VOICE_MESSAGE:
+            return {"error": f"That's too long: {LONGEST_VOICE_MESSAGE} characters at most."}
+        try:
+            found = self.beeper.chat(chat)
+            if found.get("isReadOnly"):
+                return {"error": "Nobody can write in that chat."}
+            to = f"{found.get('title') or 'a chat without a name'} ({found.get('network') or 'Beeper'})"
+            answer = queue.Queue()
+            with self.lock:
+                if self.asks is None:
+                    return {"error": "There's no conversation open to ask the user in."}
+                self.asks.append((f"Send this voice message to {to}:\n\n{text}", answer.put))
+            if not answer.get():
+                return {"error": "The user didn't allow it. It wasn't sent; don't send it another way."}
+            cut = Sentences()
+            pause = bytes(int(self.voices_rate() * 0.25) * 2)
+            sound = pause.join(
+                b"".join(self.voices.speak(sentence, language_of(sentence, self.languages, self.languages[0])))
+                for sentence in [*cut.add(text), *cut.flush()]
+            )
+            if self.beeper.send_voice(chat, sound, self.voices.rate):
+                return {"sent": to}
+            return {"sent": to, "note": "Beeper has it, but didn't say yet that it was delivered."}
+        except BeeperError as error:
+            return {"error": str(error)}
+        except (OSError, subprocess.CalledProcessError, LookupError, TypeError) as error:
+            log("voice message:", repr(error))
+            return {"error": f"It couldn't be sent: {error}"}
+
+    def voices_rate(self):
+        self.voices._load()
+        return self.voices.rate
 
     def do(self, what, request=None):
         """A button of the AI tab."""
         if what == "stop":
             self.controls.stop.set()
+        elif what == "discard":
+            (self.controls.discard if self.recorder else self.controls.stop).set()
         elif what == "send":
             self.controls.send.set()
         elif what == "pause":
@@ -1055,6 +1460,7 @@ class App:
             self.voices,
             lambda speaking: self.status.set(phase="speaking" if speaking else "thinking"),
             quiet or self.quiet,
+            self.hold,
         )
         return self.speaking
 
@@ -1067,6 +1473,11 @@ class App:
 
     def wait_for(self, speaker):
         while speaker.speaking():
+            if self.extras:  # there's something newer to answer
+                speaker.silence()
+                return
+            if self.hold.is_set():
+                self.status.set(phase="waiting")
             if self.controls.stop.wait(0.05):
                 speaker.silence()
                 return
@@ -1077,17 +1488,23 @@ class App:
 
     def talk(self, name, new=False, message=False, text=None, again=False):
         conversation = Conversation(name, self.config["assistants"][name], self.transcripts, self.state, new)
-        lang = conversation.language if conversation.language in self.languages else self.languages[0]
+        lang = self.language(conversation)
+        once = bool(message or text or again)
         self.controls.stop.clear()
+        with self.lock:
+            self.closing = False
+            self.working = conversation if text or again else None
         if again:
             self.again(conversation, lang)
+            self.rest(conversation, once)
             return
         self.status.set(assistant=name, phase="thinking" if text else "starting", said="", answer="", seconds=0,
-                        problem="", muted=False, actions=[], request=None)  # fmt: skip
+                        problem="", muted=False, actions=[], request=None, queued="")  # fmt: skip
         if text:
             self.turn(conversation, text, language_of(text, self.languages, lang))
+            self.rest(conversation, once)
             return
-        self.whisper = self.whisper or Whisper(self.config["whisper"]["url"], self.config["whisper"]["command"])
+        self.start_whisper()
         while not self.next:
             # A button pressed after the last message was sent isn't about
             # the next one.
@@ -1096,29 +1513,50 @@ class App:
             try:
                 sound = listen(self.config["microphone"], self.controls, self.status, preview, message)
             except Muted as silence:
-                self.status.set(muted=silence.known)
-                if silence.known:
-                    self.problem("Your microphone is muted", "Unmute it in the AI tab or the volume mixer (Ctrl+Alt+V).")
-                else:
-                    self.problem("Your microphone is silent", "It's not muted, but no sound comes from it.")
+                self.silent_microphone(silence)
                 self.say(PHRASES[lang]["muted"], lang)
                 return
             if sound is None:
                 break
+            with self.lock:
+                self.working = conversation
             beep(880)
             self.status.set(phase="thinking", answer="", problem="", actions=[])
             said, lang = self.whisper.transcribe(sound, self.languages, lang)
-            if self.controls.stop.is_set():
-                break  # stopped before it was sent: nobody gets it
-            log("heard", len(sound) // (RATE * 2), "s,", lang)
-            if re.search(r"\w", said):
-                self.turn(conversation, said, lang)
-            elif message:
-                self.status.set(said="", problem="No words were heard in that message.")
+            if not self.controls.stop.is_set():  # else nobody gets it
+                log("heard", len(sound) // (RATE * 2), "s,", lang)
+                if re.search(r"\w", said):
+                    self.turn(conversation, said, lang)
+                elif message:
+                    self.status.set(said="", problem="No words were heard in that message.")
+            self.rest(conversation, once)
+            lang = self.language(conversation)
             if self.controls.stop.is_set() or message:
                 break
         if not self.next:
             beep(660, 440)
+
+    def rest(self, conversation, last):
+        """After a turn: what was said meanwhile, each in a turn of its own,
+        until there's no more. After the `last` one it's over."""
+        while True:
+            with self.lock:
+                stopped, recorder = self.controls.stop.is_set(), self.recorder
+                said = self.extras.popleft() if self.extras and not stopped else None
+                if stopped and not recorder:
+                    self.extras.clear()
+                if not said and not recorder:
+                    self.working, self.closing = None, last
+                    self.show_queued()
+                    return
+                if said:
+                    self.show_queued()
+            if said:
+                self.status.set(phase="thinking", answer="", problem="", actions=[])
+                self.turn(conversation, *said)
+            else:
+                self.status.set(phase="waiting")
+                recorder.join(0.05)
 
     def turn(self, conversation, said, lang):
         """What was said or typed, and what comes of it."""
@@ -1167,7 +1605,11 @@ class App:
 
     def ask(self, conversation, said, lang):
         """Sends it and reads the answer out as it comes: (text, error)."""
-        instructions = INSTRUCTIONS.format(home=pathlib.Path.home())
+        instructions = INSTRUCTIONS.format(
+            home=pathlib.Path.home(), languages=" or ".join(VARIETIES[variety] for variety in self.config["languages"])
+        )
+        if self.beeper.connected:
+            instructions += VOICE_MESSAGES
         if not conversation.session and not conversation.fresh:
             instructions += EARLIER.format(file=conversation.file)
         with open(self.state / f"{conversation.name}-errors.log", "w+") as errors:
@@ -1178,8 +1620,14 @@ class App:
             except OSError as error:
                 return "", str(error)
             try:
+                with self.lock:
+                    self.asks = collections.deque()
                 text, error, ended = self.follow(assistant, conversation, said, lang)
             finally:
+                with self.lock:
+                    asks, self.asks = self.asks, None
+                for _, answer in asks:
+                    answer(False)
                 try:
                     assistant.close()
                     assistant.process.wait(timeout=5)
@@ -1207,6 +1655,7 @@ class App:
         actions = {}  # by id, in the order they came
         requests = []  # what waits for the person, the first of them shown
         blocked, asked_about = None, set()
+        sent = {}  # meanwhile, and not read yet: (text, language) by send()'s id
 
         def say(sentence):
             speaker.say(sentence, language_of(sentence, self.languages, lang))
@@ -1224,9 +1673,9 @@ class App:
             shown = {key: requests[0][key] for key in ("id", "detail", "reason", "blocked")} if requests else None
             self.status.set(request=shown)
 
-        def request(id_, action, detail, reason, blocked=False):
+        def request(id_, action, detail, reason, blocked=False, answer=None, within=ANSWER_WITHIN):
             requests.append({"id": id_, "action": action, "detail": detail, "reason": one_line(reason),
-                             "blocked": blocked, "until": time.monotonic() + ANSWER_WITHIN})  # fmt: skip
+                             "blocked": blocked, "answer": answer, "until": time.monotonic() + within})  # fmt: skip
             show()
             speaker.say(PHRASES[lang]["allow"], lang)
             notify(f"{conversation.title} asks for permission", one_line(detail))
@@ -1242,22 +1691,37 @@ class App:
                 if id_ == requests[0]["id"]:
                     return allowed
 
+        def more():
+            """What was said meanwhile, unless it's about the model: that's
+            for the next turn."""
+            with self.lock:
+                if self.extras and not conversation.other_model(self.extras[0][0]):
+                    return self.extras.popleft()
+
         while not self.controls.stop.is_set():
+            if assistant.TAKES_MORE and (extra := more()):
+                sent[assistant.send(extra[0].lstrip("-/ "))] = extra
+                self.show_queued(*sent.values())
+            while self.asks:
+                detail, answer = self.asks.popleft()
+                request(uuid.uuid4().hex, None, detail, "", answer=answer, within=ANSWER_VOICE_WITHIN)
             if requests and (allowed := decided()) is not None:
                 first = requests.pop(0)
                 show()
                 silent_since = None
                 log("allowed" if allowed else "refused", first["action"])
-                if first["blocked"]:
+                if first["answer"]:
+                    first["answer"](allowed)
+                elif first["blocked"]:
                     if not allowed:
-                        break
+                        continue
                     ended = False
                     assistant.approve(first["detail"])
                 else:
                     if not allowed:
                         act(first["action"], None, "refused")
                     assistant.allow(first["id"], allowed)
-            if ended and not requests:
+            if ended and not requests and not sent:
                 break
             try:
                 line = lines.get(timeout=0.05)
@@ -1290,6 +1754,13 @@ class App:
                     show()
                 elif kind == "blocked":
                     blocked = values
+                elif kind == "taken" and values[0] in sent:
+                    if ended:
+                        ended, silent_since = False, time.monotonic()
+                    said_too, lang = sent.pop(values[0])
+                    conversation.write_down("You", said_too)
+                    self.status.set(said=f"{self.status.now['said']}\n\n{said_too}")
+                    self.show_queued(*sent.values())
                 if kind in ("paragraph", "done"):
                     if text and not text.endswith("\n"):
                         text += "\n"
@@ -1304,6 +1775,12 @@ class App:
                         request(uuid.uuid4().hex, *blocked, blocked=True)
                     blocked = None
         self.status.set(request=None)
+        for left in requests:
+            if left["answer"]:
+                left["answer"](False)
+        with self.lock:
+            # Never read, as it ended before: for the next turn.
+            self.extras.extendleft(reversed(sent.values()))
         if self.controls.stop.is_set():
             speaker.silence()
             assistant.interrupt()
@@ -1463,24 +1940,51 @@ def quiet_file():
     return state_folder() / "quiet"
 
 
-def pass_on(path, message):
+def pass_on(path, message, timeout=10):
+    """What the open conversation answers: "ok", mostly. "" without one."""
     try:
         with socket.socket(socket.AF_UNIX) as client:
             # Long: on a busy computer, or while it loads a voice, it's slow
             # to answer, and a Stop mustn't get lost.
-            client.settimeout(10)
+            client.settimeout(timeout)
             client.connect(str(path))
             client.sendall(json.dumps(message).encode())
             client.shutdown(socket.SHUT_WR)
-            return client.recv(2) == b"ok"
-    except OSError:
-        return False
+            return client.makefile().read()
+    except (OSError, ValueError):
+        return ""
+
+
+def beeper(config, address, words):
+    """`voice-assistant beeper ...`, in a terminal and for the assistants."""
+    service = Beeper(config["beeper"])
+    try:
+        match words:
+            case ["connect"]:
+                service.connect()
+                print("Connected: the assistants can now send voice messages, each once you allow it in the AI tab.")
+            case ["disconnect"]:
+                service.disconnect()
+                print("Disconnected.")
+            case ["chats", *name] if name:
+                print(json.dumps(service.chats(" ".join(name)), ensure_ascii=False, indent=1))
+            case ["send", chat, *text] if text:
+                answer = pass_on(address, {"voice": {"chat": chat, "text": " ".join(text)}}, ANSWER_VOICE_WITHIN + 80)
+                answer = json.loads(answer) if answer else {"error": "There's no conversation open to ask the user in."}
+                if "error" in answer:
+                    raise BeeperError(answer["error"])
+                print(f"Sent to {answer['sent']}. {answer.get('note', '')}".strip())
+            case _:
+                sys.exit("voice-assistant beeper connect | disconnect | chats NAME | send CHAT_ID TEXT")
+    except BeeperError as error:
+        sys.exit(f"voice-assistant: {error}")
 
 
 def main():
     parser = argparse.ArgumentParser(prog="voice-assistant", description="Talk to an AI assistant and hear it answer.")
     parser.add_argument("--config", required=True, help=argparse.SUPPRESS)
-    parser.add_argument("assistant", nargs="?", help="who to talk to; or list, usage or history, printed as JSON")
+    parser.add_argument("assistant", nargs="?", help="who to talk to; or list, usage or history, printed as JSON; or beeper")
+    parser.add_argument("words", nargs="*", help="after beeper: connect, disconnect, chats NAME or send CHAT TEXT")
     parser.add_argument("--new", action="store_true", help="start a new conversation instead of going on with the last")
     parser.add_argument("--message", action="store_true", help="one message, sent with --do send and not by a pause")
     parser.add_argument("--text", help="one message, typed")
@@ -1489,7 +1993,7 @@ def main():
     parser.add_argument("--open", metavar="FILE", help="go on with this written-down conversation")
     parser.add_argument(
         "--do",
-        choices=["pause", "send", "stop", "allow", "deny", "mute", "unmute", "unmute-microphone"],
+        choices=["pause", "send", "discard", "stop", "allow", "deny", "mute", "unmute", "unmute-microphone"],
         help="tell the open conversation; mute and unmute also count for the next ones",
     )
     parser.add_argument("--request", metavar="ID", help="what --do allow and --do deny are about")
@@ -1513,7 +2017,7 @@ def main():
             quiet_file().touch()
         elif options.do == "unmute":
             quiet_file().unlink(missing_ok=True)
-        if not pass_on(address, {"do": options.do, "request": options.request}):
+        if pass_on(address, {"do": options.do, "request": options.request}) != "ok":
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 status.close()  # left behind by one that was killed
@@ -1529,6 +2033,9 @@ def main():
     if options.assistant == "history":
         print(json.dumps(history(config, transcripts)))
         return
+    if options.assistant == "beeper":
+        beeper(config, address, options.words)
+        return
     if options.assistant not in config["assistants"]:
         parser.error(f"no such assistant here; there's {', '.join(config['assistants'])}")
 
@@ -1542,8 +2049,12 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
         except BlockingIOError:
-            if pass_on(address, {"open": True} if apart else {"key": wanted}):
-                if apart:
+            message = {"open": True} if apart else {"key": wanted}
+            if options.text and options.text.strip() and not options.new:
+                message = {"typed": {"name": options.assistant, "text": options.text}}
+            answer = pass_on(address, message)
+            if answer in ("ok", "no"):
+                if answer == "no" or "open" in message:
                     sys.exit("voice-assistant: there's a conversation open; stop it first")
                 return
             time.sleep(0.1)
@@ -1571,20 +2082,28 @@ def main():
     current = [options.assistant]
     app = App(config, status)
 
+    def press(client):
+        with client:
+            try:
+                client.settimeout(5)
+                message, answer = json.loads(client.makefile().read()), "ok"
+                if "do" in message:
+                    app.do(message["do"], message["request"])
+                elif "key" in message:
+                    app.key(message["key"], current[0])
+                elif "typed" in message:
+                    answer = app.typed(message["typed"]["name"], message["typed"]["text"])
+                elif "voice" in message:
+                    answer = json.dumps(app.voice_message(message["voice"]["chat"], message["voice"]["text"]))
+                client.sendall(answer.encode())
+            except (OSError, ValueError, KeyError) as error:
+                log("a key press that made no sense:", error)
+
     def keys():
         while True:
             client, _ = server.accept()
-            with client:
-                try:
-                    client.settimeout(5)
-                    message = json.loads(client.makefile().read())
-                    if "do" in message:
-                        app.do(message["do"], message["request"])
-                    elif "key" in message:
-                        app.key(message["key"], current[0])
-                    client.sendall(b"ok")
-                except (OSError, ValueError, KeyError) as error:
-                    log("a key press that made no sense:", error)
+            # Each in its own: a voice message waits for the person.
+            threading.Thread(target=press, args=(client,), daemon=True).start()
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     app.next = {**wanted, "text": options.text, "again": options.again}

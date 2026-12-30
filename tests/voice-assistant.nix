@@ -7,7 +7,7 @@
 { pkgs, build }:
 
 pkgs.runCommand "voice-assistant-test" {
-  nativeBuildInputs = [ build.python ];
+  nativeBuildInputs = [ build.python pkgs.opus-tools ];
   VOICE_ASSISTANT = ../modules/apps/voice-assistant/voice-assistant.py;
   SPEECH = build.speech;
 } ''

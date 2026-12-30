@@ -50,6 +50,9 @@ let
     inherit (cfg) languages microphone transcripts;
     assistants = lib.mapAttrs (_: assistant: { inherit (assistant) title model alternatives; }) cfg.assistants;
     inherit speech;
+    # Beeper Desktop's own interface, where it always is. Without Beeper, or
+    # until it's connected, nothing asks there.
+    beeper = "http://127.0.0.1:23373";
     whisper = {
       url = cfg.whisperUrl;
       # Not even named with a server of the machine's own, so that the
@@ -60,7 +63,7 @@ let
 
   # `claude`, `agy` and the tools they run come from the session's PATH.
   command = pkgs.writeShellScriptBin "voice-assistant" ''
-    export PATH=${lib.makeBinPath [ pkgs.pipewire pkgs.wireplumber pkgs.libnotify ]}:$PATH
+    export PATH=${lib.makeBinPath [ pkgs.pipewire pkgs.wireplumber pkgs.libnotify pkgs.opus-tools pkgs.xdg-utils ]}:$PATH
     exec ${python}/bin/python3 ${./voice-assistant.py} --config ${settings} "$@"
   '';
 in
@@ -88,9 +91,10 @@ in
       });
     };
     languages = lib.mkOption {
-      type = lib.types.nonEmptyListOf (lib.types.enum [ "en" "pt" ]);
-      default = [ "en" ];
-      description = "The languages spoken with it. With more than one, which one it hears is recognised each time.";
+      type = lib.types.nonEmptyListOf (lib.types.enum [ "en-US" "pt-BR" ]);
+      default = [ "en-US" ];
+      example = [ "en-US" "pt-BR" ];
+      description = "The languages spoken with it: American English and Brazilian Portuguese. The answers are written and read out in that country's way. With more than one, which one it hears is recognised each time.";
     };
     microphone = lib.mkOption {
       type = lib.types.str;

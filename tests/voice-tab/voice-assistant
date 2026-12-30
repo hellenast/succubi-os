@@ -24,7 +24,12 @@ case "$*" in
   "--do unmute") rm "$VOICE/quiet" ;;
   usage) jq -n --argjson t "$(date +%s)" '{claude: {limits: [{name: "5 hours", used: 30, resets: ($t + 7230)}, {name: "Week", used: 95, resets: ($t + 500000)}], error: ""}, gemini: {limits: [], error: "Couldn'"'"'t be read. Is it logged in?"}}' ;;
   history) echo '[{"file":"b","assistant":"gemini","messages":[{"who":"You","at":"2026-12-30 14:24","text":"How many days does February have?"},{"who":"Gemini","at":"2026-12-30 14:24","text":"28 this year."}]},{"file":"a","assistant":"claude","messages":[{"who":"You","at":"2026-12-29 10:00","text":"Which kernel is this?"},{"who":"Action","at":"2026-12-29 10:00","text":"uname -r (done)"},{"who":"Claude","at":"2026-12-29 10:00","text":"Linux 6.18."}]}]' ;;
-  "claude --message") say listening 3 "Open the browser and" "" ;;
+  "claude --message")
+    if grep -q speaking "$status"; then
+      say thinking 2 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did, \"recording\": \"listening\", \"adding\": \"Something by Chopin\"}"
+    else say listening 3 "Open the browser and" ""; fi ;;
+  "claude --text=And lower the volume") say speaking 5 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did, \"queued\": \"And lower the volume\"}" ;;
+  "--do discard") say thinking 5 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did}" ;;
   "--do pause")
     if grep -q paused "$status"; then say listening 4 "Open the browser and play" ""; else say paused 3 "Open the browser and" ""; fi ;;
   "--do send")

@@ -1,7 +1,9 @@
 """The voice assistant's tests: see tests/voice-assistant.nix."""
 
 import array
+import base64
 import concurrent.futures
+import hashlib
 import http.server
 import importlib.util
 import json
@@ -14,6 +16,8 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.parse
+import urllib.request
 
 SCRIPT = os.environ["VOICE_ASSISTANT"]
 SPEECH_FILES = json.loads(pathlib.Path(os.environ["SPEECH"]).read_text())
@@ -22,7 +26,7 @@ va = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(va)
 
 # Speech to say to it, at the microphone's rate.
-VOICES = va.Voices(SPEECH_FILES)
+VOICES = va.Voices(SPEECH_FILES, ["en-US", "pt-BR"])
 
 
 def speech(text):
@@ -112,11 +116,21 @@ elif (t / "blocks").exists():
         line = sys.stdin.readline()
         if not line: break
         note(said=json.loads(line)["message"]["content"])
+elif (t / "busy").exists():  # it reads what comes in the middle, or right after
+    use("t1", "Bash", command="sleep 60")
+    message = said()
+    if (t / "late").exists(): done()
+    note(said=message["message"]["content"])
+    out(type="user", uuid=message["uuid"], isReplay=True, message=message["message"])
+    if not (t / "late").exists(): used("t1")
+    delta("Did both.")
+    done()
 else:
     delta("Opening ")
     delta("a subagent's words. ", parent="tool1")
     delta("it. Your browser is on its way.")
-    if (t / "slow").exists(): time.sleep(30)
+    if (t / "slow").exists():
+        while not (t / "enough").exists(): time.sleep(0.05)
     done()
 sys.stdin.read()
 """
@@ -166,6 +180,8 @@ for line in sys.stdin:
         for number, output in enumerate(({"output": "Command failed to run: no sandbox"}, {"output": "", "exit_code": 1}, {"output": "", "exit_code": 0})):
             update(sessionUpdate="tool_call", toolCallId=f"f{number}", status="in_progress", title="ls")
             update(sessionUpdate="tool_call_update", toolCallId=f"f{number}", status="completed", title="ls", rawOutput=output)
+    import time
+    while (t / "slow").exists() and not (t / "enough").exists(): time.sleep(0.05)
     words("Hello from Gemini.", "m1")
     out(id=message["id"], result={"stopReason": "end_turn"})
 """
@@ -186,6 +202,70 @@ NOTIFY = """
 import os, pathlib, sys
 with open(pathlib.Path(os.environ["T"]) / "notify.log", "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
 """
+# The person's browser, and that they agree on the page.
+XDG_OPEN = """
+import sys, urllib.request
+urllib.request.urlopen(sys.argv[1]).read()
+"""
+
+
+class Beeper(http.server.BaseHTTPRequestHandler):
+    def answer(self, value, code=200):
+        self.send_response(code)
+        self.end_headers()
+        self.wfile.write(json.dumps(value).encode())
+
+    def values(self):
+        return self.rfile.read(int(self.headers["Content-Length"])).decode()
+
+    def known(self):
+        if self.headers["Authorization"] == "Bearer secret":
+            return True
+        self.answer({"message": "Unauthorized"}, 401)
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        query = dict(urllib.parse.parse_qsl(query))
+        if path == "/oauth/authorize":
+            self.server.challenge = query["code_challenge"]
+            self.send_response(302)
+            back = urllib.parse.urlencode({"code": "agreed", "state": query["state"]})
+            self.send_header("Location", f"{query['redirect_uri']}?{back}")
+            self.end_headers()
+        elif self.known():
+            chat = {"id": "!a:x", "title": "Ana", "network": "WhatsApp", "type": "single", "lastActivity": "2026-12-01"}
+            if path == "/v1/chats/search":
+                found = [chat, {**chat, "id": "!b:x", "title": "Ana B", "lastActivity": "2026-12-02"}]
+                closed = {**chat, "id": "!c:x", "isReadOnly": True}
+                self.answer({"items": found if query["scope"] == "titles" else [found[0], closed]})
+            elif path == "/v1/chats/%21a%3Ax":
+                self.answer(chat)
+            elif path == "/v1/chats/%21a%3Ax/messages/p1":
+                self.server.looks += 1
+                status = "PENDING" if self.server.looks < 2 else self.server.status
+                self.answer({"sendStatus": {"status": status, "message": "Not on WhatsApp"}})
+            else:
+                self.answer({"message": "No such chat"}, 404)
+
+    def do_POST(self):
+        body = self.values()
+        if self.path == "/oauth/register":
+            self.answer({"client_id": "me"}, 201)
+        elif self.path == "/oauth/token":
+            values = dict(urllib.parse.parse_qsl(body))
+            digest = hashlib.sha256(values["code_verifier"].encode()).digest()
+            right = base64.urlsafe_b64encode(digest).decode().rstrip("=") == self.server.challenge
+            self.answer({"access_token": "secret"} if right and values["code"] == "agreed" else {}, 200 if right else 400)
+        elif self.path == "/oauth/revoke":
+            self.server.posted.append((self.path, body))
+            self.answer({})
+        elif self.known():
+            self.server.posted.append((self.path, json.loads(body)))
+            sent = {"chatID": "!a:x", "pendingMessageID": "p1"}
+            self.answer({"uploadID": "u1"} if self.path.startswith("/v1/assets") else sent)
+
+    def log_message(self, *_):
+        pass
 
 
 class Whisper(http.server.BaseHTTPRequestHandler):
@@ -210,12 +290,12 @@ class Whisper(http.server.BaseHTTPRequestHandler):
 class Desk:
     """A made-up desktop: its folders, stand-ins and Whisper."""
 
-    def __init__(self, turns, hears, languages=("en", "pt"), microphone=""):
+    def __init__(self, turns, hears, languages=("en-US", "pt-BR"), microphone=""):
         self.path = pathlib.Path(tempfile.mkdtemp())
         for folder in ("bin", "turns", "run", "home"):
             (self.path / folder).mkdir()
         tools = {"pw-record": PW_RECORD, "pw-play": PW_PLAY, "claude": CLAUDE, "agy": AGY, "wpctl": WPCTL,
-                 "pw-dump": PW_DUMP, "notify-send": NOTIFY}  # fmt: skip
+                 "pw-dump": PW_DUMP, "notify-send": NOTIFY, "xdg-open": XDG_OPEN}  # fmt: skip
         for name, code in tools.items():
             tool = self.path / "bin" / name
             tool.write_text(f"#!{sys.executable} -S\n{code}")
@@ -225,9 +305,13 @@ class Desk:
         self.whisper = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Whisper)
         self.whisper.hears, self.whisper.asked, self.whisper.desk = list(hears), [], self
         threading.Thread(target=self.whisper.serve_forever, daemon=True).start()
+        self.beeper = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Beeper)
+        self.beeper.posted, self.beeper.looks, self.beeper.status = [], 0, "SUCCESS"
+        threading.Thread(target=self.beeper.serve_forever, daemon=True).start()
         models = {"opus": "big", "sonnet": "middle"}
         (self.path / "config.json").write_text(json.dumps({
             "languages": languages, "microphone": microphone, "transcripts": "~/Assistant", "speech": SPEECH_FILES,
+            "beeper": f"http://127.0.0.1:{self.beeper.server_port}",
             "assistants": {"claude": {"title": "Claude", "model": "big", "alternatives": models},
                            "gemini": {"title": "Gemini", "model": "neon", "alternatives": {}}},
             "whisper": {"url": f"http://127.0.0.1:{self.whisper.server_port}", "command": []},
@@ -405,16 +489,137 @@ class Conversations(unittest.TestCase):
         self.assertFalse(desk.lines("record") or desk.whisper.asked)
         self.assertEqual(len(desk.lines("played")), 2)
         self.assertEqual((desk.status()["phase"], desk.status()["said"]), ("", "Open ~/a_b.txt"))
-        # One that's typed, or an answer again, doesn't cut off a recording.
+        # One that's typed, or an answer again, doesn't cut off a recording,
+        # which has nothing it could be added to yet.
         (desk.path / "record.log").unlink(missing_ok=True)
         talking = desk.start("claude", "--message")
         desk.until(lambda: desk.lines("record"))
-        for args in (["gemini", "--text=Hi"], ["claude", "--again"], ["claude", "--model", "sonnet"]):
+        for args in (["gemini", "--text=Hi"], ["claude", "--text=Hi"], ["claude", "--again"], ["claude", "--model", "sonnet"]):
             with self.assertRaisesRegex(AssertionError, "conversation open"):
                 desk.run(*args)
         self.assertIsNone(talking.poll())
         desk.run("--do", "stop")
         talking.communicate(timeout=10)
+
+    def test_a_message_while_claude_works_is_part_of_the_turn(self):
+        for late in (False, True):  # in the middle, or read once it was done
+            desk = Desk(0, [])
+            (desk.path / "busy").touch()
+            if late:
+                (desk.path / "late").touch()
+            talking = desk.start("claude", "--text=Clean up.")
+            desk.until(lambda: desk.status().get("actions"))
+            desk.run("claude", "--text=And the photos.")
+            talking.communicate(timeout=30)
+            self.assertEqual(talking.returncode, 0)
+            # The same process, which is told once.
+            self.assertEqual([call["said"] for call in desk.calls("claude")], ["Clean up.", "And the photos."])
+            status = desk.status()
+            self.assertEqual((status["said"], status["queued"]), ("Clean up.\n\nAnd the photos.", ""))
+            self.assertEqual((status["answer"].strip(), status["problem"]), ("Did both.", ""))
+            (note,) = desk.notes()
+            self.assertEqual((note.count("**You**"), note.count("**Claude**")), (2, 1))
+
+    def test_a_message_while_gemini_works_waits_for_the_end(self):
+        desk = Desk(0, [])
+        (desk.path / "slow").touch()
+        talking = desk.start("gemini", "--text=One.")
+        desk.until(lambda: desk.calls("agy"))
+        desk.run("gemini", "--text=Two.")
+        self.assertEqual(desk.status()["queued"], "Two.")
+        with self.assertRaisesRegex(AssertionError, "conversation open"):
+            desk.run("claude", "--text=Not for you.")
+        time.sleep(1)
+        self.assertEqual(len(desk.calls("agy")), 1)  # it would start over
+        (desk.path / "enough").touch()
+        talking.communicate(timeout=30)
+        self.assertEqual([call["said"] for call in desk.calls("agy")], ["One.", "Two."])
+        self.assertEqual((desk.status()["said"], desk.status()["queued"]), ("Two.", ""))
+        self.assertEqual(desk.notes()[0].count("Hello from Gemini."), 2)
+
+    def test_a_message_is_recorded_while_it_works(self):
+        for what in ("send", "discard", "stop"):
+            desk = Desk(1, [("And the photos.", "english")])
+            (desk.path / "slow").touch()
+            talking = desk.start("claude", "--text=Clean up.", PLAY_SECONDS="20")
+            desk.until(lambda: desk.lines("played"))
+            desk.run("claude", "--message")
+            # It's quiet at once, and goes on working.
+            desk.until(lambda: desk.status()["adding"] == "And the photos.")
+            status = desk.status()
+            self.assertEqual((status["recording"], status["phase"], status["said"]), ("listening", "thinking", "Clean up."))
+            desk.run("claude", "--message")  # not twice
+            self.assertEqual(len(desk.lines("record")), 1)
+            if what == "send":  # its turn ends first: the message isn't lost
+                (desk.path / "enough").touch()
+                desk.until(lambda: desk.status()["phase"] == "waiting")
+                self.assertEqual(desk.status()["recording"], "listening")
+            played = len(desk.lines("played"))
+            desk.run("--do", what)
+            desk.until(lambda: desk.status()["recording"] == "")
+            if what == "discard":
+                self.assertIsNone(talking.poll())
+                self.assertEqual((desk.status()["phase"], desk.status()["adding"]), ("thinking", ""))
+                (desk.path / "enough").touch()
+            if what == "send":
+                desk.until(lambda: len(desk.lines("played")) > played)  # heard again
+                desk.run("--do", "stop")
+            talking.communicate(timeout=30)
+            self.assertEqual(talking.returncode, 0)
+            said = [call["said"] for call in desk.calls("claude")]
+            self.assertEqual(said, ["Clean up.", *(["And the photos."] if what == "send" else [])])
+            self.assertEqual((desk.status()["phase"], desk.status()["recording"]), ("", ""))
+
+    def test_a_voice_message_is_sent_once_it_is_allowed(self):
+        desk = Desk(0, [])
+        with self.assertRaisesRegex(AssertionError, "isn't connected"):
+            desk.run("beeper", "chats", "Ana")
+        desk.run("claude", "--text=Hello.")
+        self.assertNotIn("beeper", " ".join(desk.calls("claude")[0]["args"]))
+        desk.run("beeper", "connect")
+        token = desk.path / "state/voice-assistant/beeper.json"
+        self.assertEqual(stat.S_IMODE(token.stat().st_mode), 0o600)
+        chats = json.loads(desk.output("beeper", "chats", "Ana"))
+        self.assertEqual([chat["id"] for chat in chats], ["!b:x", "!a:x"])  # none that can't be written in
+        with self.assertRaisesRegex(AssertionError, "no conversation open"):
+            desk.run("beeper", "send", "!a:x", "Oi!")
+        (desk.path / "slow").touch()
+        talking = desk.start("claude", "--text=Tell Ana.")
+        desk.until(lambda: len(desk.calls("claude")) == 2)
+        self.assertIn("beeper send", " ".join(desk.calls("claude")[1]["args"]))
+        with self.assertRaisesRegex(AssertionError, "No such chat"):
+            desk.run("beeper", "send", "!z:x", "Oi!")
+        for what, status, wanted in (("deny", "", "didn't allow"), ("allow", "SUCCESS", ""), ("allow", "FAIL_PERMANENT", "Not on WhatsApp")):
+            desk.beeper.status, desk.beeper.looks = status, 0
+            sending = desk.start("beeper", "send", "!a:x", "Oi, Ana! Eu *não* vou hoje.", stdout=subprocess.PIPE)
+            desk.until(lambda: desk.status()["request"])
+            request = desk.status()["request"]
+            self.assertEqual(request["detail"], "Send this voice message to Ana (WhatsApp):\n\nOi, Ana! Eu não vou hoje.")
+            self.assertFalse(desk.beeper.posted)  # not before the yes
+            desk.run("--do", what, "--request", request["id"])
+            said, errors = sending.communicate(timeout=30)
+            if wanted:
+                self.assertIn(wanted, errors)
+                self.assertNotIn("Sent", said)
+            else:
+                self.assertEqual(said.strip(), "Sent to Ana (WhatsApp).")
+            if what == "allow":
+                (_, file), (where, message) = desk.beeper.posted
+                self.assertEqual(base64.b64decode(file["content"])[:4], b"OggS")
+                self.assertEqual((where, message["attachment"]["type"]), ("/v1/chats/%21a%3Ax/messages", "voice-note"))
+                self.assertGreater(message["attachment"]["duration"], 1)
+                desk.beeper.posted.clear()
+            desk.until(lambda: not desk.status()["request"])
+        # Stopped while it's asked: a no.
+        sending = desk.start("beeper", "send", "!a:x", "Oi!")
+        desk.until(lambda: desk.status()["request"])
+        desk.run("--do", "stop")
+        self.assertIn("didn't allow", sending.communicate(timeout=30)[1])
+        talking.communicate(timeout=30)
+        self.assertFalse(desk.beeper.posted)
+        desk.run("beeper", "disconnect")
+        self.assertFalse(token.exists())
+        self.assertEqual(desk.beeper.posted, [("/oauth/revoke", "token=secret")])
 
     def test_the_voice_can_be_off_and_an_answer_read_again(self):
         desk = Desk(0, [])
@@ -662,6 +867,25 @@ class Speech(unittest.TestCase):
                 pitches.append(VOICES.rate / (low + same[low:high].argmax()))
             print(lang, "pitch", round(float(numpy.median(pitches))), "Hz")
             self.assertGreater(numpy.median(pitches), 150)
+
+    def test_brazilian_goes_on_from_a_brazilian_sentence(self):
+        # One short sentence in five had Portugal's accent without it. That
+        # sentence itself is cut off: what's left is as long as its own words.
+        self.assertEqual(list(VOICES.leads), ["pt"])
+        self.assertEqual(VOICES.leads["pt"][0], va.LEAD_INS["pt-BR"])
+        text = "Está tudo pronto."
+        sound = b"".join(VOICES.speak(text, "pt"))
+        seconds = float(VOICES._seconds(VOICES.models, text, "pt"))
+        self.assertAlmostEqual(len(sound) / 2 / VOICES.rate, seconds, places=2)
+        self.assertLess(seconds, 2.5)
+        # The same one each time: with chance in it, its accent would be too.
+        again = VOICES._lead_in(VOICES.models, va.LEAD_INS["pt-BR"], "pt")[1]
+        self.assertLess(abs(again - VOICES.leads["pt"][1]).max(), 0.1)
+
+    def test_the_assistants_are_told_which_country_s(self):
+        desk = Desk(0, [])
+        desk.run("claude", "--text=Hello.")
+        self.assertIn("American English or Brazilian Portuguese", " ".join(desk.calls("claude")[0]["args"]))
 
     def test_a_long_sentence_is_said_in_pieces(self):
         text = "and then we went on to the next one " * 25

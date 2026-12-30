@@ -60,6 +60,9 @@ pkgs.runCommand "voice-tab-test"
     --do send
     --do deny --request r1
     --do allow --request r2
+    claude --text=And lower the volume
+    claude --message
+    --do discard
     --do stop
     claude --again
     claude --open a

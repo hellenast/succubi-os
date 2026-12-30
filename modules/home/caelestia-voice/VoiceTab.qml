@@ -16,22 +16,24 @@ Item {
 
     property bool showHistory
 
+    readonly property string time: `${Math.floor(SuccubiVoice.seconds / 60)}:${String(SuccubiVoice.seconds % 60).padStart(2, "0")}`
     readonly property string status: {
         const who = SuccubiVoice.title(SuccubiVoice.assistant);
         if (SuccubiVoice.request)
             return SuccubiVoice.request.blocked ? `${who}'s safety check stopped this. Allow it anyway?` : `${who} asks to do this:`;
-        const time = `${Math.floor(SuccubiVoice.seconds / 60)}:${String(SuccubiVoice.seconds % 60).padStart(2, "0")}`;
         switch (SuccubiVoice.phase) {
         case "starting":
             return "Opening the microphone...";
         case "listening":
-            return `${who} is listening · ${time}`;
+            return `${who} is listening · ${root.time}`;
         case "paused":
-            return `Paused · ${time}`;
+            return `Paused · ${root.time}`;
         case "thinking":
             return `${who} is working on it...`;
         case "speaking":
             return `${who} is talking`;
+        case "waiting":
+            return `${who} is done and waits for your message`;
         }
         return SuccubiVoice.said || SuccubiVoice.answer ? "Last message" : "Press Talk and speak: your words show up here";
     }
@@ -170,32 +172,52 @@ Item {
                         onClicked: SuccubiVoice.again(SuccubiVoice.assistant)
                     }
 
-                    IconTextButton {
-                        objectName: "pause"
+                    VoiceRecording {
                         visible: SuccubiVoice.recording
-                        type: ButtonBase.Tonal
-                        disabled: SuccubiVoice.phase === "starting"
-                        icon: SuccubiVoice.phase === "paused" ? "mic" : "pause"
-                        text: SuccubiVoice.phase === "paused" ? "Resume" : "Pause"
-                        onClicked: SuccubiVoice.act("pause")
-                    }
-
-                    IconTextButton {
-                        objectName: "send"
-                        visible: SuccubiVoice.recording
-                        disabled: SuccubiVoice.seconds === 0
-                        icon: "send"
-                        text: "Send"
-                        onClicked: SuccubiVoice.act("send")
+                        phase: SuccubiVoice.phase
                     }
 
                     IconTextButton {
                         objectName: "stop"
-                        visible: SuccubiVoice.open
+                        visible: SuccubiVoice.open && !SuccubiVoice.recording && SuccubiVoice.phase !== "waiting"
                         type: ButtonBase.Tonal
-                        icon: SuccubiVoice.recording ? "delete" : "stop"
-                        text: SuccubiVoice.recording ? "Discard" : "Stop"
+                        icon: "stop"
+                        text: "Stop"
                         onClicked: SuccubiVoice.act("stop")
+                    }
+                }
+
+                // A message that's recorded while it works.
+                RowLayout {
+                    objectName: "beside"
+                    Layout.fillWidth: true
+                    visible: SuccubiVoice.beside !== ""
+                    spacing: Tokens.spacing.small
+
+                    StyledRect {
+                        implicitWidth: 10
+                        implicitHeight: 10
+                        radius: Tokens.rounding.full
+                        color: SuccubiVoice.beside === "listening" ? Colours.palette.m3error : Colours.palette.m3outline
+                    }
+
+                    StyledText {
+                        objectName: "beside-status"
+                        Layout.fillWidth: true
+                        text: ({
+                                starting: "Opening the microphone...",
+                                listening: `Your next message · ${root.time}`,
+                                paused: `Your next message, paused · ${root.time}`,
+                                sending: "Reading your message..."
+                            })[SuccubiVoice.beside] ?? ""
+                        elide: Text.ElideRight
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+
+                    VoiceRecording {
+                        visible: SuccubiVoice.beside !== "sending"
+                        phase: SuccubiVoice.beside
+                        prefix: "beside-"
                     }
                 }
 
@@ -246,7 +268,12 @@ Item {
                     flickableDirection: Flickable.VerticalFlick
                     contentHeight: words.implicitHeight
                     // The newest words are the ones to see.
-                    onContentHeightChanged: contentY = Math.max(0, contentHeight - height)
+                    onContentHeightChanged: toEnd()
+                    onHeightChanged: toEnd()
+
+                    function toEnd(): void {
+                        contentY = Math.max(0, contentHeight - height);
+                    }
 
                     ColumnLayout {
                         id: words
@@ -285,6 +312,27 @@ Item {
                             wrapMode: Text.Wrap
                             font: Tokens.font.body.medium
                             color: Colours.palette.m3primary
+                        }
+
+                        StyledText {
+                            objectName: "adding"
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: SuccubiVoice.adding
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font: Tokens.font.body.large
+                        }
+
+                        StyledText {
+                            objectName: "queued"
+                            Layout.fillWidth: true
+                            visible: SuccubiVoice.queued !== ""
+                            text: `Not read yet: ${SuccubiVoice.queued}`
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font: Tokens.font.body.medium
+                            color: Colours.palette.m3onSurfaceVariant
                         }
                     }
                 }

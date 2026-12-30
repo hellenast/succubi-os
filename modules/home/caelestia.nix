@@ -1001,6 +1001,7 @@ in
           cp ${./caelestia-voice/VoiceField.qml} modules/dashboard/voice/VoiceField.qml
           cp ${./caelestia-voice/VoiceAction.qml} modules/dashboard/voice/VoiceAction.qml
           cp ${./caelestia-voice/VoiceRequest.qml} modules/dashboard/voice/VoiceRequest.qml
+          cp ${./caelestia-voice/VoiceRecording.qml} modules/dashboard/voice/VoiceRecording.qml
           # The dashboard has no use for the keyboard anywhere else, and
           # closes as the pointer leaves it. While something is typed in
           # that tab it gets the keyboard, as the launcher does, and stays;

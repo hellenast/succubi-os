@@ -104,7 +104,7 @@ ShellRoot {
                 shell.expect("when it's over", shell.shows("resets in 2h 0m"), true);
                 shell.expect("the week", shell.shows("resets in 6 days"), true);
                 shell.expect("Gemini's", shell.shows("Usage: Couldn't be read. Is it logged in?"), true);
-                for (const name of ["pause", "send", "stop", "again", "unmute"])
+                for (const name of ["pause", "send", "discard", "beside-send", "stop", "again", "unmute"])
                     shell.expect(name, shell.button(name), "not there");
                 for (const name of ["type-claude", "type-gemini", "message"])
                     shell.expect(`${name} is inside the panel`, shell.fits(name), true);
@@ -142,8 +142,13 @@ ShellRoot {
                 shell.expect("nobody talking", shell.talking(), "");
                 shell.expect("text that's cut off", shell.cut(), "");
                 shell.picture("idle");
-                shell.named("talk-claude").clicked();
             }
+        },
+        {
+            // Both start a command: pressed at once, either can be first.
+            wait: "that one to be on its way",
+            until: () => shell.waited > 8,
+            then: () => shell.named("talk-claude").clicked()
         },
         {
             wait: "the words while they're said",
@@ -160,8 +165,9 @@ ShellRoot {
                 field.text = "";
                 shell.expect("pause", shell.button("pause"), "Pause");
                 shell.expect("send", shell.button("send"), "Send");
-                shell.expect("stop", shell.button("stop"), "Discard");
-                for (const name of ["message", "status", "said", "send", "stop"])
+                shell.expect("discard", shell.button("discard"), "Discard");
+                shell.expect("stop", shell.button("stop"), "not there");
+                for (const name of ["message", "status", "said", "send", "discard"])
                     shell.expect(`${name} is inside the panel`, shell.fits(name), true);
                 shell.expect("room for the words", shell.named("message").height > 120, true);
                 shell.picture("listening");
@@ -215,10 +221,51 @@ ShellRoot {
                 shell.expect("answer", shell.named("answer").text, "Your browser is on its way.");
                 shell.expect("pause", shell.button("pause"), "not there");
                 shell.expect("stop", shell.button("stop"), "Stop");
+                shell.expect("the other one's button", shell.button("talk-gemini"), "Talk, disabled");
                 shell.expect("what it asked is gone", shell.named("request").visible, false);
                 shell.expect("what it did", shell.shows("zen-beta --new-window https://example.com/"), true);
                 shell.expect("what it didn't", shell.shows("rm -r old (refused)"), true);
                 shell.picture("speaking");
+                // One that's typed, while it's at it.
+                const field = shell.named("type-claude");
+                field.text = "And lower the volume";
+                field.accepted();
+                shell.expect("sent meanwhile", field.text, "");
+            }
+        },
+        {
+            wait: "it to be shown as not read",
+            until: () => shell.shows("Not read yet: And lower the volume"),
+            then: () => {
+                shell.expect("Talk while it works", shell.button("talk-claude"), "Talk");
+                shell.named("talk-claude").clicked();
+            }
+        },
+        {
+            wait: "the words of the next message",
+            until: () => shell.waited > 5 && shell.named("adding").text === "Something by Chopin",
+            then: () => {
+                shell.expect("status", shell.named("status").text, "Claude is working on it...");
+                shell.expect("the message's", shell.named("beside-status").text, "Your next message · 0:02");
+                shell.expect("not twice", shell.button("talk-claude"), "Talk, disabled");
+                shell.expect("the first one's buttons", shell.button("send"), "not there");
+                shell.expect("stop", shell.button("stop"), "Stop");
+                for (const name of ["beside-status", "beside-pause", "beside-send", "beside-discard", "stop", "adding"])
+                    shell.expect(`${name} is inside the panel`, shell.fits(name), true);
+                shell.expect("text that's cut off", shell.cut(), "");
+                shell.picture("beside");
+            }
+        },
+        {
+            wait: "its picture",
+            until: () => shell.waited > 5,
+            then: () => shell.named("beside-discard").clicked()
+        },
+        {
+            wait: "only that one to be dropped",
+            until: () => shell.waited > 3 && !shell.named("beside").visible,
+            then: () => {
+                shell.expect("it goes on", shell.button("stop"), "Stop");
                 shell.named("stop").clicked();
             }
         },
