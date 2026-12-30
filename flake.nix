@@ -705,6 +705,13 @@
         home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
       };
 
+      # Vesktop's window buttons, in a browser: icons, as on every other
+      # window, not Midnight's coloured dots (tests/vesktop-buttons.nix).
+      vesktop-buttons = import ./tests/vesktop-buttons.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
+      };
+
       # The installer's functions and the deploy scripts, each against
       # stand-ins for what it would change (tests/scripts.nix).
       scripts = import ./tests/scripts.nix {

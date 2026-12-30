@@ -283,6 +283,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.beeper-css
 
+      # Vesktop's window buttons, in a browser: icons, as on every other
+      # window, not coloured dots (tests/vesktop-buttons.nix).
+      - name: Test Vesktop's window buttons
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.vesktop-buttons
+
       # The step that finishes an install, in a small VM: the deploy it
       # starts has to outlive it (tests/first-boot.nix). Nothing is built
       # in there, so it takes seconds once the VM is up; without KVM on
