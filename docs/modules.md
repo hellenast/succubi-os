@@ -48,7 +48,9 @@ What each file does. Paths are relative to `modules/`. System modules are listed
 ## `apps/`
 
 - **`dev.nix`** — Version managers instead of fixed language versions: mise (Node, Python, Go, Bun, pnpm, Java, .NET, ... per project, from its mise.toml or `.nvmrc`/`.node-version`/`.python-version`; Node LTS, Python 3, Bun and pnpm by default) with its shims on the session's PATH (and `mise activate` in interactive fish, for a project's `[env]` variables), and rustup for Rust; gcc/make/openssl for native builds; Prisma's engines (`prisma-engines`) and mongodb-memory-server's MongoDB pointed at builds that run under nix-ld. Docker (socket-activated, not started at boot) with registry logins kept in pass (gpg-agent), a Rancher server container (started by hand), kubectl/helm/rancher CLI, kubelogin, Tilt, Azure CLI, envsubst, docker-compose/buildx, gh, sonar-scanner, Cypress, Beekeeper Studio, MongoDB Compass/mongosh/mongodb-tools, Insomnia, git's GitHub credentials through gh, a global gitignore, and the libraries the browsers Playwright and Puppeteer download need under nix-ld. Databases run per project through docker-compose, or remotely. Docker publishes container ports on `127.0.0.1` only, Rancher's included (pinned to a version), since Docker's ports skip the firewall.
-- **`ai.nix`** — Claude Code, mainly for `claude rc` (remote control from phone/browser).
+- **`ai.nix`** — Claude Code, mainly for `claude rc` (remote control from phone/browser), and the Antigravity CLI (`agy`), Google's Gemini agent.
+- **`voice-claude.nix`** — Talking to Claude out loud, from the dashboard's AI tab: press Talk, speak, and hear the answer; it can act on the computer too. Speech is recognised and spoken on this computer (a download of about 2 GB on a machine with a GPU, shared with `voice-gemini.nix`). Needs `ai.nix`, with `claude` logged in. See [voice-assistant.md](voice-assistant.md).
+- **`voice-gemini.nix`** — The same with Gemini. Needs `ai.nix`, with `agy` logged in. See [voice-assistant.md](voice-assistant.md).
 
 
 ## `gaming/`

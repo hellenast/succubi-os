@@ -55,6 +55,10 @@
     # --- Apps ---
     ./apps/dev.nix
     ./apps/ai.nix
+    # Talking to Claude and to Gemini out loud, a module each. Both need
+    # apps/ai.nix, whose commands answer, and desktop/audio.nix's PipeWire.
+    ./apps/voice-claude.nix
+    ./apps/voice-gemini.nix
 
     # --- Gaming ---
     ./gaming/steam.nix

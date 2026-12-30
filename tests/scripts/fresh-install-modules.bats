@@ -150,9 +150,10 @@ machine() {
                switch_module virtualisation/windows-vm.nix 1 quiet; modules_off; echo --
                switch_module virtualisation/waydroid.nix 0 quiet; modules_off'
     [ "$status" -eq 0 ]
-    # The soundboard needs PipeWire too, so it goes off with it, and stays
-    # off when the VM brings PipeWire back: nothing needs the soundboard.
-    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix\n--\ndesktop/soundpad.nix\n--\ndesktop/soundpad.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix' ]
+    # The soundboard and the voice assistants need PipeWire too, so they
+    # go off with it, and stay off when the VM brings PipeWire back:
+    # nothing needs them.
+    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix\n--\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\n--\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix' ]
 }
 
 @test "switch_module: a required module stays on" {
@@ -222,10 +223,10 @@ machine() {
 
 @test "apply_modules: an entry back on goes with the comments above it; the rest stays" {
     machine $'    # Not here: nothing from Razer.\n    # (A second line.)\n    "gaming/openrazer.nix"\n    # A note about nothing in particular.\n\n    "gaming/vr.nix"  # no GPU for it\n    "some/other-file.nix"  # not a module the picker knows\n'
-    mod test 'switch_module gaming/openrazer.nix 1; switch_module apps/ai.nix 0; apply_modules
+    mod test 'switch_module gaming/openrazer.nix 1; switch_module apps/dev.nix 0; apply_modules
               sed -n "/disabledModules = \[/,/\];/p" "$(host_file)"'
     [ "$status" -eq 0 ]
-    [ "$output" = $'  disabledModules = [\n    # A note about nothing in particular.\n\n    "gaming/vr.nix"  # no GPU for it\n    "some/other-file.nix"  # not a module the picker knows\n    "apps/ai.nix"\n  ];' ]
+    [ "$output" = $'  disabledModules = [\n    # A note about nothing in particular.\n\n    "gaming/vr.nix"  # no GPU for it\n    "some/other-file.nix"  # not a module the picker knows\n    "apps/dev.nix"\n  ];' ]
 }
 
 @test "apply_modules: a list on one line" {

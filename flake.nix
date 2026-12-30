@@ -591,6 +591,21 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # Whole conversations with the voice assistant, with stand-ins for
+      # the microphone, the speakers and who answers
+      # (tests/voice-assistant.nix).
+      voice-assistant = import ./tests/voice-assistant.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        build = inputs.self.nixosConfigurations.example-everything.config.system.build.voiceAssistant;
+      };
+
+      # The dashboard's AI tab: its buttons, the words as they're said,
+      # the limits and the history (tests/voice-tab.nix).
+      voice-tab = import ./tests/voice-tab.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
+      };
+
       # Game mode stops every animation of the shell's, and gives them
       # back (tests/game-mode-animations.nix).
       game-mode-animations = import ./tests/game-mode-animations.nix {

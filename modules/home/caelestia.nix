@@ -988,6 +988,55 @@ in
                       onToggled: wanted => SuccubiWindows.set(wanted ? "floating" : "tiles")
                   }'
 
+          # The dashboard's AI tab, after Weather: talking to Claude and
+          # Gemini, their limits, and what was said before
+          # (apps/voice-assistant, docs/voice-assistant.md). Not there on
+          # a machine without `voice-assistant`.
+          cp ${./caelestia-voice/SuccubiVoice.qml} services/SuccubiVoice.qml
+          cp ${./caelestia-voice/VoiceTab.qml} modules/dashboard/VoiceTab.qml
+          mkdir modules/dashboard/voice
+          cp ${./caelestia-voice/VoiceIcon.qml} modules/dashboard/voice/VoiceIcon.qml
+          cp ${./caelestia-voice/VoiceCard.qml} modules/dashboard/voice/VoiceCard.qml
+          cp ${./caelestia-voice/VoiceHistory.qml} modules/dashboard/voice/VoiceHistory.qml
+          cp ${./caelestia-voice/VoiceField.qml} modules/dashboard/voice/VoiceField.qml
+          cp ${./caelestia-voice/VoiceAction.qml} modules/dashboard/voice/VoiceAction.qml
+          cp ${./caelestia-voice/VoiceRequest.qml} modules/dashboard/voice/VoiceRequest.qml
+          # The dashboard has no use for the keyboard anywhere else, and
+          # closes as the pointer leaves it. While something is typed in
+          # that tab it gets the keyboard, as the launcher does, and stays;
+          # a click outside of it still closes it.
+          substituteInPlace modules/drawers/ContentWindow.qml \
+            --replace-fail 'keyboardFocus: screenState.launcher || screenState.session ?' 'keyboardFocus: screenState.launcher || screenState.session || (screenState.dashboard && SuccubiVoice.typing) ?' \
+            --replace-fail '            if (!conf.dashboard.showOnHover && s.dashboard' '            if (s.dashboard && SuccubiVoice.typing)
+                          return true;
+                      if (!conf.dashboard.showOnHover && s.dashboard'
+          substituteInPlace modules/drawers/Interactions.qml \
+            --replace-fail '            if (!dashboardShortcutActive)
+                          screenState.dashboard = false;' '            if (!dashboardShortcutActive && !SuccubiVoice.typing)
+                          screenState.dashboard = false;' \
+            --replace-fail 'screenState.dashboard = showDashboard;' 'screenState.dashboard = showDashboard || (screenState.dashboard && SuccubiVoice.typing !== "");'
+          substituteInPlace modules/dashboard/Content.qml \
+            --replace-fail 'import qs.components.filedialog' 'import qs.components.filedialog
+          import qs.services' \
+            --replace-fail '                enabled: Config.dashboard.showWeather
+                      }' '                enabled: Config.dashboard.showWeather
+                      },
+                      {
+                          component: voiceComponent,
+                          iconName: "auto_awesome",
+                          text: "AI",
+                          enabled: SuccubiVoice.available
+                      }' \
+            --replace-fail '            Component {
+                          id: weatherComponent' '            Component {
+                          id: voiceComponent
+
+                          VoiceTab {}
+                      }
+
+                      Component {
+                          id: weatherComponent'
+
           # The settings window's Fun page: the looks that are only looks,
           # the shell's own and the windows' (`succubi-effects`,
           # home/effects.nix). First of the shell's group and not up with

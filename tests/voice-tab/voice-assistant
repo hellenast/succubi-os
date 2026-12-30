@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Stands in for `voice-assistant` in the AI tab's test: answers as it does,
+# and moves the conversation on at each button.
+set -euo pipefail
+echo "$*" >>"$VOICE/asked"
+status=$XDG_RUNTIME_DIR/voice-assistant.json
+say() { # PHASE SECONDS SAID ANSWER [the rest, as JSON]
+  jq -n --arg p "$1" --argjson n "$2" --arg s "$3" --arg a "$4" --argjson more "${5:-{\}}" \
+    '{assistant: "claude", phase: $p, seconds: $n, said: $s, answer: $a, problem: "", muted: false, actions: [], request: null} + $more' >"$status.tmp"
+  mv "$status.tmp" "$status"
+}
+did='[{"what": "zen-beta --new-window https://example.com/", "state": "done"}, {"what": "rm -r old", "state": "refused"}]'
+case "$*" in
+  list)
+    jq -n --arg model "$(cat "$VOICE/model" 2>/dev/null || echo claude-opus-5-6)" --argjson voice "$([ -e "$VOICE/quiet" ] && echo false || echo true)" \
+      --arg on "$(cat "$VOICE/on" 2>/dev/null || echo "How many days does February have, and why is it that it has fewer of them than all of the other months do?")" \
+      '{voice: $voice, assistants: [
+        {name: "claude", title: "Claude", model: $model, conversation: $on, models: [{name: "haiku", model: "claude-haiku-5-5"}, {name: "opus", model: "claude-opus-5-6"}, {name: "sonnet", model: "claude-sonnet-5-6"}]},
+        {name: "gemini", title: "Gemini", model: "gemini-4-neon-medium", conversation: "", models: [{name: "carbon", model: "gemini-4-carbon-medium"}, {name: "neon", model: "gemini-4-neon-medium"}]}]}'
+    ;;
+  "claude --model sonnet") echo claude-sonnet-5-6 >"$VOICE/model" ;;
+  "claude --open a") echo "Which kernel is this?" >"$VOICE/on" ;;
+  "--do mute") touch "$VOICE/quiet" ;;
+  "--do unmute") rm "$VOICE/quiet" ;;
+  usage) jq -n --argjson t "$(date +%s)" '{claude: {limits: [{name: "5 hours", used: 30, resets: ($t + 7230)}, {name: "Week", used: 95, resets: ($t + 500000)}], error: ""}, gemini: {limits: [], error: "Couldn'"'"'t be read. Is it logged in?"}}' ;;
+  history) echo '[{"file":"b","assistant":"gemini","messages":[{"who":"You","at":"2026-12-30 14:24","text":"How many days does February have?"},{"who":"Gemini","at":"2026-12-30 14:24","text":"28 this year."}]},{"file":"a","assistant":"claude","messages":[{"who":"You","at":"2026-12-29 10:00","text":"Which kernel is this?"},{"who":"Action","at":"2026-12-29 10:00","text":"uname -r (done)"},{"who":"Claude","at":"2026-12-29 10:00","text":"Linux 6.18."}]}]' ;;
+  "claude --message") say listening 3 "Open the browser and" "" ;;
+  "--do pause")
+    if grep -q paused "$status"; then say listening 4 "Open the browser and play" ""; else say paused 3 "Open the browser and" ""; fi ;;
+  "--do send")
+    say thinking 5 "Open the browser and play some music." "" '{"request": {"id": "r1", "detail": "rm -r old\nrm -r older", "reason": "It deletes files", "blocked": false}}' ;;
+  "--do deny --request r1")
+    say thinking 5 "Open the browser and play some music." "" '{"request": {"id": "r2", "detail": "git push --force", "reason": "", "blocked": true}}' ;;
+  "--do allow --request r2") say speaking 5 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did}" ;;
+  "--do stop") say "" 5 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did}" ;;
+  "gemini --message --new") say "" 0 "" "" '{"problem": "Your microphone is muted. Unmute it in the AI tab or the volume mixer (Ctrl+Alt+V).", "muted": true}' ;;
+  "--do unmute-microphone") say "" 0 "" "" ;;
+esac

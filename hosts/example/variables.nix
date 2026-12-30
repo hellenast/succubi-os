@@ -60,6 +60,8 @@
     "network/tor.nix"                   # a Tor daemon, for one launcher
     "desktop/macropad.nix"              # for one model of macro pad
     "desktop/soundpad.nix"              # a soundboard and its daemon
+    "apps/voice-claude.nix"             # talking to Claude out loud: a 2 GB download, and a subscription
+    "apps/voice-gemini.nix"             # the same with Gemini
     "gaming/heroic.nix"                 # the Epic, GOG and Amazon libraries
     "gaming/minecraft.nix"
     "gaming/roblox.nix"
