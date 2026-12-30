@@ -137,6 +137,14 @@ in
       misc = {
         vrr = 2,
       },
+      -- A screen that can do HDR stays as it is when a window goes
+      -- fullscreen. Hyprland would offer that window HDR, and every app
+      -- built on Chromium (VSCodium, Beeper) takes it, for a plain page:
+      -- the whole screen changed over, in 8 bits, with a warning that it
+      -- isn't in 10-bit mode.
+      render = {
+        cm_auto_hdr = 0,
+      },
     })
 
     -- Environment for everything Hyprland starts, including the caelestia

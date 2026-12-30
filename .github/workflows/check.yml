@@ -499,6 +499,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.windows-style
 
+      # An app going fullscreen on a screen that can do HDR leaves it as it
+      # was (tests/fullscreen-hdr.nix). Here for the same reason.
+      - name: Test fullscreen on an HDR screen
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.fullscreen-hdr
+
       # A drive that doesn't answer doesn't hold up the installer
       # (tests/fresh-install-stuck-drive.nix). Here because this job can
       # start a VM.

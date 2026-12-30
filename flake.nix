@@ -645,6 +645,17 @@
         };
       };
 
+      # An app going fullscreen on a screen that can do HDR, in a VM: the
+      # screen stays as it was (tests/fullscreen-hdr.nix).
+      fullscreen-hdr = import ./tests/fullscreen-hdr.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        host = machineParts {
+          vars = hostVars "example";
+          hardware = ./hosts/example/hardware-configuration.nix;
+          leftOut = nonCoreModules;
+        };
+      };
+
       # The settings window's Fun page: every switch and drop-down, and
       # what each saves (tests/fun-page.nix).
       fun-page = import ./tests/fun-page.nix {
