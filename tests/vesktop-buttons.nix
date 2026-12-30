@@ -36,8 +36,8 @@ let
     }
   '';
   button = kind: ''<div class="winButton_3zSH5d ${kind}_3zSH5d"><svg width="12" height="12"></svg></div>'';
-  page = css: pkgs.writeText "page.html" ''
-    <!doctype html><style>${builtins.readFile midnight}</style>${css}
+  # What comes after the styles, which are put before it below.
+  body = pkgs.writeText "body.html" ''
     <body><div style="display: flex">${button "winButtonMinMax"}${button "winButtonMinMax"}${button "winButtonClose"}</div>
     <script>
       for (const e of document.querySelectorAll("[class*=winButton_]")) {
@@ -48,25 +48,26 @@ let
       }
     </script>
   '';
-  ours = "<style>${builtins.readFile theme}</style>";
 in
 assert lib.assertMsg (lib.hasInfix (plain "${theme}") (plain home.home.activation.enableVesktopTheme.data))
   "a deploy doesn't write the system's Vesktop theme";
 pkgs.runCommand "vesktop-buttons-test" { } ''
   export HOME=$PWD
   chrome=$(find -L ${pkgs.playwright-driver.browsers-chromium} -type f -name chrome | head -1)
+  # The buttons with these stylesheets, in this order.
   shown() {
-    timeout 60 "$chrome" --headless --no-sandbox --disable-gpu --user-data-dir="$PWD/$1" --dump-dom "file://$2" 2> "$1.log" \
+    { echo '<!doctype html><style>'; cat "''${@:2}"; echo '</style>'; cat ${body}; } > "$1.html"
+    timeout 60 "$chrome" --headless --no-sandbox --disable-gpu --user-data-dir="$PWD/$1" --dump-dom "file://$PWD/$1.html" 2> "$1.log" \
       | grep -o '^\(<[^R]*>\)\?RESULT.*' | sed 's/^.*RESULT //' || { cat "$1.log" >&2; exit 1; }
   }
   same() {
     [ "$2" = "$3" ] || { printf 'FAIL: %s\n--- expected\n%s\n--- got\n%s\n' "$1" "$3" "$2" >&2; exit 1; }
   }
 
-  dots=$(shown midnight ${page ""})
+  dots=$(shown midnight ${midnight})
   [ "$(grep -c '^dot no-icon ' <<< "$dots")" = 3 ] || { echo "FAIL: no dots to begin with: $dots" >&2; exit 1; }
 
-  same "the buttons aren't as on the other windows" "$(shown ours ${page ours})" "\
+  same "the buttons aren't as on the other windows" "$(shown ours ${midnight} ${theme})" "\
   no-dot icon 20x20 50% rgb(16,17,18) rgb(48,49,50)
   no-dot icon 20x20 50% rgb(16,17,18) rgb(48,49,50)
   no-dot icon 20x20 50% rgb(64,65,66) rgb(32,33,34)"
