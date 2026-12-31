@@ -92,7 +92,11 @@ pkgs.runCommand "install-window-test"
       weston --backend=headless --socket=wl-test --idle-time=0 >"$dir/weston.log" 2>&1 &
       weston=$!
       for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wl-test" ] && break; sleep 0.1; done
-      export WAYLAND_DISPLAY=wl-test QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software
+      # Drawn on the window's main thread. The window asks for a thread of
+      # its own (shell.qml), and Qt's software renderer, which only the
+      # tests use, crashes there now and then: it draws a Shape (the
+      # spinner) whose item has just left the window.
+      export WAYLAND_DISPLAY=wl-test QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software QSG_RENDER_LOOP=basic
 
       timeout 300 dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
         ${window}/bin/succubi-installer >"$dir/window.log" 2>&1 &
