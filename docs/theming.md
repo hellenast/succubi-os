@@ -77,6 +77,7 @@ The power menu's GIF (`session.gif`, in place of the shell's spinning girl) and 
 - caelestia writes `~/.config/vesktop/themes/caelestia.theme.css` on every scheme change. Vencord never enables a theme just because it exists, so every deploy adds it to Vencord's enabled themes (`enabledThemes` in `~/.config/vesktop/settings/settings.json`); a Vesktop that was already open needs a restart the first time.
 - The DMs button shows the system's logo instead of caelestia's: a second theme, `succubios-logo.theme.css`, written and enabled by the same step, after caelestia's.
 - That second theme also has the window's buttons look as on every other window's title bar. Midnight makes three coloured dots of them.
+- And it keeps the statuses (online, idle, do not disturb, streaming, offline) in Discord's own colours, which would otherwise follow the scheme.
 - The theme (Midnight) loads its base styles from `refact0r.github.io` when Vesktop starts: offline, only the colours apply.
 
 ## VSCodium (`home/apps/vscodium.nix`)

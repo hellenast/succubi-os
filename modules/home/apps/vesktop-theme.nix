@@ -21,6 +21,12 @@
 # takes up as much room as Midnight's dot did (28 pixels), which it counts
 # on for what's next to them.
 #
+# The statuses (online, idle, do not disturb, streaming, offline) keep
+# Discord's own colours, which Midnight takes from the scheme: online could
+# be blue, and idle green. They're what Midnight gives as Discord's
+# defaults. On :root too, where caelestia's theme sets them and Midnight
+# derives others from them.
+#
 # The rules name Discord's elements loosely ([class*=childWrapper]), so an
 # update that renames the hashed half of a class doesn't lose them.
 pkgs.runCommand "succubios-logo.theme.css" { } ''
@@ -29,14 +35,21 @@ pkgs.runCommand "succubios-logo.theme.css" { } ''
   cat > $out <<EOF
   /**
    * @name SuccubiOS
-   * @description The system's logo and window buttons, over Midnight (Caelestia).
+   * @description The system's logo and window buttons, and Discord's status colours, over Midnight (Caelestia).
    * @author SuccubiOS
-   * @version 1.1.0
+   * @version 1.2.0
   */
   body {
     --dms-icon-svg-url: url("data:image/svg+xml;base64,$logo");
     --dms-icon-svg-size: 100%;
     --custom-window-controls: off;
+  }
+  :root, body {
+    --online: #40a258;
+    --idle: #cc954c;
+    --dnd: #d83a41;
+    --streaming: #9147ff;
+    --offline: #82838b;
   }
   [data-list-item-id="guildsnav___home"] > [class*="childWrapper"]::before {
     width: 90% !important;

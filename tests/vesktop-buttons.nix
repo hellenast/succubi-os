@@ -1,6 +1,7 @@
 # Vesktop's window buttons are icons on a circle, as on the title bar of any
 # other window with overlapping windows, not the coloured dots the Midnight
-# theme makes of them.
+# theme makes of them. And the statuses have Discord's own colours, not the
+# scheme's.
 #
 #   nix build .#checks.x86_64-linux.vesktop-buttons -L
 #
@@ -9,7 +10,8 @@
 # so there's no copy to test with) and the system's theme after them
 # (modules/home/apps/vesktop-theme.nix), and looks at what each button
 # became. The first time without the system's theme: there have to be dots
-# then, or the stand-in shows nothing. And that `home`, a machine's
+# then, or the stand-in shows nothing. The same for the statuses, with the
+# scheme's colours first. And that `home`, a machine's
 # home-manager configuration, puts that theme there.
 { pkgs, home }:
 
@@ -20,6 +22,10 @@ let
 
   midnight = pkgs.writeText "midnight.css" ''
     @property --custom-window-controls { syntax: 'off | on'; inherits: false; initial-value: on; }
+    :root {
+      --online: #010101; --idle: #020202; --dnd: #030303; --streaming: #040404; --offline: #050505;
+      --icon-status-online: var(--online);
+    }
     body {
       container-name: body;
       --custom-window-controls: on;
@@ -36,9 +42,11 @@ let
     }
   '';
   button = kind: ''<div class="winButton_3zSH5d ${kind}_3zSH5d"><svg width="12" height="12"></svg></div>'';
+  status = name: ''<i class="status" style="color: var(--${name})"></i>'';
   # What comes after the styles, which are put before it below.
   body = pkgs.writeText "body.html" ''
     <body><div style="display: flex">${button "winButtonMinMax"}${button "winButtonMinMax"}${button "winButtonClose"}</div>
+    ${lib.concatMapStrings status [ "online" "idle" "dnd" "streaming" "offline" "icon-status-online" ]}
     <script>
       for (const e of document.querySelectorAll("[class*=winButton_]")) {
         const is = getComputedStyle(e), icon = getComputedStyle(e.firstElementChild), box = e.getBoundingClientRect();
@@ -46,6 +54,7 @@ let
         document.body.append(["RESULT", dot ? "dot" : "no-dot", icon.display == "none" ? "no-icon" : "icon", box.width + "x" + box.height,
           is.borderRadius, is.backgroundColor.replaceAll(" ", ""), is.color.replaceAll(" ", "")].join(" ") + "\n");
       }
+      document.body.append("STATUS " + [...document.querySelectorAll(".status")].map(e => getComputedStyle(e).color.replaceAll(" ", "")).join(" ") + "\n");
     </script>
   '';
 in
@@ -71,5 +80,15 @@ pkgs.runCommand "vesktop-buttons-test" { } ''
   no-dot icon 20x20 50% rgb(16,17,18) rgb(48,49,50)
   no-dot icon 20x20 50% rgb(16,17,18) rgb(48,49,50)
   no-dot icon 20x20 50% rgb(64,65,66) rgb(32,33,34)"
+
+  # The statuses' colours on the page `shown` made for $1.
+  statuses() {
+    "$chrome" --headless --no-sandbox --disable-gpu --user-data-dir="$PWD/$1" --dump-dom "file://$PWD/$1.html" 2> "$1.log" \
+      | grep -o 'STATUS rgb.*' | sed 's/^STATUS //' || { cat "$1.log" >&2; exit 1; }
+  }
+  same "the statuses don't start in the scheme's colours" "$(statuses midnight)" \
+    "rgb(1,1,1) rgb(2,2,2) rgb(3,3,3) rgb(4,4,4) rgb(5,5,5) rgb(1,1,1)"
+  same "the statuses aren't in Discord's colours" "$(statuses ours)" \
+    "rgb(64,162,88) rgb(204,149,76) rgb(216,58,65) rgb(145,71,255) rgb(130,131,139) rgb(64,162,88)"
   touch $out
 ''
