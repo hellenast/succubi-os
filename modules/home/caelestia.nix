@@ -1245,7 +1245,7 @@ in
             gtk = true;
             qt = true;
             zed = false;        # Zed isn't installed
-            spicetify = false;  # nor is Spotify
+            spicetify = false;  # Spotify has a template of its own (apps/spotify.nix)
           };
           iconTheme = "Papirus-Dark";
           iconThemeLight = "Papirus-Light";
@@ -1263,9 +1263,9 @@ in
         };
 
         # The dots' music toggle (Super+M) starts Spotify through spicetify
-        # by default, and neither is installed. Disabled, it only shows and
-        # hides the music scratchpad.
-        toggles.music.spotify.enable = false;
+        # by default. Disabled, it only shows and hides the music
+        # scratchpad; apps/spotify.nix, where it's installed, turns it on.
+        toggles.music.spotify.enable = lib.mkDefault false;
       };
     };
 

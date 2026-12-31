@@ -30,7 +30,7 @@ To change one: `hl.unbind("SUPER + W")` and a new `hl.bind(...)` in `hypr-user.l
 | Ctrl+Alt+V | The volume mixer, pwvucontrol **(here**: the dots run it by a name that isn't on the PATH) |
 | Ctrl+Shift+Escape | btop, in a floating scratchpad (in kitty **here**) |
 | Super+S | The special workspace, a scratchpad for any window |
-| Super+M | The music scratchpad. It only shows and hides it: the dots' Spotify isn't installed |
+| Super+M | The music scratchpad. With `home/apps/spotify.nix` installed, it starts Spotify there too; without it, it only shows and hides it |
 | Super+R | The to-do scratchpad |
 | Super+D | Nothing **(here)**: it's the dots' chat scratchpad, which Vesktop is kept out of ([theming.md](theming.md)) |
 

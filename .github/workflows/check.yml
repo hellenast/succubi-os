@@ -538,6 +538,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.windows-style
 
+      # The real Spotify in the scheme's colours, and in the new ones when
+      # the scheme changes while it runs (tests/spotify-theme.nix). Here
+      # because this job can start a VM.
+      - name: Test Spotify's theme
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.spotify-theme
+
       # An app going fullscreen on a screen that can do HDR leaves it as it
       # was (tests/fullscreen-hdr.nix). Here for the same reason.
       - name: Test fullscreen on an HDR screen

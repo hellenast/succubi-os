@@ -1,6 +1,6 @@
 # The apps this repo themes get the scheme's colours, for every scheme the
 # caelestia CLI in use can set, light and dark: each app's template (Steam,
-# Heroic, Beeper, Helium, ZapZap) with every colour filled in, Spotube
+# Heroic, Beeper, Helium, ZapZap, Spotify) with every colour filled in, Spotube
 # patched, and git's diffs.
 #
 #   nix build .#checks.x86_64-linux.app-themes -L
@@ -39,7 +39,7 @@ let
     state = os.path.join(os.environ["XDG_STATE_HOME"], "caelestia")
     rendered = os.path.join(state, "theme")
     templates = sorted(os.listdir(os.path.join(config, "caelestia", "templates")))
-    assert {"steam-material.css", "heroic.css", "beeper.css", "helium-theme.json", "zapzap.css"} <= set(templates), templates
+    assert {"steam-material.css", "heroic.css", "beeper.css", "helium-theme.json", "zapzap.css", "spotify.css"} <= set(templates), templates
 
 
     def caelestia(*args):

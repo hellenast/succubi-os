@@ -81,6 +81,7 @@
     "gaming/vrchat-avatars.nix"         # Unity Hub, Blender, ALCOM
     "virtualisation/windows-vm.nix"     # a Windows 10 VM, with 8 GiB of RAM while it runs
     "virtualisation/waydroid.nix"       # Android apps: wants 8 GiB of RAM or more
+    "home/apps/spotify.nix"             # Spotify, in the scheme's colours
     "home/apps/deskflow.nix"            # share keyboard and mouse across computers on the network
   ];
 }

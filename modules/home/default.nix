@@ -52,6 +52,8 @@ in
     ./apps/helium.nix
     ./apps/vscodium.nix
     ./apps/vesktop.nix
+    # Spotify, in the scheme's colours.
+    ./apps/spotify.nix
     ./apps/spotube.nix
     ./apps/zapzap.nix
     ./apps/beeper.nix

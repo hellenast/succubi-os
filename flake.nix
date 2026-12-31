@@ -790,6 +790,13 @@
         home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
       };
 
+      # Spotify in the scheme's colours, and in the new ones when the
+      # scheme changes while it runs (tests/spotify-theme.nix).
+      spotify-theme = import ./tests/spotify-theme.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
+      };
+
       # The installer's functions and the deploy scripts, each against
       # stand-ins for what it would change (tests/scripts.nix).
       scripts = import ./tests/scripts.nix {

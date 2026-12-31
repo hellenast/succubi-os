@@ -66,7 +66,7 @@ docs/
   - [Secrets](docs/secrets.md) — sops-nix and the age key
   - [Environments](docs/environments.md) — a job's tokens, Claude account and cloud sign-ins, kept to its own folders
   - [ProtonVPN](docs/protonvpn.md) — WireGuard config, per-app VPN
-  - [Caelestia theming](docs/theming.md) — Spotube, Vesktop, VSCodium, Zen, Helium and the browsers' extensions, ZapZap, Beeper, qBittorrent, Steam, Heroic
+  - [Caelestia theming](docs/theming.md) — Spotify, Spotube, Vesktop, VSCodium, Zen, Helium and the browsers' extensions, ZapZap, Beeper, qBittorrent, Steam, Heroic
   - [Gaming](docs/gaming.md) — Steam/GameMode, MangoHud, Heroic, ProtonPlus, Minecraft (both editions), Roblox anti-AFK / CrossMacro, Input Remapper, Razer lighting, graphics card settings, trainers, VR
   - [VMs and containers](docs/virtualisation.md) — the Windows VM, Waydroid
   - [Macro pad](docs/macropad.md) — app and desktop profiles, profiles of your own, flashing the pad

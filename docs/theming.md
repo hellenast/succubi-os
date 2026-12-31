@@ -61,6 +61,14 @@ The power menu's GIF (`session.gif`, in place of the shell's spinning girl) and 
 
 - Diffs (`git diff`, `git show`, `git log -p`, and lazygit's) take their colours from the scheme: removed and added lines are the scheme's error and success colours faded into its background, and the code's own highlighting uses the terminal's colours, which caelestia already sets. The colours are written to `~/.local/state/caelestia/delta.gitconfig` on every scheme change and every deploy, and git includes that file.
 
+## Spotify (`home/apps/spotify.nix`)
+
+- Nothing to set up: spicetify patches Spotify while the package is built, so it's themed from its first start, and an update can't undo it.
+- Live: a new scheme shows in a running Spotify within a few seconds, light and dark included. The colours are the `spotify.css` template, which Spotify's window reads again every three seconds.
+- The page to log in on keeps Spotify's own colours: spicetify doesn't patch it.
+- Spotify's version is the one in nixpkgs, and moves with it. One that spicetify can't patch yet makes the rebuild fail, or the test (`tests/spotify-theme.nix`), rather than leave Spotify unthemed.
+- The Flatpak this was before isn't removed by a deploy, nor is its login carried over. If it's still there: `flatpak uninstall --user --delete-data com.spotify.Client`.
+
 ## Spotube (`home/apps/spotube.nix`)
 
 - Millennium, Spotube 6's built-in theme, has no custom colours (three fixed palettes), so the scheme's colours are patched into a copy of its binary in `~/.cache/caelestia/spotube`, and the `spotube` command runs that. On btrfs the copy is a reflink and takes next to no space. Delete the directory to drop it; the next launch makes it again.
