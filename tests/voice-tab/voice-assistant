@@ -32,7 +32,8 @@ case "$*" in
   "--do discard") say thinking 5 "Open the browser and play some music." "Your browser is on its way." "{\"actions\": $did}" ;;
   "--do pause")
     if grep -q paused "$status"; then say listening 4 "Open the browser and play" ""; else say paused 3 "Open the browser and" ""; fi ;;
-  "--do send")
+  "--do edit") say editing 4 "Open the browser and play some music." "" ;;
+  "--do send --text="*)
     say thinking 5 "Open the browser and play some music." "" '{"request": {"id": "r1", "detail": "rm -r old\nrm -r older", "reason": "It deletes files", "blocked": false}}' ;;
   "--do deny --request r1")
     say thinking 5 "Open the browser and play some music." "" '{"request": {"id": "r2", "detail": "git push --force", "reason": "", "blocked": true}}' ;;

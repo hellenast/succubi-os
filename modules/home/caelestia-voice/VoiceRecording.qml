@@ -17,6 +17,7 @@ RowLayout {
 
     IconTextButton {
         objectName: `${root.prefix}pause`
+        visible: root.phase !== "editing"
         type: ButtonBase.Tonal
         disabled: root.phase === "starting"
         icon: root.phase === "paused" ? "mic" : "pause"
@@ -25,11 +26,26 @@ RowLayout {
     }
 
     IconTextButton {
-        objectName: `${root.prefix}send`
+        objectName: `${root.prefix}edit`
+        visible: root.phase !== "editing"
+        type: ButtonBase.Tonal
         disabled: SuccubiVoice.seconds === 0
+        icon: "edit"
+        text: "Edit"
+        onClicked: SuccubiVoice.edit()
+    }
+
+    IconTextButton {
+        objectName: `${root.prefix}send`
+        disabled: root.phase === "editing" ? !SuccubiVoice.edited.trim() : SuccubiVoice.seconds === 0
         icon: "send"
         text: "Send"
-        onClicked: SuccubiVoice.act("send")
+        onClicked: {
+            if (root.phase === "editing")
+                SuccubiVoice.sendEdited();
+            else
+                SuccubiVoice.act("send");
+        }
     }
 
     IconTextButton {

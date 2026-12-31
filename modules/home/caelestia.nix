@@ -971,6 +971,7 @@ in
           cp ${./caelestia-voice/VoiceCard.qml} modules/dashboard/voice/VoiceCard.qml
           cp ${./caelestia-voice/VoiceHistory.qml} modules/dashboard/voice/VoiceHistory.qml
           cp ${./caelestia-voice/VoiceField.qml} modules/dashboard/voice/VoiceField.qml
+          cp ${./caelestia-voice/VoiceEditor.qml} modules/dashboard/voice/VoiceEditor.qml
           cp ${./caelestia-voice/VoiceAction.qml} modules/dashboard/voice/VoiceAction.qml
           cp ${./caelestia-voice/VoiceRequest.qml} modules/dashboard/voice/VoiceRequest.qml
           cp ${./caelestia-voice/VoiceRecording.qml} modules/dashboard/voice/VoiceRecording.qml

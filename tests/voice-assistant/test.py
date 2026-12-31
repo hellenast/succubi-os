@@ -809,6 +809,51 @@ class Conversations(unittest.TestCase):
             talking.communicate(timeout=15)
             self.assertEqual((talking.returncode, len(desk.calls("claude"))), (0, calls))
 
+    def test_a_message_can_be_edited_before_it_is_sent(self):
+        for pause, ending, sent in (
+            (True, ["send", "--text=Abre o navegador para mim, por favor."], ["Abre o navegador para mim, por favor."]),
+            (False, ["send"], ["Open the browser."]),
+            (False, ["discard"], []),
+        ):
+            desk = Desk(1, [("Open the browser.", "english")])
+            talking = desk.start("claude", "--message")
+            desk.until(lambda: desk.status().get("seconds", 0) >= 1)
+            if pause:
+                desk.run("--do", "pause")
+                desk.until(lambda: desk.status()["phase"] == "paused")
+            desk.run("--do", "edit")
+            desk.until(lambda: desk.status()["phase"] == "editing")
+            self.assertEqual(desk.status()["said"], "Open the browser.")
+            time.sleep(0.5)
+            self.assertFalse(desk.calls("claude"))  # it waits
+            read = len(desk.whisper.asked)
+            desk.run("--do", *ending)
+            talking.communicate(timeout=30)
+            self.assertEqual(talking.returncode, 0)
+            self.assertEqual([call["said"] for call in desk.calls("claude")], sent)
+            self.assertEqual(len(desk.whisper.asked), read)  # not read over the edit
+            for words in sent:
+                self.assertIn(words, desk.notes()[0])
+
+    def test_a_message_beside_can_be_edited(self):
+        for what in ("send", "discard"):
+            desk = Desk(1, [("And the photos.", "english")])
+            (desk.path / "slow").touch()
+            talking = desk.start("claude", "--text=Clean up.", PLAY_SECONDS="1")
+            desk.until(lambda: desk.lines("played"))
+            desk.run("claude", "--message")
+            desk.until(lambda: desk.status()["adding"] == "And the photos.")
+            desk.run("--do", "edit")
+            desk.until(lambda: desk.status()["recording"] == "editing")
+            self.assertEqual((desk.status()["adding"], desk.status()["said"]), ("And the photos.", "Clean up."))
+            (desk.path / "enough").touch()  # the turn ends; the edit is waited for
+            desk.until(lambda: desk.status()["phase"] == "waiting")
+            desk.run("--do", what, *(["--text=And the videos."] if what == "send" else []))
+            talking.communicate(timeout=30)
+            self.assertEqual(talking.returncode, 0)
+            said = [call["said"] for call in desk.calls("claude")]
+            self.assertEqual(said, ["Clean up.", *(["And the videos."] if what == "send" else [])])
+
     def test_a_button_with_nothing_open_clears_up(self):
         desk = Desk(0, [])
         (desk.path / "run/voice-assistant.json").write_text('{"phase": "speaking"}')

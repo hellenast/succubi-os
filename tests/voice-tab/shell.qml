@@ -186,6 +186,34 @@ ShellRoot {
         {
             wait: "it to go on",
             until: () => shell.named("said").text === "Open the browser and play",
+            then: () => {
+                shell.expect("edit", shell.button("edit"), "Edit");
+                shell.named("edit").clicked();
+            }
+        },
+        {
+            wait: "the words to edit",
+            until: () => shell.waited > 5 && shell.named("edit-message")?.text === "Open the browser and play some music.",
+            then: () => {
+                const box = shell.named("edit-message");
+                shell.expect("status", shell.named("status").text, "Edit your message, then send it");
+                shell.expect("the keyboard is asked for", SuccubiVoice.typing, "message");
+                shell.expect("the words aren't there twice", shell.named("said").visible, false);
+                for (const name of ["pause", "edit"])
+                    shell.expect(name, shell.button(name), "not there");
+                for (const name of ["edit-message", "send", "discard"])
+                    shell.expect(`${name} is inside the panel`, shell.fits(name), true);
+                shell.expect("text that's cut off", shell.cut(), "");
+                box.text = " ";
+                shell.expect("nothing to send", shell.button("send"), "Send, disabled");
+                box.text = "Open the browser and play Chopin.";
+                shell.expect("send", shell.button("send"), "Send");
+                shell.picture("editing");
+            }
+        },
+        {
+            wait: "its picture",
+            until: () => shell.waited > 5,
             then: () => shell.named("send").clicked()
         },
         {
@@ -193,6 +221,7 @@ ShellRoot {
             until: () => shell.waited > 10 && shell.button("allow") === "Allow once",
             then: () => {
                 shell.expect("status", shell.named("status").text, "Claude asks to do this:");
+                shell.expect("the keyboard is given back", SuccubiVoice.typing, "");
                 shell.expect("all of it", shell.named("request-detail").text, "rm -r old\nrm -r older");
                 shell.expect("why", shell.named("request-reason").text, "It deletes files");
                 for (const name of ["allow", "deny", "request-detail"])

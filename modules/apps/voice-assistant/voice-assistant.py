@@ -15,10 +15,14 @@
                                       the model that answers from now on
     voice-assistant ASSISTANT --open FILE
                                       go on with a written-down conversation
-    voice-assistant --do pause|send|discard|stop
+    voice-assistant --do pause|edit|send|discard|stop
                                       to the conversation that's open; pause
-                                      again goes on recording, and discard
-                                      drops only the recording
+                                      again goes on recording, edit ends the
+                                      recording and holds its words back
+                                      until send, and discard drops only the
+                                      recording
+    voice-assistant --do send --text TEXT
+                                      after edit: these words instead
     voice-assistant --do allow|deny --request ID
                                       to what the assistant asks to do
     voice-assistant --do mute|unmute  whether answers are read out
@@ -157,10 +161,12 @@ def notify(title, body=""):
 class Status:
     """What the conversation is doing, in a file the shell's AI tab watches.
     `phase` is starting, listening, paused, thinking or speaking, and empty
-    with no conversation open: the rest is then what the last one left.
+    with no conversation open: the rest is then what the last one left. For a
+    message to be edited it's sending, while it's turned into text, and then
+    editing until it's sent.
 
     `recording` is the same for a message that's recorded while the assistant
-    works (or sending, while it's turned into text), and `adding` its words;
+    works (sending also when it isn't edited), and `adding` its words;
     `phase` is waiting once nothing but that is going on. `queued` is what was
     said meanwhile and the assistant hasn't read yet."""
 
@@ -209,13 +215,21 @@ class Controls:
         self.stop = threading.Event()  # everything
         self.discard = threading.Event()  # only what's being recorded
         self.send = threading.Event()
+        self.edit = threading.Event()  # the words, before they're sent
+        self.edited = None  # what they became
         self.paused = threading.Event()
         self.answers = queue.Queue()  # (the request's id, whether it's allowed)
 
     def reset(self):
         self.discard.clear()
         self.send.clear()
+        self.edit.clear()
+        self.edited = None
         self.paused.clear()
+
+    def recorded(self):
+        """Whether there's no more to record."""
+        return self.send.is_set() or self.edit.is_set()
 
 
 # --- Text ---
@@ -764,7 +778,7 @@ def listen(microphone, controls, status, preview, message):
                     recorder = None
                 if controls.stop.is_set() or controls.discard.is_set():
                     return None
-                if controls.send.is_set():
+                if controls.recorded():
                     return bytes(heard) if speaking else None
                 time.sleep(0.05)
                 continue
@@ -775,7 +789,7 @@ def listen(microphone, controls, status, preview, message):
             now = time.monotonic()
             if controls.stop.is_set() or controls.discard.is_set():
                 return None
-            if controls.send.is_set():
+            if controls.recorded():
                 return bytes(heard) if speaking else None
             if select.select([recorder.stdout], [], [], 0.1)[0]:
                 data = os.read(recorder.stdout.fileno(), CHUNK)
@@ -1366,9 +1380,16 @@ class App:
             sound = listen(self.config["microphone"], self.controls, view, preview, True)
             if sound is None:
                 return
-            beep(880)
-            view.set(phase="sending")
-            said, lang = self.whisper.transcribe(sound, self.languages, lang)
+            if self.controls.edit.is_set():
+                words = self.edited(sound, lang, view)
+                if words is None:
+                    return
+                beep(880)
+                said, lang = words
+            else:
+                beep(880)
+                view.set(phase="sending")
+                said, lang = self.whisper.transcribe(sound, self.languages, lang)
             if self.controls.stop.is_set():
                 return
             if not re.search(r"\w", said):
@@ -1387,6 +1408,22 @@ class App:
             with self.lock:
                 self.recorder = None
                 self.hold.clear()
+
+    def edited(self, sound, lang, view):
+        """The words as the person leaves them, and their language, once
+        they're sent; None when they're dropped."""
+        view.set(phase="sending")
+        said, lang = self.whisper.transcribe(sound, self.languages, lang)
+        if not re.search(r"\w", said):
+            return said, lang  # nothing to edit
+        view.set(phase="editing", said=said)
+        while not self.controls.send.wait(0.05):
+            if self.controls.stop.is_set() or self.controls.discard.is_set():
+                return None
+        text = self.controls.edited
+        if text is None or text == said:
+            return said, lang
+        return text, language_of(text, self.languages, lang)
 
     def start_whisper(self):
         self.whisper = self.whisper or Whisper(self.config["whisper"]["url"], self.config["whisper"]["command"])
@@ -1437,13 +1474,16 @@ class App:
         self.voices._load()
         return self.voices.rate
 
-    def do(self, what, request=None):
+    def do(self, what, request=None, text=None):
         """A button of the AI tab."""
         if what == "stop":
             self.controls.stop.set()
         elif what == "discard":
             (self.controls.discard if self.recorder else self.controls.stop).set()
+        elif what == "edit":
+            self.controls.edit.set()
         elif what == "send":
+            self.controls.edited = text
             self.controls.send.set()
         elif what == "pause":
             if self.controls.paused.is_set():
@@ -1522,11 +1562,16 @@ class App:
                 return
             if sound is None:
                 break
+            words = None
+            if self.controls.edit.is_set():
+                words = self.edited(sound, lang, self.status)
+                if words is None:
+                    break
             with self.lock:
                 self.working = conversation
             beep(880)
             self.status.set(phase="thinking", answer="", problem="", actions=[])
-            said, lang = self.whisper.transcribe(sound, self.languages, lang)
+            said, lang = words or self.whisper.transcribe(sound, self.languages, lang)
             if not self.controls.stop.is_set():  # else nobody gets it
                 log("heard", len(sound) // (RATE * 2), "s,", lang)
                 if re.search(r"\w", said):
@@ -1991,13 +2036,13 @@ def main():
     parser.add_argument("words", nargs="*", help="after beeper: connect, disconnect, chats NAME or send CHAT TEXT")
     parser.add_argument("--new", action="store_true", help="start a new conversation instead of going on with the last")
     parser.add_argument("--message", action="store_true", help="one message, sent with --do send and not by a pause")
-    parser.add_argument("--text", help="one message, typed")
+    parser.add_argument("--text", help="one message, typed; with --do send, what an edited one became")
     parser.add_argument("--again", action="store_true", help="read its last answer out again")
     parser.add_argument("--model", metavar="NAME", help="the model that answers from now on")
     parser.add_argument("--open", metavar="FILE", help="go on with this written-down conversation")
     parser.add_argument(
         "--do",
-        choices=["pause", "send", "discard", "stop", "allow", "deny", "mute", "unmute", "unmute-microphone"],
+        choices=["pause", "edit", "send", "discard", "stop", "allow", "deny", "mute", "unmute", "unmute-microphone"],
         help="tell the open conversation; mute and unmute also count for the next ones",
     )
     parser.add_argument("--request", metavar="ID", help="what --do allow and --do deny are about")
@@ -2021,7 +2066,7 @@ def main():
             quiet_file().touch()
         elif options.do == "unmute":
             quiet_file().unlink(missing_ok=True)
-        if pass_on(address, {"do": options.do, "request": options.request}) != "ok":
+        if pass_on(address, {"do": options.do, "request": options.request, "text": options.text}) != "ok":
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 status.close()  # left behind by one that was killed
@@ -2092,7 +2137,7 @@ def main():
                 client.settimeout(5)
                 message, answer = json.loads(client.makefile().read()), "ok"
                 if "do" in message:
-                    app.do(message["do"], message["request"])
+                    app.do(message["do"], message["request"], message["text"])
                 elif "key" in message:
                     app.key(message["key"], current[0])
                 elif "typed" in message:

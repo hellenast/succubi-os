@@ -19,12 +19,12 @@ Singleton {
     readonly property bool available: assistants.length > 0
 
     // The open conversation: whose, and "starting", "listening", "paused",
-    // "thinking", "speaking" or "waiting", which is for the message below;
+    // "sending" and "editing" (a message to be edited), "thinking", "speaking" or "waiting", which is for the message below;
     // "" with none.
     property string assistant: ""
     property string phase: ""
     readonly property bool open: phase !== ""
-    readonly property bool recording: ["starting", "listening", "paused"].includes(phase)
+    readonly property bool recording: ["starting", "listening", "paused", "sending", "editing"].includes(phase)
     // The same of a message that's recorded while the assistant works, or
     // "sending" while it's turned into text; its words; and those it was
     // sent meanwhile and hasn't read yet.
@@ -53,6 +53,11 @@ Singleton {
     // Here, as the dashboard forgets everything when it closes.
     property string typing: ""
     property var drafts: ({})
+    // The words of a recorded message, while they're edited before it's
+    // sent, and whether that was asked for just now: the cursor goes there.
+    readonly property bool editing: phase === "editing" || beside === "editing"
+    property string edited: ""
+    property bool editAsked: false
 
     // By name: { limits: [{ name, used (percent), resets (Unix time or null) }], error }
     property var usage: ({})
@@ -110,6 +115,16 @@ Singleton {
     function change(what: list<string>): void {
         changeProc.command = ["voice-assistant", ...what];
         changeProc.running = true;
+    }
+
+    // Ends the recording; its words can be changed until they're sent.
+    function edit(): void {
+        editAsked = true;
+        act("edit");
+    }
+    function sendEdited(): void {
+        if (edited.trim())
+            Quickshell.execDetached(["voice-assistant", "--do", "send", `--text=${edited}`]);
     }
 
     // "pause" (and again to go on), "send", "discard", "stop" or
@@ -200,6 +215,11 @@ Singleton {
         onLoaded: {
             try {
                 const now = JSON.parse(text());
+                // Before the box for them is there.
+                if (!root.editing && now.phase === "editing")
+                    root.edited = now.said;
+                else if (!root.editing && now.recording === "editing")
+                    root.edited = now.adding;
                 root.assistant = now.assistant;
                 root.said = now.said;
                 root.answer = now.answer;

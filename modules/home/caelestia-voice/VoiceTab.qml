@@ -29,6 +29,10 @@ Item {
             return `${who} is listening · ${root.time}`;
         case "paused":
             return `Paused · ${root.time}`;
+        case "sending":
+            return "Reading your message...";
+        case "editing":
+            return "Edit your message, then send it";
         case "thinking":
             return `${who} is working on it...`;
         case "speaking":
@@ -174,7 +178,7 @@ Item {
                     }
 
                     VoiceRecording {
-                        visible: SuccubiVoice.recording
+                        visible: SuccubiVoice.recording && SuccubiVoice.phase !== "sending"
                         phase: SuccubiVoice.phase
                     }
 
@@ -209,7 +213,8 @@ Item {
                                 starting: "Opening the microphone...",
                                 listening: `Your next message · ${root.time}`,
                                 paused: `Your next message, paused · ${root.time}`,
-                                sending: "Reading your message..."
+                                sending: "Reading your message...",
+                                editing: "Edit your next message, then send it"
                             })[SuccubiVoice.beside] ?? ""
                         elide: Text.ElideRight
                         color: Colours.palette.onSurfaceVariant
@@ -259,12 +264,21 @@ Item {
                     visible: SuccubiVoice.request !== null
                 }
 
+                // In place of the words: a recorded message, to be edited.
+                Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    active: SuccubiVoice.editing
+                    visible: active && SuccubiVoice.request === null
+                    sourceComponent: VoiceEditor {}
+                }
+
                 StyledFlickable {
                     id: view
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: SuccubiVoice.request === null
+                    visible: SuccubiVoice.request === null && !SuccubiVoice.editing
                     clip: true
                     flickableDirection: Flickable.VerticalFlick
                     contentHeight: words.implicitHeight

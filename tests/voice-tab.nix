@@ -57,7 +57,8 @@ pkgs.runCommand "voice-tab-test"
     claude --message
     --do pause
     --do pause
-    --do send
+    --do edit
+    --do send --text=Open the browser and play Chopin.
     --do deny --request r1
     --do allow --request r2
     claude --text=And lower the volume
