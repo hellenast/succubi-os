@@ -135,6 +135,7 @@ declare -gA MODULE_NEEDS=(
     [gaming/vr.nix]="gaming/steam.nix"            # ALVR streams SteamVR
     [gaming/trainers.nix]="gaming/steam.nix"      # trainers run inside Steam's Proton games
     [desktop/soundpad.nix]="desktop/audio.nix"    # its daemon plays through PipeWire
+    [desktop/easyeffects.nix]="desktop/audio.nix" # its effects are PipeWire filters
     [apps/voice-claude.nix]="apps/ai.nix desktop/audio.nix" # Claude Code answers, through PipeWire
     [apps/voice-gemini.nix]="apps/ai.nix desktop/audio.nix" # the Antigravity CLI does
     [network/tor.nix]="home/apps/vesktop.nix"     # its launcher is "Vesktop (Tor)"

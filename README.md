@@ -70,6 +70,7 @@ docs/
   - [Gaming](docs/gaming.md) — Steam/GameMode, MangoHud, Heroic, ProtonPlus, Minecraft (both editions), Roblox anti-AFK / CrossMacro, Input Remapper, Razer lighting, trainers, VR
   - [VMs and containers](docs/virtualisation.md) — the Windows VM, Waydroid
   - [Macro pad](docs/macropad.md) — app and desktop profiles, profiles of your own, flashing the pad
+  - [Attack Shark mouse and keyboard](docs/attack-shark.md) — their settings, without the Windows programs
   - [Voice assistant](docs/voice-assistant.md) — talking to Claude and Gemini out loud, and what they may do
   - [Soundboard](docs/soundpad.md) — PipeWire Soundpad: sounds into a virtual microphone, from its window or a key
 

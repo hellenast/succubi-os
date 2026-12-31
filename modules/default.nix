@@ -53,9 +53,14 @@
     ./desktop/flatpak-store.nix
     # Its binds go into home/hyprland.nix's Hyprland config.
     ./desktop/macropad.nix
+    # An Attack Shark mouse's and keyboard's settings.
+    ./desktop/attack-shark.nix
     # A soundboard: sound files into a virtual microphone. Needs
     # desktop/audio.nix's PipeWire.
     ./desktop/soundpad.nix
+    # An equalizer and microphone effects. Needs desktop/audio.nix's
+    # PipeWire.
+    ./desktop/easyeffects.nix
 
     # --- Apps ---
     ./apps/dev.nix

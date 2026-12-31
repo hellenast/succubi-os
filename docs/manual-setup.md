@@ -9,6 +9,7 @@ Topic pages:
 - [Gaming](gaming.md) — GameMode, MangoHud, Minecraft (both editions), Roblox anti-AFK / CrossMacro, remapping a keypad's or mouse's keys, Razer lighting, trainers, VR headset
 - [VMs and containers](virtualisation.md) — the Windows VM, Waydroid
 - [Macro pad](macropad.md) — writing the layout to the pad, changing what its keys do
+- [Attack Shark mouse and keyboard](attack-shark.md) — changing their settings
 - [Voice assistant](voice-assistant.md) — logging in to Claude and Gemini, picking the microphone
 - [Soundboard](soundpad.md) — the sound files, picking its virtual microphone in the apps
 

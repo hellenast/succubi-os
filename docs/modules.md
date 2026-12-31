@@ -45,7 +45,9 @@ What each file does. Paths are relative to `modules/`. System modules are listed
 - **`flatpak.nix`** — System-wide Flatpak (nix-flatpak) with Flathub, daily auto-updates plus an update on every boot (not with `lowMemory`). Apps are declared by the modules that use them.
 - **`flatpak-store.nix`** — Bazaar, a graphical store for Flathub. Apps installed from it survive deploys (nix-flatpak only removes its own); system-wide ones update with `flatpak.nix`'s timers, per-user ones from Bazaar. Needs `flatpak.nix`.
 - **`macropad.nix`** — The 12-key, 2-knob macro pad (USB `514c:8850`): what each key and knob does on each of its profiles (an app launcher and desktop controls, unless the config repo sets its own with `succubios.macropad.profiles`) as Hyprland binds that only apply to the pad, the key layout written to the pad itself, an open-source configurator app ("Macro Pad") with the `macropad` command, and the udev rule that lets them open the pad. See [macropad.md](macropad.md).
+- **`attack-shark.nix`** — Settings for Attack Shark's X3 mouse (an app and a command, built here from source, since they aren't in nixpkgs) and X68 HE keyboard (on a web page, in Helium), with the udev rules that let both be opened. See [attack-shark.md](attack-shark.md).
 - **`soundpad.nix`** — PipeWire Soundpad (PWSP), a soundboard: sound files played into a virtual microphone of its own and on the speakers, from its window, from the hotkeys set there (run by Hyprland, so the user needn't be in the `input` group) or from `pwsp-cli` in a key bind, with its daemon running for the session. Built here from source, since it isn't in nixpkgs. See [soundpad.md](soundpad.md).
+- **`easyeffects.nix`** — EasyEffects: an equalizer and other effects for what's played, and noise reduction for the microphone, on any headset. Effects apply while it runs; it isn't started with the session. Needs `audio.nix`.
 
 ## `apps/`
 

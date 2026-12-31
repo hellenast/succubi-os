@@ -150,10 +150,10 @@ machine() {
                switch_module virtualisation/windows-vm.nix 1 quiet; modules_off; echo --
                switch_module virtualisation/waydroid.nix 0 quiet; modules_off'
     [ "$status" -eq 0 ]
-    # The soundboard and the voice assistants need PipeWire too, so they
-    # go off with it, and stay off when the VM brings PipeWire back:
-    # nothing needs them.
-    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix\n--\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\n--\ndesktop/soundpad.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix' ]
+    # The soundboard, EasyEffects and the voice assistants need PipeWire
+    # too, so they go off with it, and stay off when the VM brings
+    # PipeWire back: nothing needs them.
+    [ "$output" = $'desktop/audio.nix\ndesktop/soundpad.nix\ndesktop/easyeffects.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix\n--\ndesktop/soundpad.nix\ndesktop/easyeffects.nix\napps/voice-claude.nix\napps/voice-gemini.nix\n--\ndesktop/soundpad.nix\ndesktop/easyeffects.nix\napps/voice-claude.nix\napps/voice-gemini.nix\nvirtualisation/windows-vm.nix\nvirtualisation/waydroid.nix' ]
 }
 
 @test "switch_module: a required module stays on" {
