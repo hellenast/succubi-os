@@ -8,14 +8,25 @@
 - Name lookups go through the tunnel too, to ProtonVPN's DNS. `protonvpn-run` hides the system's lookup service (nscd) from what it starts: that service runs outside the namespace and would ask your normal connection's DNS, showing your internet provider every site a VPN app looks up.
 - The WireGuard config (private key included) lives encrypted in `secrets/secrets.yaml` and is decrypted at activation into `/run/protonvpn/protonvpn.conf` (root-only, gone on reboot) by `modules/system/secrets.nix`. That needs the age private key installed first — see [secrets.md](secrets.md).
 
-The rest of this page is the one-time setup, and how to swap in a new config later.
+The rest of this page is what the free plan can do, the one-time setup, and how to swap in a new config later.
+
+## Free plan
+
+A paid plan isn't needed: the per-app VPN is SuccubiOS's own and only takes a WireGuard config from Proton. With a free account the setup below is the same, with these limits, which are Proton's (as of December 2026; [their plans](https://protonvpn.com/support/proton-vpn-plans) have the current ones):
+
+- **No torrents.** They need a paid plan, so "qBittorrent (VPN)" isn't for a free account. Magnet links and `.torrent` files open in it by themselves ([step 6](#6-launch-vpn-only-apps)). The plain "qBittorrent" doesn't use the VPN: others in a torrent see your real address.
+- **One device at a time.** The tunnel comes up at every boot and counts as that device, even with no VPN app open. To use the account on a phone or another computer, stop it first: `sudo systemctl stop protonvpn-wg` (`start` brings it back; so does a reboot).
+- **Fewer countries.** Proton's free servers are in Canada, Japan, Mexico, the Netherlands, Norway, Poland, Romania, Singapore, Switzerland and the United States. The config page may not offer all of them.
+- **No streaming support, and no NetShield** (Proton's ad and tracker blocking). When you make the config, VPN Accelerator is the only option you can turn on.
+
+There's no data limit.
 
 ## 1. Get a WireGuard config from ProtonVPN
 
 1. Log into [account.proton.me](https://account.proton.me) (or the ProtonVPN dashboard) in a browser.
 2. Go to **Downloads -> WireGuard configuration**.
 3. Set the platform to "Router" or "GNU/Linux" (any generic option works: this doesn't use their native app).
-4. Choose the country/server you want to route through. Note some locations require a paid plan, not the free tier.
+4. Choose the country/server you want to route through. Some need a paid plan ([Free plan](#free-plan)).
 5. Give the config a name if asked, then click **Create**. It downloads a `.conf` file, e.g. `protonvpn-XX-XX-123.conf`.
 
 ## 2. Encrypt it into secrets.yaml
