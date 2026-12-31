@@ -67,7 +67,12 @@ in
       unzip  # extracts .zip
       zip    # creates .zip
       p7zip  # .7z and many other formats
+      unrar  # extracts .rar (making one takes WinRAR's own program)
     ];
+
+    # .rar files open in engrampa, like the other archives. It only says it
+    # opens them under their type's old name, application/x-rar.
+    xdg.mimeApps.defaultApplications."application/vnd.rar" = [ "engrampa.desktop" ];
 
     # Folders open in Thunar ("Open folder" in a browser's downloads, in
     # qBittorrent, in a notification). VSCodium also says it opens folders,
