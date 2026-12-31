@@ -39,8 +39,11 @@ pkgs.runCommand "settings-pages-test"
     # The recount a change of channel asks for.
     printf '#!%s\nexit 0\n' "$(command -v bash)" >bin/systemctl
     chmod +x bin/systemctl
+    # A keyboard that's picked is the session's right away.
+    printf '#!%s\necho "$*" >>"$HYPRCTL"\n' "$(command -v bash)" >bin/hyprctl
+    chmod +x bin/hyprctl
     patchShebangs bin
-    export PATH=$PWD/bin:$PATH STATE=$PWD/settings DEPLOYS=$PWD/deploys
+    export PATH=$PWD/bin:$PATH STATE=$PWD/settings DEPLOYS=$PWD/deploys HYPRCTL=$PWD/hyprctl.log HYPRCTL_STUB=$PWD/bin/hyprctl
 
     weston --backend=headless --socket=wl-test --idle-time=0 >weston.log 2>&1 &
     weston=$!
@@ -76,6 +79,19 @@ pkgs.runCommand "settings-pages-test"
       cat "$DEPLOYS" >&2 || echo "(none)" >&2
       exit 1
     fi
+    # The one keyboard that was saved reached the session, and the one
+    # refused didn't.
+    grep 'kb_' "$HYPRCTL" >keyboards || true
+    if [ "$(cat keyboards)" != 'eval hl.config({ input = { kb_layout = "br", kb_variant = "", kb_model = "abnt2" } })' ]; then
+      echo "The session's keyboard wasn't set as expected, but:" >&2
+      cat keyboards >&2
+      exit 1
+    fi
+    # The page has the install window's keyboards.
+    list() { grep -oE '\{ name: "[^"]*", layout: "[^"]*", variant: "[^"]*", model: "[^"]*"' "$1"; }
+    list ${../installer/wizard/installer/Setup.qml} >installer.list
+    list ${../modules/home/caelestia-settings/ThisComputerPage.qml} >page.list
+    diff installer.list page.list
     # And what was saved is what the switches were left at.
     [ "$(cat "$STATE/low")" = true ]
     [ "$(cat "$STATE/channel")" = unstable ]

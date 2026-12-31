@@ -2918,6 +2918,40 @@ settings_low_end() {
 }
 
 # --- Checks before the wipe ---
+# settings_keyboard [LAYOUT VARIANT MODEL] — the desktop's keyboard as the
+# machine's settings have it, one a line; with the three given (a variant
+# or model may be empty), it's made that. All three or none: a file one of
+# them can't be written in is left as it was. The consoles' keymap stays:
+# the disk's passphrase is typed with it at boot.
+settings_keyboard() {
+    local name file kept
+    if (($# == 0)); then
+        for name in keyboardLayout keyboardVariant keyboardModel; do
+            host_eval "v.$name" || die "hosts/$HOST/variables.nix doesn't evaluate."
+            echo
+        done
+        return 0
+    fi
+    (($# == 3)) || die "A keyboard is a layout, a variant and a model."
+    for name in "$@"; do
+        [[ $name =~ ^[A-Za-z0-9_,-]*$ ]] || die "\"$name\" isn't a keyboard name (letters, digits, - and _)."
+    done
+    file=$(host_file) kept=$WORK/variables.before-keyboard
+    cp "$file" "$kept"
+    if ! (
+        set_host_setting keyboardLayout "\"$1\""
+        set_host_setting keyboardVariant "\"$2\""
+        set_host_setting keyboardModel "\"$3\""
+    ); then
+        cat "$kept" >"$file"
+        exit 1
+    fi
+    if [[ $(settings_keyboard) != "$(printf '%s\n' "$@")" ]]; then
+        cat "$kept" >"$file"
+        die "hosts/$HOST/variables.nix sets the keyboard some other way; change it there by hand."
+    fi
+}
+
 
 # Evaluates the whole system (home-manager included) without building it:
 # anything that would make nixos-install fail at evaluation shows up now,

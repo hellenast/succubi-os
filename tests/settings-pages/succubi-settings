@@ -10,6 +10,7 @@ mkdir -p "$STATE"
 # What the running system was built with, and what's saved now.
 applied='["system/secrets.nix","network/protonvpn.nix"]'
 [ -f "$STATE/off" ] || echo "$applied" >"$STATE/off"
+[ -f "$STATE/keyboard" ] || echo '{"layout":"us","variant":"altgr-intl","model":""}' >"$STATE/keyboard"
 [ -f "$STATE/channel" ] || echo stable >"$STATE/channel"
 
 modules() {
@@ -27,11 +28,11 @@ modules() {
 
 case "$*" in
 "show --json")
-    jq -n --argjson low "$(cat "$STATE/low")" --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" --arg channel "$(cat "$STATE/channel")" '
+    jq -n --argjson low "$(cat "$STATE/low")" --argjson off "$(cat "$STATE/off")" --argjson applied "$applied" --arg channel "$(cat "$STATE/channel")" --argjson keyboard "$(cat "$STATE/keyboard")" '
         { username: "ana", userDescription: "Ana", timeZone: "Europe/Lisbon", defaultLocale: "en_US.UTF-8", sshAuthorizedKeys: [] } as $user
         | { host: "box", saved: $user, applied: ($user + { lowMemory: false, disabledModules: $applied }), overridden: [],
-            lowMemory: $low, disabledModules: $off, channel: $channel,
-            pending: ((if $low then ["lowMemory"] else [] end) + (if ($off | unique) != ($applied | unique) then ["modules"] else [] end)
+            lowMemory: $low, keyboard: $keyboard, disabledModules: $off, channel: $channel,
+            pending: ((if $low then ["lowMemory"] else [] end) + (if $keyboard.variant != "altgr-intl" then ["keyboard"] else [] end) + (if ($off | unique) != ($applied | unique) then ["modules"] else [] end)
                 + (if $channel != "stable" then ["channel"] else [] end)) }'
     ;;
 "low-end on") echo true >"$STATE/low" ;;
@@ -40,6 +41,13 @@ case "$*" in
 "channel stable")
     echo "error: unable to download" >&2
     echo "succubi-settings: couldn't get the stable SuccubiOS from GitHub, so nothing was changed." >&2
+    exit 1
+    ;;
+"keyboard br  abnt2") echo '{"layout":"br","variant":"","model":"abnt2"}' >"$STATE/keyboard" ;;
+"keyboard fr  ")
+    echo "succubi-settings: hosts/box/variables.nix sets the keyboard some other way; change it there by hand." >&2
+    # And as it was before the test touched it, for the steps after.
+    rm "$STATE/keyboard"
     exit 1
     ;;
 "modules --json") modules ;;

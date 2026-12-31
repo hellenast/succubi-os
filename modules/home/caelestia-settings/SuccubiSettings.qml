@@ -30,6 +30,11 @@ Singleton {
     // Whether the machine is set up as a low-end PC, as saved. null
     // where the command can't say (a system from before it could).
     property var lowMemory: null
+    // The desktop's keyboard as saved, { layout, variant, model } in XKB's
+    // names, or null like lowMemory.
+    property var keyboard: null
+    // What sets it for this session (tests/settings-pages has its own).
+    property string hyprctl: "hyprctl"
     // Which SuccubiOS the updates bring, as saved: "stable", "unstable",
     // "other" (flake.nix names one of its own), "checkout" (built from a
     // folder here), or null where there's no channel.
@@ -80,6 +85,18 @@ Singleton {
             callback: callback
         });
         next();
+    }
+
+    // The keyboard, saved, and this session's from then on: the deploy
+    // is what keeps it past the next login.
+    function changeKeyboard(wanted: var, callback: var): void {
+        change(["keyboard", wanted.layout, wanted.variant, wanted.model], (ok, why) => {
+            if (ok) {
+                const quoted = s => JSON.stringify(s);
+                Quickshell.execDetached([root.hyprctl, "eval", `hl.config({ input = { kb_layout = ${quoted(wanted.layout)}, kb_variant = ${quoted(wanted.variant)}, kb_model = ${quoted(wanted.model)} } })`]);
+            }
+            callback(ok, why);
+        });
     }
 
     function next(): void {
@@ -141,7 +158,7 @@ Singleton {
                     root.host = data.host ?? "";
                     // Only what changed: a list set again, though the
                     // same, has its rows made again.
-                    for (const name of ["saved", "applied", "overridden", "pending", "lowMemory", "channel"]) {
+                    for (const name of ["saved", "applied", "overridden", "pending", "lowMemory", "keyboard", "channel"]) {
                         if (JSON.stringify(root[name]) !== JSON.stringify(data[name] ?? null))
                             root[name] = data[name] ?? null;
                     }

@@ -771,7 +771,7 @@ SSH keys    1) tester@laptop
 Username    tester
 
 1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key
-6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit" ]
+6) Low-end PC   7) Modules   8) Channel   9) Keyboard   d) Deploy   q) Quit" ]
     [ ! -e "$LOG/deploy" ]
 }
 
@@ -806,7 +806,7 @@ Username    tester
 }
 
 @test "menu: what isn't a choice is said, and asked again" {
-    menu x 9 q
+    menu x 0 q
     [ "$status" -eq 0 ]
     [ "$(grep -c '^Not one of the choices\.$' <<<"$output")" -eq 2 ]
     [ "$(grep -c '^1) Name' <<<"$output")" -eq 3 ]
@@ -1108,7 +1108,7 @@ Not deployed yet: 1 of them. Run \`deploy\` to apply." ]]
     [ "$status" -eq 0 ]
     [ "$(low_line)" = '  lowMemory = true;' ]
     [[ " $(left_out) " == *" gaming/steam.nix "* ]]
-    [[ $output == *"6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit"* ]]
+    [[ $output == *"6) Low-end PC   7) Modules   8) Channel   9) Keyboard   d) Deploy   q) Quit"* ]]
     [[ $output == *"  [x] gaming/steam"* ]]
     [[ $output == *"Low-end PC  on"* ]]
     # What's refused is said, and the menu goes on.
@@ -1116,4 +1116,94 @@ Not deployed yet: 1 of them. Run \`deploy\` to apply." ]]
     [ "$status" -eq 0 ]
     [[ $output == *"it's \`low-end on\` or \`low-end off\`."* ]]
     [[ $output == *"system/boot is always installed"* ]]
+}
+
+# --- The keyboard ---
+
+# The machine's three lines, as "layout|variant|model".
+keyboard_lines() { sed -nE 's/^[[:space:]]*keyboard(Layout|Variant|Model) = "(.*)";$/\2/p' "$variables" | paste -sd'|' -; }
+with_keyboard() { deployed '. + { lowMemory: false, keyboard: { layout: "us", variant: "", model: "" } }'; }
+
+@test "keyboard: saved in the machine's settings, committed, and waiting for a deploy until it's put back" {
+    with_machine
+    with_keyboard
+    config_repo
+    console=$(grep 'consoleKeyMap = ' "$variables")
+    run "$settings" keyboard br "" abnt2
+    [ "$status" -eq 0 ]
+    [ "$output" = "Saved for this machine (~/succubi-os/hosts/$host/variables.nix). Run \`deploy\` to apply it." ]
+    [ "$(keyboard_lines)" = 'br||abnt2' ]
+    # The disk's passphrase is typed with this one.
+    [ "$(grep 'consoleKeyMap = ' "$variables")" = "$console" ]
+    [ "$(subject)" = "Settings: keyboard br abnt2|SuccubiOS" ]
+    run "$settings" show --json
+    [ "$(jq -c '[.keyboard, .pending]' <<<"$output")" = '[{"layout":"br","variant":"","model":"abnt2"},["keyboard"]]' ]
+    run "$settings" show
+    [[ $output == *"Keyboard    br abnt2"* ]]
+    [[ $output == *"Not deployed yet: Keyboard. Run \`deploy\` to apply."* ]]
+    run "$settings" keyboard us
+    [ "$status" -eq 0 ]
+    [ "$(keyboard_lines)" = 'us||' ]
+    run "$settings" show --json
+    [ "$(jq -c .pending <<<"$output")" = '[]' ]
+    run "$settings" keyboard us
+    [ "$output" = "The keyboard is already that." ]
+}
+
+@test "keyboard: several layouts, each with its own variant or none" {
+    with_machine
+    run "$settings" keyboard us,br intl,
+    [ "$status" -eq 0 ]
+    [ "$(keyboard_lines)" = 'us,br|intl,|' ]
+    run "$settings" keyboard us,br ,nodeadkeys
+    [ "$status" -eq 0 ]
+    [ "$(keyboard_lines)" = 'us,br|,nodeadkeys|' ]
+}
+
+@test "keyboard: what XKB doesn't have is refused, and nothing is written" {
+    with_machine
+    cp "$variables" "$T/before"
+    refused() {
+        local why=$1
+        shift
+        run "$settings" keyboard "$@"
+        [ "$status" -eq 1 ]
+        [[ $output == *"$why"* ]]
+        cmp "$variables" "$T/before"
+    }
+    refused "'nope' isn't a keyboard layout" nope
+    refused "Close to it: " brazil
+    refused "'nope' isn't a variant of the layout us" us nope
+    # A variant, but another layout's.
+    refused "'intl' isn't a variant of the layout br" us,br ,intl
+    refused "'nope' isn't a keyboard model" us "" nope
+    refused "there are more variants than layouts" us intl,intl
+    refused "isn't a keyboard layout, or up to four" us,br,de,fr,it
+    refused "isn't a keyboard layout, or up to four" 'us"; x = "'
+    refused "it's \`keyboard LAYOUT [VARIANT [MODEL]]\`"
+}
+
+@test "keyboards: every layout, with its variants under it" {
+    run "$settings" keyboards
+    [ "$status" -eq 0 ]
+    [[ $output == *"
+br  Portuguese (Brazil)
+    "* ]]
+    grep -qE '^    intl  English \(US, intl' <<<"$output"
+}
+
+@test "keyboard: a system built before it said its keyboard has nothing to compare with" {
+    with_machine
+    as_example
+    run "$settings" keyboard br
+    [ "$status" -eq 0 ]
+    run "$settings" show --json
+    [ "$(jq -c .pending <<<"$output")" = '[]' ]
+}
+
+@test "menu: 9 sets the keyboard" {
+    with_machine
+    menu 9 br '' abnt2 q
+    [ "$status" -eq 0 ]
+    [ "$(keyboard_lines)" = 'br||abnt2' ]
 }

@@ -12,8 +12,8 @@ import qs.modules.nexus.common
 
 // The settings window's "This computer" page: who uses the machine (name,
 // time zone, language, the SSH keys let in), from ~/.succubi-os's user.json,
-// and whether it's set up as a low-end PC, from the machine's own
-// variables.nix there. Each field saves when it's left, through
+// and its keyboard and whether it's set up as a low-end PC, from the
+// machine's own variables.nix there. Each field saves when it's left, through
 // `succubi-settings` (the SuccubiSettings service), and what it refuses
 // shows under the field in its own words. Saving changes ~/.succubi-os
 // only: the row at the top says what's waiting for a deploy, and deploys
@@ -32,6 +32,7 @@ PageBase {
             defaultLocale: "Language",
             sshAuthorizedKeys: "SSH keys",
             lowMemory: "Low-end PC",
+            keyboard: "Keyboard",
             modules: "Modules",
             channel: "Channel"
         })
@@ -40,6 +41,30 @@ PageBase {
     property bool askDeploy
     readonly property bool lowEndKnown: SuccubiSettings.loaded && SuccubiSettings.lowMemory !== null
     readonly property bool lowEndWaiting: SuccubiSettings.pending.includes("lowMemory")
+
+    // The keyboards to pick from: the install window's
+    // (installer/wizard/installer/Setup.qml; tests/settings-pages.nix
+    // checks they're the same), and the machine's own in front when it's
+    // none of these.
+    readonly property list<var> keyboards: [
+        { name: "English (US)", layout: "us", variant: "", model: "" },
+        { name: "English (US, international with dead keys)", layout: "us", variant: "intl", model: "" },
+        { name: "English (UK)", layout: "gb", variant: "", model: "" },
+        { name: "Portuguese (Brazil, ABNT2)", layout: "br", variant: "", model: "abnt2" },
+        { name: "Portuguese (Portugal)", layout: "pt", variant: "", model: "" },
+        { name: "Spanish (Spain)", layout: "es", variant: "", model: "" },
+        { name: "Spanish (Latin America)", layout: "latam", variant: "", model: "" },
+        { name: "French", layout: "fr", variant: "", model: "" },
+        { name: "German", layout: "de", variant: "", model: "" },
+        { name: "Italian", layout: "it", variant: "", model: "" }
+    ]
+    readonly property bool keyboardKnown: SuccubiSettings.loaded && SuccubiSettings.keyboard !== null
+    readonly property string keyboardId: keyboardKnown ? root.idOf(SuccubiSettings.keyboard) : ""
+    readonly property string ownKeyboard: keyboardKnown && !keyboards.some(k => root.idOf(k) === keyboardId) ? [SuccubiSettings.keyboard.layout, SuccubiSettings.keyboard.variant, SuccubiSettings.keyboard.model].filter(s => s).join(" ") : ""
+
+    function idOf(k: var): string {
+        return `${k.layout}/${k.variant}/${k.model}`;
+    }
 
     // A key by the name after it ("maria@desktop"), or by its start.
     function keyName(key: string): string {
@@ -149,6 +174,76 @@ PageBase {
             label: "Language"
             hint: "Only English (United States) is supported at the moment"
             locked: true
+        }
+
+        // Keyboard
+        SectionHeader {
+            visible: root.keyboardKnown
+            text: "Keyboard"
+        }
+
+        SelectRow {
+            id: keyboardRow
+
+            property string problem
+
+            function saved(): MenuItem {
+                return menuItems.find(item => item.value === root.keyboardId) ?? null;
+            }
+
+            visible: root.keyboardKnown
+            first: true
+            last: true
+            label: "Keyboard layout"
+            subtext: SuccubiSettings.pending.includes("keyboard") ? "In use now; deploy to keep it" : "For the desktop"
+            enabled: !SuccubiSettings.busy && !SuccubiUpdates.deploying
+            opacity: enabled ? 1 : 0.5
+            menuItems: root.ownKeyboard ? [ownItem, ...keyboardItems.instances] : keyboardItems.instances
+            active: saved()
+            onSelected: item => {
+                const wanted = root.keyboards.find(k => root.idOf(k) === item.value);
+                if (!wanted || item.value === root.keyboardId)
+                    return;
+                SuccubiSettings.changeKeyboard(wanted, (ok, why) => {
+                    keyboardRow.problem = why;
+                    // A pick leaves the menu on what was clicked: back to
+                    // following what's saved.
+                    keyboardRow.active = Qt.binding(() => keyboardRow.saved());
+                });
+            }
+
+            MenuItem {
+                id: ownItem
+
+                text: root.ownKeyboard
+                icon: "keyboard"
+                value: root.keyboardId
+            }
+
+            Variants {
+                id: keyboardItems
+
+                model: root.keyboards
+
+                MenuItem {
+                    required property var modelData
+
+                    text: modelData.name
+                    icon: "keyboard"
+                    value: root.idOf(modelData)
+                }
+            }
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.topMargin: Tokens.spacing.small
+            Layout.leftMargin: Tokens.padding.small
+            visible: root.keyboardKnown
+            wrapMode: Text.WordWrap
+            text: keyboardRow.problem || "Any other layout, or several to switch between: succubi-settings keyboard, in a terminal. The disk's passphrase, at boot, is still typed with the layout chosen when installing."
+            color: keyboardRow.problem ? Colours.palette.error : Colours.palette.outline
+            font: Tokens.font.label.small
         }
 
         // Performance
@@ -319,7 +414,7 @@ PageBase {
             Layout.leftMargin: Tokens.padding.small
             visible: SuccubiSettings.loaded
             wrapMode: Text.WordWrap
-            text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/user.json (the low-end setting in its variables.nix). Nothing changes until it's deployed.`
+            text: `Saved for this computer only, in the repo's hosts/${SuccubiSettings.host}/user.json (the keyboard and the low-end setting in its variables.nix). Nothing changes until it's deployed.`
             color: Colours.palette.outline
             font: Tokens.font.label.small
         }

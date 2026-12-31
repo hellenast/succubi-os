@@ -87,6 +87,17 @@ ShellRoot {
         return shell.find(updates, item => item.label === "Update from");
     }
 
+    // This computer's keyboard, the same way.
+    function keyboardMenu(): var {
+        return shell.find(computer, item => item.menuItems !== undefined && item.stateLayer !== undefined);
+    }
+    function pickKeyboard(name: string): void {
+        const menu = shell.keyboardMenu().menu;
+        const item = Array.from(menu.items).find(item => item.text === name);
+        menu.active = item;
+        menu.itemSelected(item);
+    }
+
     function moduleRows(): int {
         let count = 0;
         shell.find(modules, item => {
@@ -100,6 +111,31 @@ ShellRoot {
     // Each step: what it waits for, in words, the wait itself, and what
     // it does once that's so.
     readonly property list<var> steps: [
+        {
+            // A keyboard that's none of the common ones comes first.
+            wait: "This computer to show its keyboard",
+            until: () => shell.keyboardMenu()?.active?.text === "us altgr-intl",
+            then: () => {
+                shell.expect("the keyboards", shell.keyboardMenu().menu.items.length, 11);
+                SuccubiSettings.hyprctl = Quickshell.env("HYPRCTL_STUB");
+                shell.pickKeyboard("Portuguese (Brazil, ABNT2)");
+            }
+        },
+        {
+            wait: "the keyboard to be saved, and in use until a deploy",
+            until: () => shell.says(computer, "In use now; deploy to keep it") && shell.says(computer, "Not on this computer yet: Keyboard"),
+            then: () => {
+                shell.expect("the keyboard", shell.keyboardMenu().active.text, "Portuguese (Brazil, ABNT2)");
+                shell.expect("the keyboards, its own old one gone", shell.keyboardMenu().menu.items.length, 10);
+                shell.pickKeyboard("French");
+            }
+        },
+        {
+            // Refused: why, and the menu back on what's saved.
+            wait: "the refusal to show under the keyboard",
+            until: () => shell.says(computer, "sets the keyboard some other way") && shell.keyboardMenu().active?.text === "us altgr-intl",
+            then: () => shell.expect("nothing waiting", shell.says(computer, "Not on this computer yet: Keyboard"), false)
+        },
         {
             // Every module the command lists, as it has them.
             wait: "the Modules page to list the five modules",

@@ -1,4 +1,4 @@
-{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, modulesLeftOut, commitSettings, osCheckout, ... }:
+{ config, pkgs, inputs, configRoot, hostname, username, userDescription, timeZone, defaultLocale, sshAuthorizedKeys, lowMemory, keyboardLayout, keyboardVariant, keyboardModel, modulesLeftOut, commitSettings, osCheckout, ... }:
 
 # Who uses the machine (user.json: name, time zone, language, the SSH keys
 # let in), whether it's a low-end one and which modules it leaves out,
@@ -8,6 +8,7 @@
 #   succubi-settings show            what's saved, and what isn't deployed yet
 #   succubi-settings timezone Europe/Lisbon
 #   succubi-settings low-end on
+#   succubi-settings keyboard us intl
 #   succubi-settings module off gaming/steam
 #   succubi-settings channel unstable
 #
@@ -16,8 +17,8 @@
 # rules are in one place. Who uses the machine is saved into its own
 # hosts/<name>/user.json, which replaces the shared user.json's values on
 # this machine only (flake.nix); `--all` saves into the shared one instead.
-# The low-end setting and the modules are the machine's own lowMemory and
-# disabledModules, in its hosts/<name>/variables.nix, written the way the
+# The low-end setting, the keyboard and the modules are the machine's own
+# lowMemory, keyboardLayout (Variant, Model) and disabledModules, in its hosts/<name>/variables.nix, written the way the
 # installer writes them: the command reads the installer's rules for it
 # (fresh-install.sh, from the copy of the OS this system was built from).
 # The channel, which version of SuccubiOS the updates bring (the Updates
@@ -52,6 +53,7 @@ let
 
   applied = pkgs.writeText "succubios-user.json" (builtins.toJSON {
     inherit username userDescription timeZone defaultLocale sshAuthorizedKeys lowMemory channel;
+    keyboard = { layout = keyboardLayout; variant = keyboardVariant; model = keyboardModel; };
     # The modules this system is built without (flake.nix's machineParts).
     disabledModules = modulesLeftOut;
     overridden = builtins.filter (key: hostVariables ? ${key}) keys;
@@ -85,6 +87,8 @@ let
       # it can be built for (one file each: pt_BR, en_US, ...).
       zones_file="${pkgs.tzdata}/share/zoneinfo/tzdata.zi"
       locales_dir="${pkgs.glibc}/share/i18n/locales"
+      # Every keyboard layout, variant and model there is.
+      xkb_file="${pkgs.xkeyboard_config}/share/X11/xkb/rules/base.lst"
 
       die() {
         echo "succubi-settings: $*" >&2
@@ -107,6 +111,10 @@ let
         low-end on|off        a low-end PC's settings: no animations, blur,
                               shadows or transparency, and memory settings
                               that keep a computer with little RAM responsive
+        keyboard LAYOUT [VARIANT [MODEL]]
+                              the desktop's keyboard, as in: us intl, or
+                              br "" abnt2 (us,br has both to switch between)
+        keyboards             every layout, and each one's variants
         modules [--json]      the modules this machine can leave out, and
                               which of them it has
         module on|off NAME    install a module, or leave it out (as in
@@ -115,7 +123,7 @@ let
                               unstable (the next version, as it's made)
 
       Saved for this machine only (the repo's hosts/<name>/user.json, and
-      hosts/<name>/variables.nix for the low-end setting and the modules);
+      hosts/<name>/variables.nix for the low-end setting, keyboard and modules);
       with --all, who uses it is saved for every machine that has no value
       of its own (its user.json). The channel is the repo's, the same for
       every machine in it (its flake.nix). Nothing changes until the next
@@ -326,19 +334,22 @@ let
       # it's a low-end one, and the modules it leaves out. null where
       # they can't be asked (has_installer).
       machine() {
-        local low disabled
+        local low disabled keyboard
         if ! has_installer; then
           echo null
           return 0
         fi
         # A variables.nix that doesn't evaluate: who uses the machine can
         # still be shown and changed.
-        if ! low=$(installer settings_low_end 2>/dev/null) || ! disabled=$(installer settings_disabled 2>/dev/null); then
+        if ! low=$(installer settings_low_end 2>/dev/null) || ! disabled=$(installer settings_disabled 2>/dev/null) \
+          || ! keyboard=$(installer settings_keyboard 2>/dev/null); then
           echo null
           return 0
         fi
-        jq -n --argjson low "$low" --arg disabled "$disabled" \
-          '{ lowMemory: $low, disabledModules: ($disabled | split("\n") | map(select(. != ""))) }'
+        jq -n --argjson low "$low" --arg disabled "$disabled" --arg keyboard "$keyboard" \
+          '($keyboard | split("\n")) as $names
+          | { lowMemory: $low, keyboard: { layout: $names[0], variant: ($names[1] // ""), model: ($names[2] // "") },
+              disabledModules: ($disabled | split("\n") | map(select(. != ""))) }'
       }
 
       # Everything `show` says, as JSON: what the settings window reads.
@@ -354,6 +365,7 @@ let
               applied: (if $applied == null then null else $applied | del(.overridden) end),
               overridden: $overridden,
               lowMemory: (if $machine == null then null else $machine.lowMemory end),
+              keyboard: (if $machine == null then null else $machine.keyboard end),
               disabledModules: (if $machine == null then null else $machine.disabledModules end),
               channel: (if $channel == "" then null else $channel end),
               pending: (if $applied == null then [] else
@@ -361,6 +373,8 @@ let
                   | select(. as $key | ($overridden | index($key) | not) and $saved[$key] != $applied[$key]) ]
                 + (if $machine != null and ($applied | has("lowMemory")) and $machine.lowMemory != $applied.lowMemory
                    then [ "lowMemory" ] else [] end)
+                + (if $machine != null and ($applied | has("keyboard")) and $machine.keyboard != $applied.keyboard
+                   then [ "keyboard" ] else [] end)
                 + (if $machine != null and ($applied | has("disabledModules"))
                       and ($machine.disabledModules | unique) != ($applied.disabledModules | unique)
                    then [ "modules" ] else [] end)
@@ -456,6 +470,55 @@ let
         saved_to_variables
       }
 
+      # --- The keyboard ---
+
+      # xkb SECTION: base.lst's lines of one kind (model, layout, variant),
+      # as "NAME DESCRIPTION"; a variant's description starts "LAYOUT: ".
+      xkb() { awk -v section="$1" '$1 == "!" { on = ($2 == section); next } on && NF { print }' "$xkb_file"; }
+
+      keyboards() {
+        { xkb layout; echo; xkb variant; } | awk '
+          NF == 0 { variants = 1; next }
+          { name = $1; $1 = ""; sub(/^ +/, "") }
+          !variants { order[++count] = name; says[name] = $0; next }
+          { layout = $1; sub(/:$/, "", layout); sub(/^[^:]*: */, ""); under[layout] = under[layout] "    " name "  " $0 "\n" }
+          END { for (i = 1; i <= count; i++) printf "%s  %s\n%s", order[i], says[order[i]], under[order[i]] }'
+      }
+
+      # Several layouts to switch between are one value with commas, and
+      # so are their variants, in the same order ("us,br" with "intl,").
+      set_keyboard() {
+        local layout=$1 variant=$2 model=$3 i now
+        local -a layouts variants
+        if ! [[ $layout =~ ^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+){0,3}$ ]]; then
+          die "'$layout' isn't a keyboard layout, or up to four with commas between them (\`succubi-settings keyboards\` lists them)."
+        fi
+        IFS=, read -ra layouts <<<"$layout"
+        IFS=, read -ra variants <<<"$variant"
+        if [ "''${#variants[@]}" -gt "''${#layouts[@]}" ]; then die "there are more variants than layouts."; fi
+        for i in "''${!layouts[@]}"; do
+          if ! xkb layout | awk -v name="''${layouts[i]}" '$1 == name { found = 1 } END { exit !found }'; then
+            suggest "$(xkb layout | awk '{ name = $1; $1 = ""; print name " (" substr($0, 2) ")" }')" "''${layouts[i]}"
+            die "'""''${layouts[i]}' isn't a keyboard layout (\`succubi-settings keyboards\` lists them)."
+          fi
+          if [ -n "''${variants[i]-}" ] \
+            && ! xkb variant | awk -v name="''${variants[i]}" -v layout="''${layouts[i]}:" '$1 == name && $2 == layout { found = 1 } END { exit !found }'; then
+            die "'""''${variants[i]}' isn't a variant of the layout ''${layouts[i]} (\`succubi-settings keyboards\` lists them)."
+          fi
+        done
+        if [ -n "$model" ] && ! xkb model | awk -v name="$model" '$1 == name { found = 1 } END { exit !found }'; then
+          die "'$model' isn't a keyboard model."
+        fi
+        now=$(installer settings_keyboard)
+        if [ "$now" = "$(printf '%s\n' "$layout" "$variant" "$model")" ]; then
+          echo "The keyboard is already that."
+          return 0
+        fi
+        installer settings_keyboard "$layout" "$variant" "$model"
+        commit "keyboard $layout''${variant:+ $variant}''${model:+ $model}" "$repo/hosts/$host/variables.nix"
+        saved_to_variables
+      }
+
       # Every module that can be left out, as JSON: the installer's list
       # (key, group, description, needs, own, on, locked), each with
       # whether the running system has it (`deployed`; null on a system
@@ -524,7 +587,7 @@ let
       show() {
         state | jq -r '
           { userDescription: "Name", timeZone: "Time zone", defaultLocale: "Language", sshAuthorizedKeys: "SSH keys",
-            lowMemory: "Low-end PC", modules: "Modules", channel: "Channel" } as $labels
+            lowMemory: "Low-end PC", keyboard: "Keyboard", modules: "Modules", channel: "Channel" } as $labels
           | . as $state
           # A setting this machine sets itself shows what it uses.
           | def value($key): if $state.overridden | index($key) then $state.applied[$key] else $state.saved[$key] end;
@@ -537,6 +600,8 @@ let
           "SSH keys    \(value("sshAuthorizedKeys") | if length == 0 then "none (no SSH server)" else to_entries | map("\(.key + 1)) \(.value | keyname)") | join(", ") end)\(note("sshAuthorizedKeys"))",
           "Username    \($state.saved.username)",
           (if $state.lowMemory == null then empty else "Low-end PC  \(if $state.lowMemory then "on" else "off" end)" end),
+          (if $state.keyboard == null then empty else
+            "Keyboard    \([$state.keyboard | .layout, .variant, .model | select(. != "")] | join(" "))" end),
           (if $state.disabledModules == null then empty else
             "Modules     \($state.disabledModules | if length == 0 then "none left out" else "\(length) left out (`succubi-settings modules` lists them)" end)" end),
           (if $state.channel == null then empty else
@@ -549,13 +614,13 @@ let
       try() { ("$@") || true; }
 
       menu() {
-        local choice value
+        local choice value variant model
         while true; do
           echo
           show
           echo
           echo "1) Name   2) Time zone   3) Language   4) Add an SSH key   5) Remove an SSH key"
-          echo "6) Low-end PC   7) Modules   8) Channel   d) Deploy   q) Quit"
+          echo "6) Low-end PC   7) Modules   8) Channel   9) Keyboard   d) Deploy   q) Quit"
           read -rp "> " choice || break
           case $choice in
             1) if read -rp "Name: " value; then try set_name "$value"; fi ;;
@@ -571,6 +636,12 @@ let
               fi
               ;;
             8) if read -rp "Channel (stable or unstable): " value; then try set_channel "$value"; fi ;;
+            9)
+              if read -rp "Layout (as in us or br): " value && read -rp "Variant (as in intl; Enter for none): " variant \
+                && read -rp "Model (as in abnt2; Enter for none): " model; then
+                try set_keyboard "$value" "$variant" "$model"
+              fi
+              ;;
             d)
               deploy
               break
@@ -625,6 +696,11 @@ let
           if [ $# -ne 2 ]; then die "it's \`low-end on\` or \`low-end off\`."; fi
           set_low_end "$2"
           ;;
+        keyboard)
+          if [ $# -lt 2 ] || [ $# -gt 4 ]; then die "it's \`keyboard LAYOUT [VARIANT [MODEL]]\`."; fi
+          set_keyboard "$2" "''${3-}" "''${4-}"
+          ;;
+        keyboards) keyboards ;;
         modules)
           if [ "''${2-}" = --json ]; then modules_state; else show_modules; fi
           ;;

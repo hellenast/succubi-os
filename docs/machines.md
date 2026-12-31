@@ -19,7 +19,7 @@ Every setting reaches every module as a plain argument (`specialArgs`), like `is
 
 ## Changing who uses a machine
 
-`fresh-install.sh` asks who the machine is for when installing it ([installing.md](installing.md#in-a-terminal-fresh-install)). Afterwards, `succubi-settings` (`modules/system/settings.nix`) changes the name, time zone, language and SSH keys without opening a file (and the machine's modules and low-end setting: [below](#changing-the-modules-and-the-low-end-setting)):
+`fresh-install.sh` asks who the machine is for when installing it ([installing.md](installing.md#in-a-terminal-fresh-install)). Afterwards, `succubi-settings` (`modules/system/settings.nix`) changes the name, time zone, language and SSH keys without opening a file (and the machine's modules and low-end setting: [below](#changing-the-modules-the-keyboard-and-the-low-end-setting)):
 
 ```sh
 succubi-settings                              # a menu
@@ -40,18 +40,21 @@ The shell's settings window has the same on its **This computer** page (under Sy
 - A setting the machine's `variables.nix` sets itself is changed there.
 - To go back to the shared values, delete the machine's `user.json`.
 
-## Changing the modules, and the low-end setting
+## Changing the modules, the keyboard and the low-end setting
 
-The same command switches a machine's modules and its low-end setting after it's installed, and the settings window has both: a **Low-end PC** switch on the This computer page, and a **Modules** page after it with a switch for every module the machine can leave out, by group, the config repo's own among them.
+The same command switches a machine's modules, its keyboard and its low-end setting after it's installed, and the settings window has them too: a **Keyboard layout** list and a **Low-end PC** switch on the This computer page, and a **Modules** page after it with a switch for every module the machine can leave out, by group, the config repo's own among them.
 
 ```sh
 succubi-settings modules                      # every module that can be left out: [x] installed, [ ] left out
 succubi-settings module off gaming/steam      # leave one out; what needs it goes with it
 succubi-settings module on gaming/vr          # install one; what it needs comes with it
 succubi-settings low-end on                   # or off
+succubi-settings keyboard us intl             # layout, variant and model (br "" abnt2); `succubi-settings keyboards` lists them
+succubi-settings keyboard us,br intl,         # two layouts, to switch between from the bar
 ```
 
-- These two are the machine's own `disabledModules` and `lowMemory`, in `~/.succubi-os/hosts/<this machine>/variables.nix`, written as the installer writes them: an entry that goes takes the comment above it, and one that's added goes at the end of the list. That file is committed too, unless `commitSettings` is off.
+- These are the machine's own `disabledModules`, `lowMemory` and `keyboardLayout`, `keyboardVariant` and `keyboardModel`, in `~/.succubi-os/hosts/<this machine>/variables.nix`, written as the installer writes them: an entry that goes takes the comment above it, and one that's added goes at the end of the list. That file is committed too, unless `commitSettings` is off.
+- The keyboard is the desktop's. The page lists the install window's keyboards, and one picked there is in use right away; the next `deploy` keeps it. The command takes any that XKB has, and is used from the next `deploy`. `consoleKeyMap` stays as it is, since the disk's passphrase is typed with it at boot: change it by hand.
 - The modules and their rules are the installer's (which there are, which are always installed, which needs which: `fresh-install.sh`), read from the copy of the OS the running system was built from (`/etc/succubios/os`). So the command and the page list what this system knows: a module that came with a newer SuccubiOS shows after the deploy that brings it.
 - A module that's always installed isn't listed, and can't be left out. The secrets, and what needs them, can't be switched on without the machine's age key in `/var/lib/sops-nix/key.txt` ([secrets.md](secrets.md)): the system couldn't read them.
 - Nothing is installed or removed until the next `deploy`. The Modules page has a Deploy row at its top that says which modules are waiting for one. The Low-end PC switch asks for it right under itself as soon as it's flipped ("Deploy now to apply it?", with Later and Deploy), since its change is to the whole desktop; some of it (memory settings, `/tmp`) takes a restart after the deploy.

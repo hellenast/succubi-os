@@ -16,7 +16,7 @@ The OS itself isn't there: `flake.nix` names this repo as an input, and `flake.l
 
 ## Changing the machine
 
-Most changes need no file opened: the settings window's **This computer** page changes who uses the machine ([machines.md](machines.md#changing-who-uses-a-machine)) and whether it's set up as a low-end PC, its **Modules** page installs a module or leaves one out ([machines.md](machines.md#changing-the-modules-and-the-low-end-setting)), and the bar's Deploy button updates it ([deploying.md](deploying.md)).
+Most changes need no file opened: the settings window's **This computer** page changes who uses the machine ([machines.md](machines.md#changing-who-uses-a-machine)) and whether it's set up as a low-end PC, its **Modules** page installs a module or leaves one out ([machines.md](machines.md#changing-the-modules-the-keyboard-and-the-low-end-setting)), and the bar's Deploy button updates it ([deploying.md](deploying.md)).
 
 For the rest, edit `hosts/<name>/variables.nix` and run `deploy`:
 

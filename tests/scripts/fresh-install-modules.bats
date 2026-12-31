@@ -576,3 +576,29 @@ gaming/vr.nix' ]
     [ "$status" -eq 0 ]
     [ "$(grep -A1 -E '^  isLaptop = ' "$T/config/hosts/example/variables.nix" | tail -n 1)" = '  lowMemory = true;' ]
 }
+
+@test "settings_keyboard: what the machine says, and all three set, on a file without the lines too" {
+    lines() { sed -nE 's/^[[:space:]]*keyboard(Layout|Variant|Model) = "(.*)";$/\1=\2/p' "$T/config/hosts/example/variables.nix" | sort | paste -sd' ' -; }
+    settings example 'settings_keyboard br "" abnt2'
+    [ "$status" -eq 0 ]
+    [ "$(lines)" = 'Layout=br Model=abnt2 Variant=' ]
+    settings example settings_keyboard
+    [ "$output" = 'br
+
+abnt2' ]
+    sed -i '/^  keyboard/d' "$T/config/hosts/example/variables.nix"
+    settings example 'settings_keyboard us,br intl, ""'
+    [ "$status" -eq 0 ]
+    [ "$(lines)" = 'Layout=us,br Model= Variant=intl,' ]
+}
+
+@test "settings_keyboard: a line it can't write leaves the file as it was" {
+    file=$T/config/hosts/example/variables.nix
+    # Twice: not one line to change.
+    sed -i 's/^  keyboardModel = .*/&\n&/' "$file"
+    cp "$file" "$T/before"
+    settings example 'settings_keyboard br "" abnt2'
+    [ "$status" -eq 1 ]
+    [[ $output == *"keyboardModel"*"set it there by hand."* ]]
+    cmp "$file" "$T/before"
+}
