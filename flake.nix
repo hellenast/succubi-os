@@ -792,6 +792,17 @@
           "git's helper for GitHub, without the user's secrets, is: ${helper}";
         nixpkgs.legacyPackages.${system}.runCommand "dev-without-secrets" { } "touch $out";
 
+      # Sober may reach Discord's socket, both where the Flatpak and any
+      # other Discord app have it, and still PipeWire's: without the first
+      # two, switching on its Discord option stops it at a "Permission
+      # Update Required" window (modules/gaming/roblox.nix). Evaluating
+      # this is the test.
+      sober-permissions = let
+        granted = inputs.self.nixosConfigurations.example-everything.config.services.flatpak.overrides.settings."org.vinegarhq.Sober".Context.filesystems;
+        missing = lib.subtractLists granted [ "xdg-run/app/com.discordapp.Discord:create" "xdg-run/discord-ipc-0" "xdg-run/pipewire-0" ];
+      in assert lib.assertMsg (missing == [ ]) "Sober isn't given: ${toString missing}";
+        nixpkgs.legacyPackages.${system}.runCommand "sober-permissions" { } "touch $out";
+
       # The version and the branch a new machine follows go together: a
       # stable version (0.0.2) follows the repo's own branch, main, and an
       # unstable one (0.0.2-unstable) dev. Releasing a version changes

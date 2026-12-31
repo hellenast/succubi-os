@@ -47,7 +47,17 @@ in
         # then pipewire-pulse. Over that path the voice-chat microphone chops
         # and cuts out for other players (Sober issue #1703 is the same
         # symptom and fix).
-        filesystems = [ "xdg-run/pipewire-0" ];
+        #
+        # The other two are Discord's socket, where its Flatpak has it and
+        # where any other (Vesktop) does, for the game being played to show
+        # on Discord. That's off in Sober's settings to start with; switched
+        # on without these, Sober stops at a "Permission Update Required"
+        # window that asks for exactly them.
+        filesystems = [
+          "xdg-run/pipewire-0"
+          "xdg-run/app/com.discordapp.Discord:create"
+          "xdg-run/discord-ipc-0"
+        ];
       };
       Environment = {
         # Use the PipeWire backend, falling back to ALSA if it ever fails to
