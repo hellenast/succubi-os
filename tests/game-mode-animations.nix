@@ -5,7 +5,9 @@
 # when it's off again, with the animation scale of the settings untouched
 # (home/caelestia.nix: stillPlugin, and caelestia-game-mode/StillAnims.qml).
 # Before, only the animations that took the default length of three shared
-# components stopped; one given a length of its own kept moving.
+# components stopped; one given a length of its own kept moving. And the
+# bar's popouts, a tray icon's menu among them, kept moving once one had
+# been turned into a window: their length was a copy, made then.
 #
 #   nix build .#checks.x86_64-linux.game-mode-animations -L
 #

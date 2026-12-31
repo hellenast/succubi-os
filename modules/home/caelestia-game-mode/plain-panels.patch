@@ -1,0 +1,177 @@
+diff --git a/plugin/src/Caelestia/Blobs/blobgroup.cpp b/plugin/src/Caelestia/Blobs/blobgroup.cpp
+index 610b06f..66e4c1d 100644
+--- a/plugin/src/Caelestia/Blobs/blobgroup.cpp
++++ b/plugin/src/Caelestia/Blobs/blobgroup.cpp
+@@ -1,5 +1,7 @@
+ #include "blobgroup.hpp"
+ 
++#include <algorithm>
++
+ #include "blobinvertedrect.hpp"
+ #include "blobshape.hpp"
+ 
+@@ -126,6 +128,18 @@ void BlobGroup::markShapeDirty(BlobShape* source) {
+     }
+ }
+ 
++bool BlobGroup::plain() const {
++    if (m_smoothing > 0 || (m_invertedRect && static_cast<const BlobShape*>(m_invertedRect)->radius() > 0))
++        return false;
++    return std::ranges::all_of(m_shapes, [](const BlobShape* shape) {
++        float radii[4];
++        shape->cornerRadii(radii);
++        return shape->rawDeformMatrix().isIdentity() && std::ranges::all_of(radii, [](float r) {
++            return r <= 0;
++        });
++    });
++}
++
+ void BlobGroup::ensurePhysicsUpdated() {
+     if (m_physicsUpdated)
+         return;
+diff --git a/plugin/src/Caelestia/Blobs/blobgroup.hpp b/plugin/src/Caelestia/Blobs/blobgroup.hpp
+index 7e51b6a..17b0efe 100644
+--- a/plugin/src/Caelestia/Blobs/blobgroup.hpp
++++ b/plugin/src/Caelestia/Blobs/blobgroup.hpp
+@@ -43,6 +43,11 @@ public:
+     void markShapeDirty(BlobShape* source);
+     void ensurePhysicsUpdated();
+ 
++    // Whether every shape is a plain rectangle: no blending, no rounded
++    // corner and nothing out of shape. They're drawn as such then, without
++    // the shader that works out each pixel's distance to all of them.
++    [[nodiscard]] bool plain() const;
++
+ signals:
+     void smoothingChanged();
+     void colorChanged();
+diff --git a/plugin/src/Caelestia/Blobs/blobinvertedrect.cpp b/plugin/src/Caelestia/Blobs/blobinvertedrect.cpp
+index 987d495..761dd3c 100644
+--- a/plugin/src/Caelestia/Blobs/blobinvertedrect.cpp
++++ b/plugin/src/Caelestia/Blobs/blobinvertedrect.cpp
+@@ -56,6 +56,9 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
+         return nullptr;
+     }
+ 
++    if (updatePlainNode(oldNode))
++        return oldNode;
++
+     const auto pad = static_cast<float>(m_group->smoothing());
+ 
+     // Compute inner hole boundary in local coords
+@@ -140,6 +143,18 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
+     return node;
+ }
+ 
++QList<QRectF> BlobInvertedRect::plainRects() const {
++    const qreal innerHeight = height() - m_borderTop - m_borderBottom;
++    if (width() - m_borderLeft - m_borderRight <= 0 || innerHeight <= 0)
++        return { QRectF(0, 0, width(), height()) };
++    return {
++        QRectF(0, 0, width(), m_borderTop),
++        QRectF(0, height() - m_borderBottom, width(), m_borderBottom),
++        QRectF(0, m_borderTop, m_borderLeft, innerHeight),
++        QRectF(width() - m_borderRight, m_borderTop, m_borderRight, innerHeight),
++    };
++}
++
+ BlobInvertedRect::~BlobInvertedRect() {
+     if (m_group)
+         m_group->clearInvertedRect(this);
+diff --git a/plugin/src/Caelestia/Blobs/blobinvertedrect.hpp b/plugin/src/Caelestia/Blobs/blobinvertedrect.hpp
+index 61b6cba..40f361b 100644
+--- a/plugin/src/Caelestia/Blobs/blobinvertedrect.hpp
++++ b/plugin/src/Caelestia/Blobs/blobinvertedrect.hpp
+@@ -38,6 +38,7 @@ signals:
+ 
+ protected:
+     [[nodiscard]] bool isInvertedRect() const override;
++    [[nodiscard]] QList<QRectF> plainRects() const override;
+ 
+     QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
+ 
+diff --git a/plugin/src/Caelestia/Blobs/blobshape.cpp b/plugin/src/Caelestia/Blobs/blobshape.cpp
+index 68d3d1b..0c79094 100644
+--- a/plugin/src/Caelestia/Blobs/blobshape.cpp
++++ b/plugin/src/Caelestia/Blobs/blobshape.cpp
+@@ -1,7 +1,9 @@
+ #include "blobshape.hpp"
+ 
+ #include <qsggeometry.h>
++#include <qquickwindow.h>
+ #include <qsgnode.h>
++#include <qsgrectanglenode.h>
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -433,6 +435,35 @@ void BlobShape::applyCornerFill(float smoothFactor, const QVector<BlobShape*>& r
+     }
+ }
+ 
++QList<QRectF> BlobShape::plainRects() const {
++    return { QRectF(0, 0, width(), height()) };
++}
++
++bool BlobShape::updatePlainNode(QSGNode*& node) {
++    const bool plain = m_group->plain();
++    if (node && plain != m_plainNode) {
++        delete node;
++        node = nullptr;
++    }
++    m_plainNode = plain;
++    if (!plain)
++        return false;
++
++    const auto rects = plainRects();
++    if (!node)
++        node = new QSGNode;
++    while (node->childCount() < rects.size())
++        node->appendChildNode(window()->createRectangleNode());
++
++    auto* child = node->firstChild();
++    for (qsizetype i = 0; child; ++i, child = child->nextSibling()) {
++        auto* const rect = static_cast<QSGRectangleNode*>(child);
++        rect->setRect(i < rects.size() && rects[i].isValid() ? rects[i] : QRectF());
++        rect->setColor(m_group->color());
++    }
++    return true;
++}
++
+ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) {
+     Q_UNUSED(data);
+ 
+@@ -441,6 +472,9 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data)
+         return nullptr;
+     }
+ 
++    if (updatePlainNode(oldNode))
++        return oldNode;
++
+     auto* node = static_cast<QSGGeometryNode*>(oldNode);
+     if (!node) {
+         node = new QSGGeometryNode;
+diff --git a/plugin/src/Caelestia/Blobs/blobshape.hpp b/plugin/src/Caelestia/Blobs/blobshape.hpp
+index 7b443a1..fea3d3f 100644
+--- a/plugin/src/Caelestia/Blobs/blobshape.hpp
++++ b/plugin/src/Caelestia/Blobs/blobshape.hpp
+@@ -48,6 +48,12 @@ protected:
+     [[nodiscard]] virtual bool isExcluded(const BlobShape* other) const;
+     [[nodiscard]] virtual bool isCornerExcluded(const BlobShape* other) const;
+ 
++    // What to draw when the group is plain(), in the item's own coordinates.
++    [[nodiscard]] virtual QList<QRectF> plainRects() const;
++    // The node to go on with: the plain one, already up to date, when the
++    // group is plain (true), or the shader's, null when it has to be made.
++    bool updatePlainNode(QSGNode*& node);
++
+     virtual void cornerRadii(float out[4]) const;
+     virtual void updatePhysics();
+ 
+@@ -82,6 +88,7 @@ protected:
+     QRectF m_localPaddedRect;
+     QVector<BlobRectData> m_cachedRects;
+     int m_cachedMyIndex = -2;
++    bool m_plainNode = false;
+     float m_pendingDx = 0;
+     float m_pendingDy = 0;
+     bool m_cachedHasInverted = false;

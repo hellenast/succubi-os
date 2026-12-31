@@ -164,7 +164,15 @@ let
   # - playback: mpv. The play button on a recording in the utilities
   #   panel. xdg-open here: whatever plays videos on this machine, VLC
   #   with home/apps/media.nix.
+  #
+  # And it draws the frame around the screen and the panels that hang from
+  # it, as one shape that blends into itself: a shader that works out, for
+  # every pixel of them, how far it is from each. Square, they're plain
+  # rectangles, and plain-panels.patch draws them as that
+  # (tests/game-mode-performance.nix measures the two).
   stillPlugin = plugin: plugin.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./caelestia-game-mode/plain-panels.patch ];
+
     postPatch = (old.postPatch or "") + ''
       substituteInPlace plugin/src/Caelestia/Config/generalconfig.hpp \
         --replace-fail 'CONFIG_PROPERTY(QStringList, terminal, { u"foot"_s })' 'CONFIG_PROPERTY(QStringList, terminal, { u"kitty"_s })' \
@@ -427,6 +435,28 @@ in
         buildInputs = map (input: if input == old.passthru.plugin then stillPlugin input else input) old.buildInputs;
         passthru = old.passthru // { plugin = stillPlugin old.passthru.plugin; };
 
+        # What the shell's own files do less of in game mode, and so always
+        # with lowMemory:
+        #
+        # - The bar's popouts, a tray icon's menu among them, open at once.
+        #   Their length was a copy, made as a popout was last turned into a
+        #   window, which game mode didn't reach.
+        # - The panels are square like the frame they hang from, and so are
+        #   the messages in the corner. No shadows: the panels' was a
+        #   picture of the whole screen, blurred and drawn again at every
+        #   change of anything in the bar.
+        # - What moved with a fixed length, or without end, stands still:
+        #   the cover art, the waves of the sliders, the shapes behind the
+        #   player, the network graph, spinners, the keyboard layout's
+        #   popout, the logo in the settings. The bars around the cover art
+        #   don't follow the music.
+        # - Lists end at their edge instead of fading out, and the
+        #   wallpaper is drawn as it is: both went through pictures of
+        #   their own.
+        # - The lock screen's background is one colour, not the screen
+        #   blurred.
+        patches = (old.patches or [ ]) ++ [ ./caelestia-game-mode/less-to-draw.patch ];
+
         postPatch = (old.postPatch or "") + ''
           # An icon's colour is worked out once the icon is there, not while
           # another thread loads the same one: that crashed the shell now
@@ -586,8 +616,6 @@ in
             --replace-fail 'import Caelestia.Config' 'import Caelestia.Config
           import Caelestia.State as CState' \
             --replace-fail 'if (!GlobalConfig.utilities.toasts.nowPlaying)' 'if (!GlobalConfig.utilities.toasts.nowPlaying || CState.RuntimeState.gameMode)'
-          substituteInPlace modules/lock/LockSurface.qml \
-            --replace-fail 'Config.lock.useWallpaper ? wallpaperBackground' 'Config.lock.useWallpaper && !RuntimeState.gameMode ? wallpaperBackground'
 
           # Game mode turns Hyprland's animations off; this does the same
           # for the shell's own, all of them: every length the shell takes
@@ -595,8 +623,8 @@ in
           # the daemon that tells it when), so drawers, popouts and the
           # rest still open and close, just at once. The few places that
           # multiply a length of their own by the animation scale ask for
-          # the scale in effect. Left alone: the few with a fixed length
-          # (the keyboard-layout popout, loading spinners).
+          # the scale in effect. The ones with a fixed length, and the ones
+          # that never end, are in less-to-draw.patch, above.
           cp ${./caelestia-game-mode/StillAnims.qml} daemons/StillAnims.qml
           substituteInPlace shell.qml \
             --replace-fail '    GameMode {}' '    GameMode {}

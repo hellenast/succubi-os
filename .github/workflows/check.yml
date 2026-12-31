@@ -518,6 +518,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.game-mode-animations
 
+      # What game mode saves, and that its square corners cost less than
+      # round ones (tests/game-mode-performance.nix). Here because this job
+      # can start a VM, and has the desktop.
+      - name: Test what game mode saves
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.game-mode-performance
+
       # Icons shown in the shell's colours don't crash it
       # (tests/icon-colours.nix). Here for the same reason.
       - name: Test the icons' colours

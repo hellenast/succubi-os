@@ -1,0 +1,487 @@
+diff --git a/components/containers/VerticalFadeFlickable.qml b/components/containers/VerticalFadeFlickable.qml
+index 020972f..1149afe 100644
+--- a/components/containers/VerticalFadeFlickable.qml
++++ b/components/containers/VerticalFadeFlickable.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.effects
+ 
+@@ -24,7 +25,10 @@ StyledFlickable {
+ 
+     flickableDirection: Flickable.VerticalFlick
+ 
+-    layer.enabled: true
++    // The faded ends, two more pictures of the list for each frame it's
++    // drawn. Without them it's cut at its edges, as the picture did.
++    clip: !layer.enabled
++    layer.enabled: !CState.RuntimeState.gameMode
+     layer.effect: Mask {
+         maskSource: mask
+ 
+diff --git a/components/containers/VerticalFadeListView.qml b/components/containers/VerticalFadeListView.qml
+index 8950939..4b807c2 100644
+--- a/components/containers/VerticalFadeListView.qml
++++ b/components/containers/VerticalFadeListView.qml
+@@ -1,6 +1,7 @@
+ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.effects
+ 
+@@ -25,7 +26,10 @@ StyledListView {
+     flickableDirection: Flickable.VerticalFlick
+     orientation: ListView.Vertical
+ 
+-    layer.enabled: true
++    // The faded ends, two more pictures of the list for each frame it's
++    // drawn. Without them it's cut at its edges, as the picture did.
++    clip: !layer.enabled
++    layer.enabled: !CState.RuntimeState.gameMode
+     layer.effect: Mask {
+         maskSource: mask
+ 
+diff --git a/components/controls/CircularProgress.qml b/components/controls/CircularProgress.qml
+index 0cbf217..539a774 100644
+--- a/components/controls/CircularProgress.qml
++++ b/components/controls/CircularProgress.qml
+@@ -86,7 +86,7 @@ Item {
+             id: waveProgAnim
+ 
+             running: true
+-            paused: root.wavePaused || wave.amplitudeMultiplier === 0
++            paused: !(GlobalConfig.appearance.anim.durations.effectiveScale > 0) || root.wavePaused || wave.amplitudeMultiplier === 0
+             from: 0
+             to: 1
+             duration: 2000
+diff --git a/components/controls/LoadingIndicator.qml b/components/controls/LoadingIndicator.qml
+index c7cdd04..1cde7c3 100644
+--- a/components/controls/LoadingIndicator.qml
++++ b/components/controls/LoadingIndicator.qml
+@@ -1,6 +1,7 @@
+ import QtQuick
+ import Quickshell
+ import M3Shapes
++import Caelestia.Config
+ import Caelestia.Scheme
+ import qs.components
+ 
+@@ -18,7 +19,7 @@ MaterialShape {
+     property real thisLRotation
+     property bool containsIcon
+ 
+-    property bool animated: true
++    property bool animated: GlobalConfig.appearance.anim.durations.effectiveScale > 0
+     property int morphAnimRotation: 60
+     property real morphScale: 0.14
+     property alias rotateAnimDuration: rotateAnim.duration
+diff --git a/components/controls/StyledProgressBar.qml b/components/controls/StyledProgressBar.qml
+index c8027f1..f6d69d4 100644
+--- a/components/controls/StyledProgressBar.qml
++++ b/components/controls/StyledProgressBar.qml
+@@ -71,6 +71,7 @@ ProgressBar {
+ 
+         Anim on progress {
+             running: root.indeterminateAnimState !== StyledProgressBar.Stopped
++            paused: running && !(GlobalConfig.appearance.anim.durations.effectiveScale > 0)
+             from: 0
+             to: 1
+             duration: manager.duration
+@@ -81,7 +82,7 @@ ProgressBar {
+         Anim on completeEndProgress {
+             running: root.indeterminateAnimState === StyledProgressBar.Completing
+             to: 1
+-            duration: manager.completeEndDuration
++            duration: manager.completeEndDuration * Tokens.anim.durations.effectiveScale
+             onFinished: {
+                 if (root.indeterminateAnimState === StyledProgressBar.Completing)
+                     root.indeterminateAnimState = StyledProgressBar.Stopped;
+@@ -225,7 +226,7 @@ ProgressBar {
+ 
+         Anim on waveProgress {
+             running: true
+-            paused: wave.amplitudeMultiplier === 0 || root.wavePaused
++            paused: wave.amplitudeMultiplier === 0 || root.wavePaused || !(GlobalConfig.appearance.anim.durations.effectiveScale > 0)
+             from: 0
+             to: 1
+             duration: root.waveDuration
+diff --git a/components/controls/StyledSlider.qml b/components/controls/StyledSlider.qml
+index 7bea610..441aa6e 100644
+--- a/components/controls/StyledSlider.qml
++++ b/components/controls/StyledSlider.qml
+@@ -168,7 +168,7 @@ Slider {
+ 
+                 Anim on waveProgress {
+                     running: true
+-                    paused: !root.animateWave
++                    paused: !root.animateWave || !(GlobalConfig.appearance.anim.durations.effectiveScale > 0)
+                     from: 0
+                     to: 1
+                     duration: root.waveDuration
+diff --git a/components/effects/Elevation.qml b/components/effects/Elevation.qml
+index 49e6ce3..1daf92a 100644
+--- a/components/effects/Elevation.qml
++++ b/components/effects/Elevation.qml
+@@ -1,11 +1,13 @@
+ import QtQuick
+ import QtQuick.Effects
++import Caelestia.State as CState
+ import qs.components
+ 
+ RectangularShadow {
+     property int level
+     property real dp: [0, 1, 3, 6, 8, 12][level]
+ 
++    visible: !CState.RuntimeState.gameMode
+     color: Qt.alpha("black", 0.7)
+     blur: (dp * 5) ** 0.7
+     spread: -dp * 0.3 + (dp * 0.1) ** 2
+diff --git a/components/widgets/CoverArt.qml b/components/widgets/CoverArt.qml
+index 08efd26..76e070d 100644
+--- a/components/widgets/CoverArt.qml
++++ b/components/widgets/CoverArt.qml
+@@ -5,6 +5,7 @@ import QtQuick.Effects
+ import M3Shapes
+ import Caelestia.Config
+ import Caelestia.Scheme
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.controls
+ import qs.components.effects
+@@ -19,7 +20,7 @@ Item {
+     property color fallbackColour: Colours.layer(Colours.palette.surfaceContainerHighest, 2)
+ 
+     // Slight glow to separate from bg
+-    layer.enabled: true
++    layer.enabled: !CState.RuntimeState.gameMode
+     layer.effect: MultiEffect {
+         shadowEnabled: true
+         blurMax: 1
+@@ -47,7 +48,7 @@ Item {
+ 
+             Anim on rotation {
+                 running: true
+-                paused: !Players.active?.isPlaying
++                paused: !Players.active?.isPlaying || !(GlobalConfig.appearance.anim.durations.effectiveScale > 0)
+                 from: 360
+                 to: 0
+                 duration: 23500
+diff --git a/components/widgets/WallpaperImpl.qml b/components/widgets/WallpaperImpl.qml
+index b22b80c..87a35e5 100644
+--- a/components/widgets/WallpaperImpl.qml
++++ b/components/widgets/WallpaperImpl.qml
+@@ -90,7 +90,9 @@ Item {
+         playing: PersistentState.wallpaperPlaying && root.playing
+         unloadDelay: 10000
+         animate: false
+-        layer.enabled: true
++        // Only a transition reads it from a picture of its own, as large as the
++        // screen: in game mode there's one for as long as a change takes.
++        layer.enabled: !RuntimeState.gameMode || transition.visible
+ 
+         onReadyChanged: {
+             if (ready && source === root.source)
+diff --git a/modules/bar/components/workspaces/SpecialWorkspaces.qml b/modules/bar/components/workspaces/SpecialWorkspaces.qml
+index 3c0c19d..e643654 100644
+--- a/modules/bar/components/workspaces/SpecialWorkspaces.qml
++++ b/modules/bar/components/workspaces/SpecialWorkspaces.qml
+@@ -7,6 +7,7 @@ import Caelestia
+ import Caelestia.Components
+ import Caelestia.Config
+ import Caelestia.Scheme
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.effects
+ import qs.services
+@@ -62,7 +63,8 @@ Item {
+     Component.onCompleted: ensureVisible(false)
+     onMaxViewYChanged: ensureVisible()
+ 
+-    layer.enabled: true
++    clip: !layer.enabled
++    layer.enabled: !CState.RuntimeState.gameMode
+     layer.effect: Mask {
+         maskSource: mask
+     }
+@@ -83,7 +85,7 @@ Item {
+         id: mask
+ 
+         anchors.fill: parent
+-        layer.enabled: true
++        layer.enabled: root.layer.enabled
+         visible: false
+ 
+         Rectangle {
+diff --git a/modules/bar/popouts/Wrapper.qml b/modules/bar/popouts/Wrapper.qml
+index 68f85a1..6f5b4ef 100644
+--- a/modules/bar/popouts/Wrapper.qml
++++ b/modules/bar/popouts/Wrapper.qml
+@@ -35,13 +35,14 @@ Item {
+     // Dummy object so Tokens attached prop resolves to global config
+     // Anim configs are not per-monitor
+     readonly property QtObject dummy: QtObject {}
+-    property int animLength: dummy.Tokens.anim.durations.expressiveDefaultSpatial
+-    property var animCurve: dummy.Tokens.anim.expressiveDefaultSpatial // The easingCurve type is Qt 6.11+ so we gotta use var for now
++    // Which of them is in use, and the length bound to it: given a value once,
++    // the length kept it when game mode came on, and the popouts went on moving.
++    property string animType: "expressiveDefaultSpatial"
++    readonly property int animLength: dummy.Tokens.anim.durations[animType]
++    readonly property var animCurve: dummy.Tokens.anim[animType] // The easingCurve type is Qt 6.11+ so we gotta use var for now
+ 
+     function setAnims(detach: bool): void {
+-        const type = `expressive${detach ? "Slow" : "Default"}Spatial`;
+-        animLength = dummy.Tokens.anim.durations[type];
+-        animCurve = dummy.Tokens.anim[type];
++        animType = `expressive${detach ? "Slow" : "Default"}Spatial`;
+     }
+ 
+     function detach(mode: string): void {
+diff --git a/modules/bar/popouts/kblayout/KbLayout.qml b/modules/bar/popouts/kblayout/KbLayout.qml
+index 9db0c55..97c4665 100644
+--- a/modules/bar/popouts/kblayout/KbLayout.qml
++++ b/modules/bar/popouts/kblayout/KbLayout.qml
+@@ -162,7 +162,7 @@ ColumnLayout {
+ 
+         Connections {
+             function onActiveLabelChanged() {
+-                if (!activeRow.visible)
++                if (!activeRow.visible || !(GlobalConfig.appearance.anim.durations.effectiveScale > 0))
+                     return;
+                 popIn.restart();
+             }
+diff --git a/modules/dashboard/media/BackgroundShapes.qml b/modules/dashboard/media/BackgroundShapes.qml
+index 410eaaa..808355a 100644
+--- a/modules/dashboard/media/BackgroundShapes.qml
++++ b/modules/dashboard/media/BackgroundShapes.qml
+@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
+ import M3Shapes
++import Caelestia.Config
+ import Caelestia.Scheme
+ import qs.components
+ import qs.services
+@@ -39,7 +40,7 @@ Item {
+     }
+ 
+     FrameAnimation {
+-        running: root.visible && root.width > 0 && root.height > 0 && (Players.active?.isPlaying ?? false)
++        running: GlobalConfig.appearance.anim.durations.effectiveScale > 0 && root.visible && root.width > 0 && root.height > 0 && (Players.active?.isPlaying ?? false)
+         onTriggered: {
+             const dt = frameTime;
+             for (let i = 0; i < shapes.count; i++) {
+diff --git a/modules/dashboard/media/CoverVisualiser.qml b/modules/dashboard/media/CoverVisualiser.qml
+index d268976..95d11a6 100644
+--- a/modules/dashboard/media/CoverVisualiser.qml
++++ b/modules/dashboard/media/CoverVisualiser.qml
+@@ -8,6 +8,7 @@ import Caelestia
+ import Caelestia.Config
+ import Caelestia.Scheme
+ import Caelestia.Services
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.widgets
+ import qs.services
+@@ -21,7 +22,7 @@ Item {
+     readonly property real maxMagnitude: (implicitWidth - cover.implicitWidth) / 2 - spacing
+ 
+     ServiceRef {
+-        service: Audio.cava
++        service: CState.RuntimeState.gameMode ? null : Audio.cava
+     }
+ 
+     Shape {
+@@ -42,7 +43,7 @@ Item {
+             id: bar
+ 
+             required property int modelData
+-            readonly property real value: Math.max(1e-2, Math.min(1, Audio.cava.values[modelData]))
++            readonly property real value: CState.RuntimeState.gameMode ? 1e-2 : Math.max(1e-2, Math.min(1, Audio.cava.values[modelData]))
+ 
+             readonly property real angle: modelData * 2 * Math.PI / GlobalConfig.services.visualiserBars
+             readonly property real dist: shapeEdgeDist + value * root.maxMagnitude
+diff --git a/modules/dashboard/media/LyricList.qml b/modules/dashboard/media/LyricList.qml
+index dc58be1..3b246af 100644
+--- a/modules/dashboard/media/LyricList.qml
++++ b/modules/dashboard/media/LyricList.qml
+@@ -6,6 +6,7 @@ import QtQuick.Layouts
+ import Caelestia.Config
+ import Caelestia.I18n
+ import Caelestia.Scheme
++import Caelestia.State as CState
+ import Caelestia.Services
+ import qs.components
+ import qs.components.containers
+@@ -28,7 +29,8 @@ Item {
+     readonly property real fadeAmount: 0.1
+     property list<string> lyricList: Lyrics.lyrics
+ 
+-    layer.enabled: true
++    clip: !layer.enabled
++    layer.enabled: !CState.RuntimeState.gameMode
+     layer.effect: Mask {
+         maskSource: mask
+ 
+@@ -264,7 +266,7 @@ Item {
+             font: Tokens.font.body.medium
+             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+ 
+-            layer.enabled: effectScale > 0
++            layer.enabled: effectScale > 0 && !CState.RuntimeState.gameMode
+             layer.effect: MultiEffect {
+                 shadowEnabled: true
+                 shadowColor: Colours.palette.primary
+diff --git a/modules/dashboard/performance/NetworkCard.qml b/modules/dashboard/performance/NetworkCard.qml
+index 72fe6c0..8d2f0f3 100644
+--- a/modules/dashboard/performance/NetworkCard.qml
++++ b/modules/dashboard/performance/NetworkCard.qml
+@@ -83,7 +83,7 @@ StyledRect {
+                     from: 0
+                     to: 1
+                     easing.type: Easing.Linear
+-                    duration: GlobalConfig.dashboard.resourceUpdateInterval
++                    duration: GlobalConfig.appearance.anim.durations.effectiveScale > 0 ? GlobalConfig.dashboard.resourceUpdateInterval : 0
+                 }
+ 
+                 Behavior on smoothMax {
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index d4c8441..19d6dad 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -144,7 +144,9 @@ StyledWindow {
+     Item {
+         anchors.fill: parent
+         opacity: root.surfaceColour.a
+-        layer.enabled: true
++        // The shadow around the panels: a picture of the whole screen, blurred
++        // and drawn again whenever anything in this window changes.
++        layer.enabled: !RuntimeState.gameMode
+         layer.effect: MultiEffect {
+             shadowEnabled: true
+             blurMax: 15
+@@ -158,6 +160,7 @@ StyledWindow {
+             panels: panels
+             bar: bar
+             color: root.surfaceColour
++            squared: root.squared
+             smoothing: root.contentItem.Config.border.smoothing
+             deformScale: Config.appearance.deformScale
+             borderThickness: root.borderThickness
+diff --git a/modules/drawers/PanelBlobs.qml b/modules/drawers/PanelBlobs.qml
+index b109f09..c0eb4be 100644
+--- a/modules/drawers/PanelBlobs.qml
++++ b/modules/drawers/PanelBlobs.qml
+@@ -12,6 +12,7 @@ Item {
+     required property Panels panels
+     required property Bar.BarWrapper bar
+     required property color color
++    required property bool squared
+     required property real smoothing
+     required property real deformScale
+     required property real borderThickness
+@@ -127,7 +128,7 @@ Item {
+         y: panel.y + root.borderThickness
+         implicitWidth: panel.width
+         implicitHeight: panel.height
+-        radius: Tokens.rounding.extraLarge
++        radius: root.squared ? 0 : Tokens.rounding.extraLarge
+         deformScale: (deformAmount * root.deformScale) / 10000
+     }
+ }
+diff --git a/modules/lock/LockSurface.qml b/modules/lock/LockSurface.qml
+index c935a0b..9e08c53 100644
+--- a/modules/lock/LockSurface.qml
++++ b/modules/lock/LockSurface.qml
+@@ -162,7 +162,7 @@ WlSessionLockSurface {
+         anchors.fill: parent
+         opacity: 0
+ 
+-        layer.enabled: true
++        layer.enabled: !RuntimeState.gameMode
+         layer.effect: MultiEffect {
+             autoPaddingEnabled: false
+             blurEnabled: true
+@@ -173,7 +173,17 @@ WlSessionLockSurface {
+ 
+         Loader {
+             anchors.fill: parent
+-            sourceComponent: Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground
++            sourceComponent: RuntimeState.gameMode ? plainBackground : Config.lock.useWallpaper ? wallpaperBackground : screencopyBackground
++        }
++    }
++
++    // Game mode's: one colour. Never the screen as it is, which only the blur
++    // keeps from being read.
++    Component {
++        id: plainBackground
++
++        Rectangle {
++            color: Colours.palette.surfaceContainerLowest
+         }
+     }
+ 
+@@ -216,7 +226,7 @@ WlSessionLockSurface {
+             radius: parent.radius
+             opacity: Tokens.transparency.enabled ? Tokens.transparency.base : 1
+ 
+-            layer.enabled: true
++            layer.enabled: !RuntimeState.gameMode
+             layer.effect: MultiEffect {
+                 shadowEnabled: true
+                 blurMax: 15
+diff --git a/modules/nexus/common/AnimatedLogo.qml b/modules/nexus/common/AnimatedLogo.qml
+index bba861a..63141ed 100644
+--- a/modules/nexus/common/AnimatedLogo.qml
++++ b/modules/nexus/common/AnimatedLogo.qml
+@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import QtQuick.Effects
+ import QtQuick.Shapes
++import Caelestia.Config
+ import Caelestia.Scheme
+ import qs.components
+ 
+@@ -10,7 +11,7 @@ Item {
+     id: root
+ 
+     property real blurAmount: skipIntroAnimation ? 0.0 : 1.0
+-    property bool skipIntroAnimation: false
++    property bool skipIntroAnimation: !(GlobalConfig.appearance.anim.durations.effectiveScale > 0)
+ 
+     property real star1Opacity: skipIntroAnimation ? 1.0 : 0.0
+     property real star2Opacity: skipIntroAnimation ? 1.0 : 0.0
+@@ -369,7 +370,7 @@ Item {
+     }
+ 
+     SequentialAnimation {
+-        running: true
++        running: GlobalConfig.appearance.anim.durations.effectiveScale > 0
+         loops: Animation.Infinite
+ 
+         PauseAnimation {
+diff --git a/modules/utilities/toasts/ToastItem.qml b/modules/utilities/toasts/ToastItem.qml
+index 34653d2..fea4810 100644
+--- a/modules/utilities/toasts/ToastItem.qml
++++ b/modules/utilities/toasts/ToastItem.qml
+@@ -4,6 +4,7 @@ import Caelestia
+ import Caelestia.Config
+ import Caelestia.I18n
+ import Caelestia.Scheme
++import Caelestia.State as CState
+ import qs.components
+ import qs.components.effects
+ 
+@@ -16,7 +17,7 @@ StyledRect {
+     anchors.right: parent.right
+     implicitHeight: layout.implicitHeight + Tokens.padding.large
+ 
+-    radius: Tokens.rounding.large
++    radius: CState.RuntimeState.gameMode ? 0 : Tokens.rounding.large
+     color: {
+         if (root.modelData.type === Toast.Success)
+             return Colours.palette.successContainer;

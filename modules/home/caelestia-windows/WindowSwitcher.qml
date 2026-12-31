@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.Scheme
+import Caelestia.State as CState
 import qs.components
 import qs.components.containers
 import qs.services
@@ -42,7 +43,7 @@ LazyLoader {
 
             implicitWidth: content.implicitWidth + Tokens.padding.large * 2
             implicitHeight: content.implicitHeight + Tokens.padding.large * 2
-            radius: Tokens.rounding.large
+            radius: CState.RuntimeState.gameMode ? 0 : Tokens.rounding.large
             color: Colours.palette.surfaceContainer
 
             ColumnLayout {

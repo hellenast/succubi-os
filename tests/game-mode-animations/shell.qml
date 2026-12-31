@@ -10,7 +10,10 @@ import Quickshell
 import Caelestia.Config
 import Caelestia.State
 import qs.components
+import qs.components.controls
+import qs.components.effects
 import qs.daemons
+import qs.modules.bar.popouts as Popouts
 
 ShellRoot {
     id: shell
@@ -28,6 +31,7 @@ ShellRoot {
         found["CAnim"] = canim.duration;
         found["AnchorAnim"] = anchorAnim.duration;
         found["an Anim given a length"] = given.duration;
+        found["the bar's popouts, a tray icon's menu among them"] = popouts.animLength;
         found["the scale in effect"] = Tokens.anim.durations.effectiveScale;
         return found;
     }
@@ -40,18 +44,39 @@ ShellRoot {
         console.log(`LENGTHS ${what}: ${JSON.stringify(found)}`);
     }
 
+    // What moves without end, or is drawn only for its looks.
+    function extras(on: bool): void {
+        const found = {
+            "a spinner turns": spinner.animated,
+            "a shadow is drawn": shadow.visible
+        };
+        for (const [name, value] of Object.entries(found)) {
+            if (value !== on)
+                shell.problems.push(`game mode ${on ? "off" : "on"}: ${name} is ${value}`);
+        }
+    }
+
     function run(): void {
+        // What a popout turned into a window does (Popouts.Wrapper's
+        // detach): from then on the popouts had a length of their own,
+        // which game mode didn't reach.
+        popouts.setAnims(true);
+        popouts.setAnims(false);
+
         const before = shell.lengths();
         shell.expect("game mode off", before, (name, value) => value > 0);
+        shell.extras(true);
 
         RuntimeState.gameMode = true;
         shell.expect("game mode on", shell.lengths(), (name, value) => value === 0);
+        shell.extras(false);
         // The setting itself is as it was: the shell would save it.
         if (GlobalConfig.appearance.anim.durations.scale !== 1)
             shell.problems.push(`game mode on: the animation scale of the settings is ${GlobalConfig.appearance.anim.durations.scale}`);
 
         RuntimeState.gameMode = false;
         shell.expect("game mode off again", shell.lengths(), (name, value) => value === before[name]);
+        shell.extras(true);
 
         console.log(shell.problems.length > 0 ? `RESULT failed: ${shell.problems.join("; ")}` : "RESULT ok");
         Qt.quit();
@@ -83,6 +108,23 @@ ShellRoot {
         implicitWidth: 200
         implicitHeight: 200
         visible: true
+
+        Popouts.Wrapper {
+            id: popouts
+
+            screen: Quickshell.screens[0]
+            offsetScale: 0
+        }
+
+        LoadingIndicator {
+            id: spinner
+        }
+
+        Elevation {
+            id: shadow
+
+            level: 1
+        }
     }
 
     Timer {

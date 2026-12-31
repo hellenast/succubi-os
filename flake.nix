@@ -603,6 +603,17 @@
         shell = (builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users)).programs.caelestia.package;
       };
 
+      # What the shell and Hyprland cost to draw with game mode off and on,
+      # and with its corners round (tests/game-mode-performance.nix).
+      game-mode-performance = import ./tests/game-mode-performance.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        host = machineParts {
+          vars = hostVars "example";
+          hardware = ./hosts/example/hardware-configuration.nix;
+          leftOut = nonCoreModules;
+        };
+      };
+
       # Icons shown in the shell's colours don't crash it
       # (tests/icon-colours.nix).
       icon-colours = import ./tests/icon-colours.nix {

@@ -30,7 +30,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: opacity > 0
-        opacity: root.speaking ? 1 : 0
+        opacity: root.speaking && GlobalConfig.appearance.anim.durations.effectiveScale > 0 ? 1 : 0
 
         sourceComponent: Item {
             // Listens to the sound only while the bars are there.
@@ -80,7 +80,7 @@ Item {
         color: root.speaking || root.busy ? root.accent : Colours.palette.secondaryContainer
 
         RotationAnimation on rotation {
-            running: root.busy
+            running: root.busy && GlobalConfig.appearance.anim.durations.effectiveScale > 0
             loops: Animation.Infinite
             from: 0
             to: 360
