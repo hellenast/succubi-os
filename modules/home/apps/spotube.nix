@@ -257,18 +257,20 @@ let
         "onAccent": "onPrimary",
         "success": "success",
         "danger": "error",
-        "scrim": "scrim",
     }
     # Most of caelestia's static schemes have no primaryDim.
     FALLBACK = {"primaryDim": "primary"}
-    # Millennium's own scrim opacity.
-    SCRIM_ALPHA = {"dark": 0xCC, "light": 0x99}
+    # Black at Millennium's own opacity. Not a role above: Material's scrim is
+    # always black, and caelestia's schemes don't have it since its CLI's 2.0.
+    SCRIM = {"dark": 0xCC000000, "light": 0x99000000}
 
 
     def argb(colours, mode, role):
+        if role == "scrim":
+            return SCRIM[mode]
         name = ROLES[role] if isinstance(ROLES[role], str) else ROLES[role][mode]
-        rgb = int(colours.get(name) or colours[FALLBACK[name]], 16)
-        return (SCRIM_ALPHA[mode] if role == "scrim" else 0xFF) << 24 | rgb
+        colour = colours.get(name) or colours[FALLBACK.get(name, name)]
+        return 0xFF << 24 | int(colour, 16)
 
 
     def patched_binary(colours, mode):
@@ -397,8 +399,8 @@ let
 
     try:
         print(patched_binary(colours, mode))
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError):
-        pass
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        print(f"spotube: no scheme colours this time: {error!r}", file=sys.stderr)
     try:
         select_palette(PALETTE[mode])
     except (OSError, ValueError, KeyError, IndexError):
@@ -412,6 +414,8 @@ let
     name = "spotube-caelestia";
     paths = [ spotube ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
+    # For tests/app-themes.nix.
+    passthru = { inherit spotube spotubeThemeSync spotubePalettes; };
     postBuild = ''
       wrapProgram $out/bin/spotube \
         --run 'export SPOTUBE_EXECUTABLE="$(${spotubeThemeSync} ${spotube}/share/spotube ${spotubePalettes} || true)"'

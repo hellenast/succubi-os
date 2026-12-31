@@ -772,6 +772,13 @@
         home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
       };
 
+      # The apps in the scheme's colours, with every scheme the caelestia
+      # CLI has (tests/app-themes.nix).
+      app-themes = import ./tests/app-themes.nix {
+        pkgs = nixpkgs.legacyPackages.${system};
+        home = builtins.head (builtins.attrValues inputs.self.nixosConfigurations.example-everything.config.home-manager.users);
+      };
+
       # The installer's functions and the deploy scripts, each against
       # stand-ins for what it would change (tests/scripts.nix).
       scripts = import ./tests/scripts.nix {

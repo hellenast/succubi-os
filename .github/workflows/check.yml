@@ -302,6 +302,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: nix build --no-link -L .#checks.x86_64-linux.vesktop-buttons
 
+      # The apps in the scheme's colours, with every scheme the caelestia
+      # CLI has (tests/app-themes.nix).
+      - name: Test the apps' themes
+        if: ${{ !cancelled() }}
+        run: nix build --no-link -L .#checks.x86_64-linux.app-themes
+
       # The voice assistant: whole conversations, with stand-ins for the
       # microphone, the speakers and who answers
       # (tests/voice-assistant.nix).

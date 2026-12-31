@@ -66,7 +66,6 @@ let
       secondary-positive-deemphasized = [ "success" "0.3" ];
       secondary-warning-deemphasized = [ "yellow" "0.3" ];
       content-disabled = [ "onSurface" "0.5" ];
-      background-dimmer = [ "scrim" "0.3" ];
       surface-highlight = [ "onSurface" "0.2" ];
       surface-pressed = [ "onSurface" "0.2" ];
       lines-divider = [ "onSurface" "0.1" ];
@@ -126,6 +125,8 @@ let
     .app-wrapper-web.app-wrapper-web, .app-wrapper-web.app-wrapper-web:root,
     .dark .app-wrapper-web.app-wrapper-web, .dark .app-wrapper-web.app-wrapper-web:root {
     ${lines (n: c: "  --WDS-${n}: #{{ ${c}.hex }}; --WDS-${n}-RGB: ${triplet c}; --WDS-${n}-rgb: ${triplet c};\n") wdsSolid}${lines (n: v: let c = builtins.elemAt v 0; in "  --WDS-${n}: rgb({{ ${c}.red }} {{ ${c}.green }} {{ ${c}.blue }} / ${builtins.elemAt v 1}); --WDS-${n}-RGB: ${triplet c}; --WDS-${n}-rgb: ${triplet c};\n") wdsFaded}${lines (n: c: "  --${n}: #{{ ${c}.hex }}; --${n}-rgb: ${triplet c};\n") plainSolid}  --background-default: var(--WDS-surface-default);
+      /* Material's scrim, always black: not a colour caelestia's schemes have. */
+      --WDS-background-dimmer: rgb(0 0 0 / 0.3); --WDS-background-dimmer-RGB: 0, 0, 0; --WDS-background-dimmer-rgb: 0, 0, 0;
       --search-container-background: var(--WDS-surface-default);
     }
 

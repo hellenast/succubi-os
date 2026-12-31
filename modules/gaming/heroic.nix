@@ -93,9 +93,9 @@
         --danger-rgb: {{ error.red }}, {{ error.green }}, {{ error.blue }};
 
         --accent-02: ${alpha "primary" "0.35"};
-        --eighty-percent-black: ${alpha "scrim" "0.8"};
-        --sixty-percent-black: ${alpha "scrim" "0.6"};
-        --modal-backdrop: ${alpha "scrim" "0.6"};
+        --eighty-percent-black: rgb(0 0 0 / 0.8);
+        --sixty-percent-black: rgb(0 0 0 / 0.6);
+        --modal-backdrop: rgb(0 0 0 / 0.6);
         --background-darker-80: ${alpha "surface" "0.8"};
         --gamecard-title-color: ${alpha "surface" "0.85"};
         --gradient-gamecard: linear-gradient(180deg, ${alpha "surface" "0.4"} 1.8%, var(--gamecard-title-color) 45%);

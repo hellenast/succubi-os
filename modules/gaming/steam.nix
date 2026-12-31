@@ -336,10 +336,10 @@ in
       "onPrimaryFixedVariant" "onSecondary" "onSecondaryContainer" "onSecondaryFixed"
       "onSecondaryFixedVariant" "onSurface" "onSurfaceVariant" "onTertiary" "onTertiaryContainer"
       "onTertiaryFixed" "onTertiaryFixedVariant" "outline" "outlineVariant" "primary"
-      "primaryContainer" "primaryFixed" "primaryFixedDim" "scrim" "secondary" "secondaryContainer"
-      "secondaryFixed" "secondaryFixedDim" "shadow" "surface" "surfaceBright" "surfaceContainer"
+      "primaryContainer" "primaryFixed" "primaryFixedDim" "secondary" "secondaryContainer"
+      "secondaryFixed" "secondaryFixedDim" "surface" "surfaceBright" "surfaceContainer"
       "surfaceContainerHigh" "surfaceContainerHighest" "surfaceContainerLow" "surfaceContainerLowest"
-      "surfaceDim" "surfaceTint" "surfaceVariant" "tertiary" "tertiaryContainer" "tertiaryFixed"
+      "surfaceDim" "tertiary" "tertiaryContainer" "tertiaryFixed"
       "tertiaryFixedDim"
     ];
     steamMaterialTemplate = let
@@ -352,7 +352,13 @@ in
         /* The theme hue-rotates a few of its images by this; its built-in
            colour presets all sit at roughly (preset hue - 215deg). */
         --hue-rotate: calc({{ primary.hue }}deg - 215deg);
-        --md-sys-color-source-color: {{ primary_paletteKeyColor.rgb }};
+        --md-sys-color-source-color: {{ primaryPaletteKeyColour.rgb }};
+        /* Not in caelestia's schemes since its CLI's 2.0: what Material
+           makes of them. */
+        --md-sys-color-scrim: rgb(0,0,0);
+        --md-sys-color-shadow: rgb(0,0,0);
+        --md-sys-color-surface-tint: {{ primary.rgb }};
+        --md-sys-color-surface-variant: {{ surfaceContainerHighest.rgb }};
       ${lib.concatMapStrings (n: "  --md-sys-color-${kebab n}: {{ ${n}.rgb }};\n") steamMaterialColours}}
 
       /* Light/dark follows the scheme too, overriding the theme's own
