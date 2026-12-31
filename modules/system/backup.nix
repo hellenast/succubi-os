@@ -1,7 +1,7 @@
 { config, options, pkgs, lib, username, hostname, backupPaths, backupExcludes, backupSyncFolders, ... }:
 
 # Daily backups to Proton Drive (docs/backups.md), and the wallpapers that
-# come down from it (drive-sync, further down).
+# come down from it (./drive-sync.nix).
 #
 # restic takes an encrypted, deduplicated snapshot of the folders in `paths`
 # into a repository on this disk, and Proton's own command-line client
@@ -477,178 +477,12 @@ let
     '';
   };
 
-  # `drive-sync`: brings folders on this machine in line with folders on
-  # Proton Drive, so every machine has the same files without them being
-  # in the repo (they're in the backups instead):
-  #
-  #   Wallpapers  -> ~/Pictures/Wallpapers
-  #
-  # `deploy` (system/nix.nix) and the bar's Deploy button run it after
-  # every deploy; it can also be run by hand.
-  #
-  # Proton's listing gives each file's SHA-1 and size, so only files that
-  # are new or changed on the Drive are downloaded, and a deploy with
-  # nothing new spends a few listings on it. A file deleted from the Drive
-  # is deleted here too, but only one this script brought in (it keeps
-  # their names); anything copied into those folders by hand stays. A
-  # folder missing from the Drive counts as empty; one that can't be
-  # listed (offline, not signed in) is skipped, so a network hiccup never
-  # deletes anything.
-  #
-  # Uses the same Proton sign-in as the backups. A machine that isn't
-  # signed in, or is offline, says so and carries on: it never fails the
-  # deploy.
-  driveFolders = backupSyncFolders;
-  driveSync = pkgs.writeShellApplication {
-    name = "drive-sync";
-    runtimeInputs = [ pkgs.jq pkgs.coreutils pkgs.findutils pkgs.gnugrep protonDrive config.systemd.package ];
-    text = ''
-      # --check: only work out what a sync would do, without downloading
-      # or deleting anything, and print it as JSON for the bar's update
-      # icon (succubi-updates, system/nix.nix), each name prefixed with its
-      # folder ("Wallpapers/W7.jpg"):
-      #   {"added": [names], "changed": [names], "removed": [names]}
-      # or {"unavailable": true} when the Drive can't be reached.
-      check=false
-      [ "''${1:-}" = --check ] && check=true
-
-      state="''${XDG_STATE_HOME:-$HOME/.local/state}/drive-sync"
-      mkdir -p "$state"
-      # From before the GIFs folder, when this was wallpapers-sync.
-      old="''${XDG_STATE_HOME:-$HOME/.local/state}/wallpapers-sync/synced.list"
-      if [ -f "$old" ] && [ ! -f "$state/synced-Wallpapers.list" ]; then
-        cp "$old" "$state/synced-Wallpapers.list"
-      fi
-
-      added=() changed=() removed=()       # "folder<TAB>name", for the plan
-      reachable=false
-      tmp=$(mktemp -d)
-      trap 'rm -rf "$tmp"' EXIT
-
-      # plan <name> <remote> <local>: what syncing that folder would do,
-      # appended to the arrays above. Returns 1 when it can't be listed.
-      plan() {
-        local folder=$1 remote=$2 dir=$3 parent base listing remote_files name sha size names=""
-        parent=''${remote%/*} base=''${remote##*/}
-        if ! listing=$(proton-drive filesystem list -j "$parent" 2> /dev/null); then
-          return 1
-        fi
-        reachable=true
-        remote_files=""
-        if echo "$listing" | jq -e --arg b "$base" 'any(.[]; .type == "folder" and .name.value == $b)' > /dev/null; then
-          if ! listing=$(proton-drive filesystem list -j "$remote" 2> /dev/null); then
-            return 1
-          fi
-          # "name<TAB>sha1<TAB>size", files only, names that decrypted.
-          remote_files=$(echo "$listing" | jq -r '.[] | select(.type == "file" and .name.ok)
-            | [.name.value, (.activeRevision.claimedDigests.sha1 // ""), (.activeRevision.claimedSize // -1 | tostring)] | @tsv')
-        fi
-        while IFS=$'\t' read -r name sha size; do
-          [ -n "$name" ] || continue
-          names+="$name"$'\n'
-          if [ ! -f "$dir/$name" ]; then
-            added+=("$folder"$'\t'"$name")
-          elif [ -n "$sha" ]; then
-            [ "$(sha1sum "$dir/$name" | cut -d' ' -f1)" = "$sha" ] || changed+=("$folder"$'\t'"$name")
-          elif [ "$(stat -c %s "$dir/$name")" != "$size" ]; then
-            changed+=("$folder"$'\t'"$name")
-          fi
-        done <<< "$remote_files"
-        if [ -f "$state/synced-$folder.list" ]; then
-          while IFS= read -r name; do
-            [ -n "$name" ] || continue
-            if ! grep -qxF -- "$name" <<< "$names" && [ -f "$dir/$name" ]; then
-              removed+=("$folder"$'\t'"$name")
-            fi
-          done < "$state/synced-$folder.list"
-        fi
-        # For a sync: the names this folder will hold afterwards.
-        printf '%s' "$names" > "$tmp/names-$folder"
-      }
-
-      declare -A remotes dirs
-      folders=()
-      ${lib.concatMapStrings (f: ''
-        folders+=(${lib.escapeShellArg f.name})
-        remotes[${lib.escapeShellArg f.name}]=${lib.escapeShellArg f.remote}
-        dirs[${lib.escapeShellArg f.name}]="${f.local}"
-      '') driveFolders}
-      skipped=()
-      for folder in "''${folders[@]}"; do
-        mkdir -p "''${dirs[$folder]}"
-        plan "$folder" "''${remotes[$folder]}" "''${dirs[$folder]}" || skipped+=("$folder")
-      done
-
-      if [ "$reachable" = false ]; then
-        if [ "$check" = true ]; then
-          echo '{"unavailable": true}'
-        else
-          echo "Proton Drive: not reachable or not signed in (proton-drive auth login); nothing synced."
-        fi
-        exit 0
-      fi
-
-      if [ "$check" = true ]; then
-        list() { if [ $# -gt 0 ]; then printf '%s\n' "$@" | tr '\t' / | jq -R . | jq -cs .; else echo '[]'; fi; }
-        jq -cn --argjson a "$(list "''${added[@]}")" --argjson c "$(list "''${changed[@]}")" \
-          --argjson r "$(list "''${removed[@]}")" '{added: $a, changed: $c, removed: $r}'
-        exit 0
-      fi
-
-      # --- Doing it ---
-      failed=0
-      for entry in "''${added[@]}" "''${changed[@]}"; do
-        folder=''${entry%%$'\t'*} name=''${entry#*$'\t'}
-        dir=''${dirs[$folder]}
-        # Into an empty folder first and then moved, so a download cut
-        # short never leaves half a file where it would be picked up.
-        # Names with a / in them are escaped in Proton paths.
-        rm -rf "$tmp/dl" && mkdir "$tmp/dl"
-        if proton-drive filesystem download -f remove "''${remotes[$folder]}/''${name//\//\\/}" "$tmp/dl" > /dev/null 2>&1 \
-          && [ -f "$tmp/dl/$name" ]; then
-          mv -f "$tmp/dl/$name" "$dir/$name"
-        else
-          echo "$folder: couldn't download $name." >&2
-          failed=$((failed + 1))
-        fi
-      done
-      for entry in "''${removed[@]}"; do
-        folder=''${entry%%$'\t'*} name=''${entry#*$'\t'}
-        rm -f "''${dirs[$folder]}/$name"
-      done
-      for folder in "''${folders[@]}"; do
-        [ -f "$tmp/names-$folder" ] && cp "$tmp/names-$folder" "$state/synced-$folder.list"
-      done
-
-      # A line per folder: "Wallpapers: up to date." / "Wallpapers: 1 new, ...".
-      for folder in "''${folders[@]}"; do
-        if [ ''${#skipped[@]} -gt 0 ] && printf '%s\n' "''${skipped[@]}" | grep -qxF -- "$folder"; then
-          echo "$folder: couldn't be listed; skipped."
-          continue
-        fi
-        a=0 c=0 r=0
-        for e in "''${added[@]}"; do [ "''${e%%$'\t'*}" = "$folder" ] && a=$((a + 1)); done
-        for e in "''${changed[@]}"; do [ "''${e%%$'\t'*}" = "$folder" ] && c=$((c + 1)); done
-        for e in "''${removed[@]}"; do [ "''${e%%$'\t'*}" = "$folder" ] && r=$((r + 1)); done
-        if [ $((a + c + r)) -eq 0 ]; then
-          echo "$folder: up to date."
-        else
-          echo "$folder: $a new, $c changed, $r removed."
-        fi
-      done
-      [ "$failed" -eq 0 ] || echo "$failed file(s) couldn't be downloaded."
-
-      if [ $(( ''${#added[@]} + ''${#changed[@]} + ''${#removed[@]} )) -gt 0 ]; then
-        # The bar's update icon counts these changes: it stops now. Fails
-        # quietly over SSH, with no user bus.
-        systemctl --user start --no-block succubi-updates.service 2> /dev/null || true
-      fi
-
-      # A fresh install's first sync brings the wallpaper the machines
-      # start on (defaultWallpaper in variables.nix). SuccubiOS picks it
-      # right after this, where it had its own standing in: its
-      # succubi-sync runs this script and then succubi-first-wallpaper.
-    '';
+  # `drive-sync`: the folders that come down from the Drive
+  # (./drive-sync.nix), with the same Proton sign-in as the backups.
+  driveSync = import ./drive-sync.nix {
+    inherit pkgs;
+    folders = backupSyncFolders;
+    runtimeInputs = [ protonDrive config.systemd.package ];
   };
 
   # The line for the backup in the bar's health icon (SuccubiOS's

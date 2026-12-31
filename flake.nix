@@ -386,6 +386,12 @@
           pkgs = nixpkgs.legacyPackages.${system};
           own = "succubios.png";
         };
+        # What brings the wallpapers from Proton Drive
+        # (system/drive-sync.nix), with one folder to bring.
+        driveSync = import ./modules/system/drive-sync.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          folders = [ { name = "Wallpapers"; remote = "/my-files/Wallpapers"; local = "$HOME/Pictures/Wallpapers"; } ];
+        };
         # And the pointer's acceleration, the same on every machine too
         # (home/pointer.nix).
         succubiPointer = import ./modules/home/pointer.nix { pkgs = nixpkgs.legacyPackages.${system}; };
