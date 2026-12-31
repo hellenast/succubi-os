@@ -2918,7 +2918,6 @@ settings_low_end() {
     if [[ $says != "$low" ]]; then set_low_memory "$low"; fi
 }
 
-# --- Checks before the wipe ---
 # settings_keyboard [LAYOUT VARIANT MODEL] — the desktop's keyboard as the
 # machine's settings have it, one a line; with the three given (a variant
 # or model may be empty), it's made that. All three or none: a file one of
@@ -2953,6 +2952,7 @@ settings_keyboard() {
     fi
 }
 
+# --- Checks before the wipe ---
 
 # Evaluates the whole system (home-manager included) without building it:
 # anything that would make nixos-install fail at evaluation shows up now,
