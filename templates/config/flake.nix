@@ -7,7 +7,7 @@
   # (`nix flake update succubi-os` does the same by hand).
   # "github:hellenast/succubi-os" is the stable version, and with "/dev" at
   # the end the unstable one, where the next version is made.
-  inputs.succubi-os.url = "github:hellenast/succubi-os";
+  inputs.succubi-os.url = "github:hellenast/succubi-os/dev";
 
   # One machine per folder in hosts/, named after it. More inputs and
   # outputs of your own can go next to these.
