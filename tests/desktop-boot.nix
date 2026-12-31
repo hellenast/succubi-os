@@ -355,6 +355,28 @@ pkgs.testers.runNixOSTest {
             set_clock("false")
             wait_for_clock(without, same=True)
 
+        with subtest("a monitor that goes away doesn't crash the shell"):
+            # With the clock's background on, which shows the wallpaper
+            # blurred, the first one to go did
+            # (home/caelestia-quickshell/window-references.patch).
+            reports = "ls /home/${user}/.cache/quickshell/crashes/*/report.txt"
+            machine.fail(reports)
+            machine.succeed(as_user(
+                "f=$HOME/.config/caelestia/shell.json; ${pkgs.jq}/bin/jq \".background.desktopClock = {enabled: true, position: \\\"middle-center\\\", background: {enabled: true}}\" $f > $f.new && mv $f.new $f"))
+            wait_for_clock(without, same=False)
+            wallpapers = hyprctl("layers") + " | grep -c caelestia-background"
+            for _ in range(4):
+                machine.succeed(hyprctl("output create headless SECOND"))
+                machine.wait_until_succeeds(f"test $({wallpapers}) = 2", timeout=60)
+                machine.sleep(2)
+                machine.succeed(hyprctl("output remove SECOND"))
+                machine.wait_until_succeeds(f"test $({wallpapers}) = 1", timeout=60)
+                machine.sleep(3)
+                crashed, report = machine.execute(f"{reports} && cat $({reports})")
+                assert crashed != 0, f"the shell crashed:\n{report}"
+            set_clock("false")
+            wait_for_clock(without, same=True)
+
         with subtest("no line the shell is patched with fails"):
             # The shell is patched (home/caelestia.nix) with lines that name
             # things of its own: game mode's state, the config. A name that

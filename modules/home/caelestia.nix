@@ -301,6 +301,25 @@ void AnimDurations::bindTokens(AnimDurationTokens* tokens) {
     '';
   });
 
+  # Quickshell, which the shell runs on, crashed when a monitor went away (a
+  # cable pulled, or one that drops out for a moment as it wakes) with the
+  # desktop clock's background on: its blur shows the wallpaper, and through
+  # a bug of Qt's (QTBUG-152100) the wallpaper kept pointing at the monitor's
+  # window after it was deleted. The patch is quickshell-mirror/quickshell#1442.
+  # Qt 6.12.2 has its own fix, and the patch isn't used from there on: it and
+  # this can go then. tests/desktop-boot.nix takes a monitor away.
+  patchedQuickshell = quickshell:
+    if lib.versionOlder pkgs.qt6.qtdeclarative.version "6.12.2" then
+      quickshell.override {
+        # Where its package takes the source from: it has no option for patches.
+        nix-gitignore.gitignoreSource = ignored: src: pkgs.applyPatches {
+          name = "quickshell-source";
+          src = pkgs.nix-gitignore.gitignoreSource ignored src;
+          patches = [ ./caelestia-quickshell/window-references.patch ];
+        };
+      }
+    else quickshell;
+
   caelestiaCli = inputs.caelestia-shell.inputs.caelestia-cli.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
     caelestia-lib = caelestiaLib;
   };
@@ -396,10 +415,11 @@ in
       # what it shows). Dimmed when all is well, the error colour when
       # something needs doing; hovering lists each check, with Check now
       # and Back up now buttons. The QML is in ./caelestia-system-health.
-      package = (inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.override {
+      package = (inputs.caelestia-shell.packages.${pkgs.stdenv.hostPlatform.system}.with-cli.override (old: {
         caelestia-cli = caelestiaCli;
         caelestia-lib = caelestiaLib;
-      }).overrideAttrs (old: {
+        quickshell = patchedQuickshell old.quickshell;
+      })).overrideAttrs (old: {
         # The plugin with game mode's hold on the animations (stillPlugin,
         # above), in place of the shell's own: among what it's built
         # with, and as what else asks the package for (the install
