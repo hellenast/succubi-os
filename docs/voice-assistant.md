@@ -63,6 +63,7 @@ In a module of the config repo ([getting-started.md](getting-started.md#modules-
   succubios.voiceAssistant = {
     languages = [ "en-US" "pt-BR" ]; # what you speak: American English, Brazilian Portuguese or both (["en-US"] unless set)
     microphone = "bluez_input";     # part of the microphone's PipeWire name; the default input unless set, which is best for most
+    speed = 1.35;                    # how fast it talks: 1 is the voice's own pace, 1.35 (unless set) a third faster
     assistants.claude.model = "claude-sonnet-5-6";
   };
 }

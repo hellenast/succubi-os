@@ -310,7 +310,7 @@ class Desk:
         threading.Thread(target=self.beeper.serve_forever, daemon=True).start()
         models = {"opus": "big", "sonnet": "middle"}
         (self.path / "config.json").write_text(json.dumps({
-            "languages": languages, "microphone": microphone, "transcripts": "~/Assistant", "speech": SPEECH_FILES,
+            "languages": languages, "speed": 1.2, "microphone": microphone, "transcripts": "~/Assistant", "speech": SPEECH_FILES,
             "beeper": f"http://127.0.0.1:{self.beeper.server_port}",
             "assistants": {"claude": {"title": "Claude", "model": "big", "alternatives": models},
                            "gemini": {"title": "Gemini", "model": "neon", "alternatives": {}}},
@@ -912,6 +912,12 @@ class Speech(unittest.TestCase):
                 pitches.append(VOICES.rate / (low + same[low:high].argmax()))
             print(lang, "pitch", round(float(numpy.median(pitches))), "Hz")
             self.assertGreater(numpy.median(pitches), 150)
+
+    def test_it_can_talk_faster(self):
+        fast = va.Voices(SPEECH_FILES, ["en-US", "pt-BR"], 1.25)
+        for lang, text in (("en", "I opened the document you asked for."), ("pt", "Abri o documento que você pediu.")):
+            usual, less = (len(b"".join(voices.speak(text, lang))) for voices in (VOICES, fast))
+            self.assertAlmostEqual(usual / less, 1.25, places=2)
 
     def test_brazilian_goes_on_from_a_brazilian_sentence(self):
         # One short sentence in five had Portugal's accent without it. That

@@ -47,7 +47,7 @@ let
   python = pkgs.python3.withPackages (ps: [ ps.onnxruntime ps.numpy ps.pysilero-vad ]);
 
   settings = pkgs.writeText "voice-assistant.json" (builtins.toJSON {
-    inherit (cfg) languages microphone transcripts;
+    inherit (cfg) languages microphone speed transcripts;
     assistants = lib.mapAttrs (_: assistant: { inherit (assistant) title model alternatives; }) cfg.assistants;
     inherit speech;
     # Beeper Desktop's own interface, where it always is. Without Beeper, or
@@ -101,6 +101,12 @@ in
       default = "";
       example = "bluez_input";
       description = "Part of the PipeWire name (`wpctl inspect <id>`, node.name) of the microphone to listen to. The default input when empty, or when there's no such microphone at the moment.";
+    };
+    speed = lib.mkOption {
+      type = lib.types.numbers.between 0.7 1.6;
+      default = 1.35;
+      example = 1.0;
+      description = "How fast the answers are read out: 1 is the voice's own pace, 1.35 a third faster. The pitch stays the same.";
     };
     transcripts = lib.mkOption {
       type = lib.types.str;

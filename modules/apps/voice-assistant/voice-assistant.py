@@ -398,9 +398,10 @@ class Voices:
     # More threads than that get in each other's way.
     THREADS = min(4, os.cpu_count() or 1)
 
-    def __init__(self, files, varieties=()):
+    def __init__(self, files, varieties=(), speed=1.0):
         self.files = files  # by name: the four models, tts, unicode_indexer and voice
         self.varieties = varieties  # as the settings have them: "pt-BR"
+        self.speed = speed  # 1 is as the model has it; the pitch stays
         self.leads = {}  # by language: the sentence it goes on from, and its sound before the last step
         self.models = None
         self.lock = threading.Lock()
@@ -497,7 +498,10 @@ class Voices:
         return {"text_ids": ids, "text_mask": numpy.ones((1, 1, ids.shape[1]), dtype=numpy.float32)}
 
     def _seconds(self, models, text, lang):
-        return models["duration_predictor"].run(None, {**self._words(text, lang), "style_dp": self.pace})[0][0]
+        """How long it takes to say. The model fits the words into whatever
+        time it's given, so that's also what makes it talk faster."""
+        seconds = models["duration_predictor"].run(None, {**self._words(text, lang), "style_dp": self.pace})[0][0]
+        return seconds / self.speed
 
     def _shape(self, models, text, lang, columns, chance, lead=None):
         """From noise to speech, a step at a time. What it goes on from is
@@ -1314,7 +1318,7 @@ class App:
         self.state = state_folder()
         # A person's conversations: nobody else's to read.
         self.transcripts.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.voices = Voices(config["speech"], config["languages"])
+        self.voices = Voices(config["speech"], config["languages"], config["speed"])
         self.beeper = Beeper(config["beeper"])
         self.whisper = None
         self.controls = Controls()
