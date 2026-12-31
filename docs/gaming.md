@@ -151,6 +151,18 @@ Only on a machine with Roblox (`roblox.nix`). Roblox disconnects players after 2
 - The Ripple effect lights up the keys as you press them, so the daemon has to see the presses. It can't while an Input Remapper preset is active on that device, because Input Remapper takes over its input. The other effects aren't affected.
 - Log: `journalctl --user -u openrazer-daemon`.
 
+## Graphics card settings / LACT (`lact.nix`)
+
+[LACT](https://github.com/ilya-zlobintsev/LACT) does what AMD's Adrenalin does on Windows: the fan curve, power limit, clocks and voltage, and graphs of the card's temperature, load and power. Open it from the app launcher ("LACT"). With more than one graphics card, pick which one at the top. It's only on machines with an AMD card (`gpus` in the machine's `variables.nix`): on any other the module does nothing, switched on or not.
+
+- **Reboot after the first deploy.** The driver's overclocking controls are unlocked as the kernel starts; until then LACT says overclocking is disabled. To check: `cat /sys/module/amdgpu/parameters/ppfeaturemask` says `0xfff7ffff`.
+- What can be changed depends on the card. On graphics built into the CPU, it's mostly for the sensors.
+- Undervolting: lower the voltage offset a little at a time, and play something demanding for a while after each step. Too low, and games or the whole desktop crash. LACT asks whether to keep each change, and undoes it by itself if you don't answer.
+- Profiles: one can switch on by itself while a given game runs, or while GameMode is on, which it is for every game Steam starts ([above](#gamemode-steamnix)).
+- The settings are in `/etc/lact/config.yaml`, not managed by Nix, and are put back at every boot. If the desktop no longer starts with them, start an older system from the boot menu, one from before LACT, or log in on a text console (Ctrl+Alt+F3); then `sudo rm /etc/lact/config.yaml` and reboot.
+- With the driver unlocked the kernel counts as "tainted". It changes nothing in use, but say so when reporting a bug in the AMD driver.
+- Log: `journalctl -u lactd`.
+
 ## Trainers (`trainers.nix`)
 
 The `trainer` command runs Windows trainers (Cheat Happens, FLiNG, Cheat Engine, any standalone `.exe`) inside a Steam game's own Proton session. A trainer started any other way can't find the game, because it's in a separate Wine session.

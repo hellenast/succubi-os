@@ -792,6 +792,24 @@
           "git's helper for GitHub, without the user's secrets, is: ${helper}";
         nixpkgs.legacyPackages.${system}.runCommand "dev-without-secrets" { } "touch $out";
 
+      # LACT is on a machine with an AMD card, with the amdgpu driver's
+      # overclocking unlocked and nothing else changed from the kernel's
+      # defaults, and on no other machine (modules/gaming/lact.nix).
+      # Evaluating this is the test.
+      lact-amd-only = let
+        has = gpus: let
+          inherit (lib.nixosSystem { inherit (everythingWith { inherit gpus; }) specialArgs modules; }) config;
+        in {
+          lact = config.services.lact.enable;
+          masks = builtins.filter (lib.hasPrefix "amdgpu.ppfeaturemask=") config.boot.kernelParams;
+        };
+        expect = gpus: wanted: lib.assertMsg (has gpus == wanted) "with ${toString gpus}: ${builtins.toJSON (has gpus)}";
+        none = { lact = false; masks = [ ]; };
+      in assert expect [ "amd" ] { lact = true; masks = [ "amdgpu.ppfeaturemask=0xfff7ffff" ]; };
+        assert expect [ "intel" ] none;
+        assert expect [ "nvidia" ] none;
+        nixpkgs.legacyPackages.${system}.runCommand "lact-amd-only" { } "touch $out";
+
       # Sober may reach Discord's socket, both where the Flatpak and any
       # other Discord app have it, and still PipeWire's: without the first
       # two, switching on its Discord option stops it at a "Permission

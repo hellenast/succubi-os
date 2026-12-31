@@ -87,6 +87,9 @@
     ./gaming/crossmacro.nix
     ./gaming/input-remapper.nix
     ./gaming/openrazer.nix
+    # An AMD graphics card's fans, power limit, clocks and voltage; does
+    # nothing on a machine without one.
+    ./gaming/lact.nix
     # Needs gaming/steam.nix: trainers run inside Steam's Proton games.
     ./gaming/trainers.nix
     # ALVR streams SteamVR, so this is only useful with gaming/steam.nix.

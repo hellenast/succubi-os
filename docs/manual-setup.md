@@ -6,7 +6,7 @@ Topic pages:
 - [Secrets](secrets.md) — the age key, needed before the first rebuild that decrypts anything; and your own tokens, encrypted with a key only you hold
 - [ProtonVPN](protonvpn.md) — getting and encrypting the WireGuard config
 - [Caelestia theming](theming.md) — one-time steps for Spotube, Vesktop, VSCodium, Zen, Helium, ZapZap, Beeper, qBittorrent, Steam
-- [Gaming](gaming.md) — GameMode, MangoHud, Minecraft (both editions), Roblox anti-AFK / CrossMacro, remapping a keypad's or mouse's keys, Razer lighting, trainers, VR headset
+- [Gaming](gaming.md) — GameMode, MangoHud, Minecraft (both editions), Roblox anti-AFK / CrossMacro, remapping a keypad's or mouse's keys, Razer lighting, graphics card settings, trainers, VR headset
 - [VMs and containers](virtualisation.md) — the Windows VM, Waydroid
 - [Macro pad](macropad.md) — writing the layout to the pad, changing what its keys do
 - [Attack Shark mouse and keyboard](attack-shark.md) — changing their settings

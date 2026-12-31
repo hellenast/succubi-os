@@ -73,6 +73,7 @@
     "gaming/crossmacro.nix"             # macros
     "gaming/input-remapper.nix"         # remaps the keys of keypads and mice
     "gaming/openrazer.nix"              # Razer devices' lighting
+    "gaming/lact.nix"                   # an AMD graphics card's fans, power limit and clocks
     "gaming/trainers.nix"               # game trainers
     "gaming/vr.nix"                     # ALVR needs a GPU that can render VR
     "gaming/vrchat-avatars.nix"         # Unity Hub, Blender, ALCOM
