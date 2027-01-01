@@ -222,6 +222,16 @@ in
     ''))
   ];
 
+  # "Zen Browser" in the launcher, without the "(Beta)" after it: it's the
+  # one Zen there is here (launcher-entry.nix; vesktop.nix says how it works).
+  xdg.dataFile."applications/zen-beta.desktop".source = import ./launcher-entry.nix {
+    inherit pkgs;
+    package = config.programs.zen-browser.finalPackage;
+    name = "zen-beta";
+    from.name = "Zen Browser (Beta)";
+    to.name = "Zen Browser";
+  };
+
   # Super+W, the dots' browser key, runs `firefox`, which isn't installed:
   # the key did nothing. Bound again, to Zen: `zen-beta`, which is the one
   # above when there are spaces to write. Appended to home/hyprland.nix's hypr-user.lua (`text` merges

@@ -26,7 +26,7 @@ To change one: `hl.unbind("SUPER + W")` and a new `hl.bind(...)` in `hypr-user.l
 | Super+T | Terminal: kitty **(here**, instead of the dots' foot) |
 | Super+W | Browser: Zen **(here**, `home/apps/zen.nix`; the dots' `firefox` isn't installed) |
 | Super+C | Editor: VSCodium |
-| Super+E | Files: Thunar |
+| Super+E | Files: Thunar (File Explorer in the launcher) |
 | Ctrl+Alt+V | The volume mixer, pwvucontrol **(here**: the dots run it by a name that isn't on the PATH) |
 | Ctrl+Shift+Escape | btop, in a floating scratchpad (in kitty **here**) |
 | Super+S | The special workspace, a scratchpad for any window |

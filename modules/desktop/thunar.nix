@@ -74,6 +74,23 @@ in
     # opens them under their type's old name, application/x-rar.
     xdg.mimeApps.defaultApplications."application/vnd.rar" = [ "engrampa.desktop" ];
 
+    # "File Explorer" in the launcher, and its settings next to it
+    # (home/apps/launcher-entry.nix; vesktop.nix there says how it works).
+    xdg.dataFile."applications/thunar.desktop".source = import ../home/apps/launcher-entry.nix {
+      inherit pkgs;
+      package = config.programs.thunar.finalPackage;
+      name = "thunar";
+      from.name = "Thunar File Manager";
+      to.name = "File Explorer";
+    };
+    xdg.dataFile."applications/thunar-settings.desktop".source = import ../home/apps/launcher-entry.nix {
+      inherit pkgs;
+      package = config.programs.thunar.finalPackage;
+      name = "thunar-settings";
+      from.name = "Thunar Preferences";
+      to.name = "File Explorer Preferences";
+    };
+
     # Folders open in Thunar ("Open folder" in a browser's downloads, in
     # qBittorrent, in a notification). VSCodium also says it opens folders,
     # and was picked for them when nothing was declared.

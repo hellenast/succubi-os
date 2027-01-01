@@ -1,4 +1,4 @@
-{ config, lib, inputs, ... }:
+{ config, pkgs, lib, inputs, ... }:
 
 # Helium (a Chromium-based browser), themed with a Chrome theme generated
 # from the caelestia scheme and loaded unpacked on every start.
@@ -66,6 +66,18 @@ in
   programs.helium = {
     enable = true;
     flags = [ "--load-extension=${heliumThemeDir}" ];
+  };
+
+  # "Helium Browser" in the launcher (launcher-entry.nix; vesktop.nix says
+  # how it works). From the package with the flags above, as the module
+  # installs it: the entry starts it by its path, so one from the plain
+  # package would open Helium without the theme.
+  xdg.dataFile."applications/helium.desktop".source = import ./launcher-entry.nix {
+    inherit pkgs;
+    package = config.programs.helium.package.override { inherit (config.programs.helium) flags; };
+    name = "helium";
+    from.name = "Helium";
+    to.name = "Helium Browser";
   };
 
   # caelestia's Chromium integration writes a BrowserThemeColor policy (into
