@@ -177,6 +177,11 @@ let
     danger_hover = "error";
     danger_border = "errorContainer";
   });
+  whatsappIcon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/whatsapp.svg";
+
+  # The second patch is the tray icon: ZapZap draws its own logo from an SVG
+  # in its code, with the number of unread messages over it. This puts
+  # WhatsApp's there instead, scaled to the same canvas.
   zapzapCaelestia = pkgs.zapzap.overridePythonAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       cat >> zapzap/core/theme/theme_manager.py <<'EOF'
@@ -197,11 +202,40 @@ let
 
       _caelestia_palette()
       EOF
+
+      cat >> zapzap/assets/icons/tray_icon.py <<'EOF'
+
+
+      # Added by SuccubiOS's modules/home/apps/zapzap.nix: WhatsApp's logo.
+      def _whatsapp_logo():
+          with open("${whatsappIcon}", encoding="utf-8") as f:
+              svg = f.read()
+          # What's inside its <svg>: Qt draws nothing of one within another.
+          logo = svg[svg.index(">", svg.index("<svg")) + 1 : svg.rindex("</svg>")].replace("{", "{{").replace("}", "}}")
+          return (
+              '<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">'
+              '<g transform="scale(4)">' + logo + "</g>{notify}</svg>"
+          )
+
+
+      TrayIcon._DEFAULT = _whatsapp_logo()
+      EOF
     '';
   });
 in
 {
   home.packages = [ zapzapCaelestia ];
+
+  # "WhatsApp" in the launcher, with WhatsApp's own icon, the same way as
+  # Vesktop (vesktop.nix, which says why it's done like this).
+  xdg.dataFile."icons/hicolor/scalable/apps/whatsapp.svg".source = whatsappIcon;
+  xdg.dataFile."applications/com.rtosta.zapzap.desktop".source = import ./launcher-entry.nix {
+    inherit pkgs;
+    package = zapzapCaelestia;
+    name = "com.rtosta.zapzap";
+    from = { name = "ZapZap"; icon = "com.rtosta.zapzap"; };
+    to = { name = "WhatsApp"; icon = "whatsapp"; };
+  };
 
   # ZapZap injects every .css file in its global customizations folder into
   # WhatsApp Web on page load — its own "Customizations" feature. The

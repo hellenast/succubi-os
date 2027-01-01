@@ -38,7 +38,7 @@ let
   # files: the launcher then takes them as arguments and can be set as the
   # handler for those types (home/apps/qbittorrent.nix does).
   apps = [
-    { name = "Vesktop"; command = "vesktop"; icon = "vesktop"; }
+    { name = "Discord"; command = "vesktop"; icon = "discord"; }
     {
       name = "qBittorrent"; command = "qbittorrent"; icon = "qbittorrent";
       mimeTypes = [ "x-scheme-handler/magnet" "application/x-bittorrent" ];

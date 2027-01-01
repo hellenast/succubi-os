@@ -2,7 +2,7 @@
 
 `modules/network/protonvpn.nix` gives per-app split tunnelling: a dedicated network namespace with its own WireGuard tunnel. Only apps started through a "<Name> (VPN)" launcher (or `protonvpn-run <cmd>`) use the VPN; everything else keeps the normal route.
 
-- Which apps get a VPN launcher is the `apps` list near the top of `protonvpn.nix` (Vesktop and qBittorrent are there already). Edit it and redeploy; each entry gets a "<Name> (VPN)" launcher next to its normal one.
+- Which apps get a VPN launcher is the `apps` list near the top of `protonvpn.nix` (Discord, which is Vesktop, and qBittorrent are there already). Edit it and redeploy; each entry gets a "<Name> (VPN)" launcher next to its normal one.
 - The tunnel comes up by itself at every boot (`protonvpn-netns` and `protonvpn-wg` are both wanted by `multi-user.target`).
 - The tunnel is the namespace's only connection. If it's down, a VPN app has no network at all; it can't fall back to your real address. Nothing links the namespace to the normal network: WireGuard sends its encrypted packets from the host, where the interface is made before it's moved in.
 - Name lookups go through the tunnel too, to ProtonVPN's DNS. `protonvpn-run` hides the system's lookup service (nscd) from what it starts: that service runs outside the namespace and would ask your normal connection's DNS, showing your internet provider every site a VPN app looks up.
@@ -82,7 +82,7 @@ sudo systemctl start protonvpn-wg
 
 ## 6. Launch VPN-only apps
 
-Use the "<Name> (VPN)" entries in the app launcher (e.g. "Vesktop (VPN)") instead of the plain ones — those run through `protonvpn-run`. Which apps get one is controlled by the `apps` list near the top of `modules/network/protonvpn.nix`.
+Use the "<Name> (VPN)" entries in the app launcher (e.g. "Discord (VPN)") instead of the plain ones — those run through `protonvpn-run`. Which apps get one is controlled by the `apps` list near the top of `modules/network/protonvpn.nix`.
 
 Magnet links and `.torrent` files open in "qBittorrent (VPN)" by themselves (`modules/home/apps/qbittorrent.nix` makes it their default handler). The plain "qBittorrent" launcher is still there and does not use the VPN. Only one qBittorrent runs at a time, so a link opened while the plain one is running is handed to that one: close it first.
 

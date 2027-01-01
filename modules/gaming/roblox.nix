@@ -68,6 +68,41 @@ in
   };
 
   home-manager.users.${username} = {
+    # "Roblox" in the launcher instead of "Sober", from ~/.local/share, which
+    # comes before the Flatpak's entry. Same file name, so whatever starts it
+    # by that (roblox: links) still does. The rest is the Flatpak's entry as
+    # it is; it isn't there while building, so it can't be copied from.
+    #
+    # The icon is the Roblox app's own (roblox.svg, drawn after the one in its
+    # APK). It takes the place of Sober's, under the same name, so everything
+    # that asks for that one gets it: the anti-AFK toggle (crossmacro.nix), in
+    # the launcher and in its notifications.
+    xdg.dataFile = {
+      "icons/hicolor/scalable/apps/org.vinegarhq.Sober.svg".source = ./roblox.svg;
+
+      "applications/org.vinegarhq.Sober.desktop".text = ''
+        [Desktop Entry]
+        Type=Application
+        Name=Roblox
+        GenericName=Roblox Player
+        Comment=Play, chat & explore on Roblox
+        Icon=org.vinegarhq.Sober
+        Keywords=roblox;sober;vinegar;game;gaming;social;experience;launcher;
+        MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;
+        Categories=GNOME;GTK;Game;
+        Terminal=false
+        PrefersNonDefaultGPU=true
+        SingleMainWindow=true
+        Exec=flatpak run --branch=stable --arch=x86_64 --command=sober --file-forwarding org.vinegarhq.Sober -- @@u %u @@
+        Actions=open-settings;
+        X-Flatpak=org.vinegarhq.Sober
+
+        [Desktop Action open-settings]
+        Name=Settings
+        Exec=flatpak run --branch=stable --arch=x86_64 --command=sober org.vinegarhq.Sober config
+      '';
+    };
+
     # Runs applyFpsCap every time Roblox saves its settings, so the cap is
     # back in place before the next launch, and once at login for a file
     # that was already there. Roblox only picks it up when it starts.

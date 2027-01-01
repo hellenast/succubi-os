@@ -1,7 +1,7 @@
 { pkgs, ... }:
 
 # The Tor daemon (client only, SOCKS proxy on 127.0.0.1:9050) and a
-# "Vesktop (Tor)" launcher that sends Vesktop through it. Same purpose as
+# "Discord (Tor)" launcher that sends Vesktop through it. Same purpose as
 # the VPN launcher in protonvpn.nix: reaching what a network or a region
 # blocks in Discord, but through Tor instead.
 
@@ -17,9 +17,9 @@ let
 
   torVesktopDesktopItem = pkgs.makeDesktopItem {
     name = "tor-vesktop";
-    desktopName = "Vesktop (Tor)";
+    desktopName = "Discord (Tor)";
     exec = "${torVesktop}/bin/tor-vesktop";
-    icon = "vesktop";
+    icon = "discord";
     categories = [ "Network" ];
   };
 in
@@ -31,6 +31,6 @@ in
 
   environment.systemPackages = [
     torVesktop             # `tor-vesktop`: Vesktop through the Tor SOCKS proxy
-    torVesktopDesktopItem  # its "Vesktop (Tor)" launcher entry
+    torVesktopDesktopItem  # its "Discord (Tor)" launcher entry
   ];
 }

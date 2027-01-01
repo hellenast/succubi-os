@@ -138,7 +138,7 @@ declare -gA MODULE_NEEDS=(
     [desktop/easyeffects.nix]="desktop/audio.nix" # its effects are PipeWire filters
     [apps/voice-claude.nix]="apps/ai.nix desktop/audio.nix" # Claude Code answers, through PipeWire
     [apps/voice-gemini.nix]="apps/ai.nix desktop/audio.nix" # the Antigravity CLI does
-    [network/tor.nix]="home/apps/vesktop.nix"     # its launcher is "Vesktop (Tor)"
+    [network/tor.nix]="home/apps/vesktop.nix"     # its launcher is "Discord (Tor)"
 )
 
 # Where disko mounts the new system (its default root mountpoint), and
