@@ -88,6 +88,7 @@ let
     drive_c/Program Files (x86)
     ${home}/Games/Heroic/*
     !${home}/Games/Heroic/Prefixes
+    ${home}/Games/Library
     ${home}/.config/heroic/tools
     ${home}/.config/heroic/images-cache
     ${home}/.local/share/umu

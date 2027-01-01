@@ -18,7 +18,16 @@ snapper -c home undochange 42..0 /home/maria/notes.txt  # put that file back as 
 
 No sudo needed for any of these. `undochange` overwrites the current file, so copying it out first is the safer habit.
 
-Space: a snapshot only costs what changed after it, but something deleted keeps its space until the last snapshot holding it expires, up to a week. To free it now (after deleting a game, say), delete the snapshots: `sudo snapper -c home delete 30-45` (numbers from `snapper -c home list`).
+Space: a snapshot only costs what changed after it, but something deleted keeps its space until the last snapshot holding it expires, up to a week. To free it now (after deleting a large video, say), delete the snapshots: `sudo snapper -c home delete 30-45` (numbers from `snapper -c home list`).
+
+### Games are left out
+
+Steam's and Heroic's games go in `~/Games/Library`, a btrfs subvolume of its own, which the snapshots of `/home` don't include: uninstalling a game frees its space right away. A game's own folder can't be brought back from a snapshot, then, nor can mods or saves kept in it. The Proton and Wine prefixes, where most Windows games keep their saves, are still in the snapshots.
+
+- **Steam**: `common`, `downloading`, `temp`, `shadercache` and `workshop` in `~/.local/share/Steam/steamapps` are links into the library. Games already installed are moved at a boot or deploy with Steam closed, with nothing to download again. To do it at once, close Steam and run `sudo systemctl start separate-games`; `journalctl -u separate-games` says what was moved. Steam libraries added in other folders of `/home` stay in the snapshots.
+- **Heroic**: new games go in `~/Games/Library/Heroic`, unless another folder was picked in its settings. Ones installed before stay in `~/Games/Heroic`, and in the snapshots, until they're moved there from the game's page in Heroic.
+
+Snapshots from before the move still hold the games they had, until they expire or are deleted.
 
 ## The bar's health icon
 

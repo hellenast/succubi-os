@@ -767,6 +767,10 @@
       # (tests/backup.nix).
       backup = import ./tests/backup.nix { pkgs = nixpkgs.legacyPackages.${system}; };
 
+      # Games in a subvolume of their own, out of the snapshots of /home,
+      # and the saves still in them (tests/separate-games.nix).
+      separate-games = import ./tests/separate-games.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+
       # The links Millennium is loaded through, made in a stand-in for
       # Steam's folder (tests/millennium-links.nix).
       millennium-links = import ./tests/millennium-links.nix { pkgs = nixpkgs.legacyPackages.${system}; };
