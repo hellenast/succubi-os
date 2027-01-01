@@ -567,6 +567,10 @@ in
     description = "Back up to Proton Drive";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    # A deploy that changes it leaves a backup that's running alone. It
+    # would be cut short and started over, and the deploy would wait for
+    # all of it, upload included: the bar said "deploying" for 13 minutes.
+    restartIfChanged = false;
     serviceConfig = {
       Type = "oneshot";
       User = username;
