@@ -771,6 +771,10 @@
       # and the saves still in them (tests/separate-games.nix).
       separate-games = import ./tests/separate-games.nix { pkgs = nixpkgs.legacyPackages.${system}; };
 
+      # ~/.cache and the Proton builds too, moved at boot before the login
+      # (tests/separate-caches.nix).
+      separate-caches = import ./tests/separate-caches.nix { pkgs = nixpkgs.legacyPackages.${system}; };
+
       # The links Millennium is loaded through, made in a stand-in for
       # Steam's folder (tests/millennium-links.nix).
       millennium-links = import ./tests/millennium-links.nix { pkgs = nixpkgs.legacyPackages.${system}; };

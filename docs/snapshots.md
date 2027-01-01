@@ -20,14 +20,21 @@ No sudo needed for any of these. `undochange` overwrites the current file, so co
 
 Space: a snapshot only costs what changed after it, but something deleted keeps its space until the last snapshot holding it expires, up to a week. To free it now (after deleting a large video, say), delete the snapshots: `sudo snapper -c home delete 30-45` (numbers from `snapper -c home list`).
 
-### Games are left out
+### Games and caches are left out
 
 Steam's and Heroic's games go in `~/Games/Library`, a btrfs subvolume of its own, which the snapshots of `/home` don't include: uninstalling a game frees its space right away. A game's own folder can't be brought back from a snapshot, then, nor can mods or saves kept in it. The Proton and Wine prefixes, where most Windows games keep their saves, are still in the snapshots.
 
 - **Steam**: `common`, `downloading`, `temp`, `shadercache` and `workshop` in `~/.local/share/Steam/steamapps` are links into the library. Games already installed are moved at a boot or deploy with Steam closed, with nothing to download again. To do it at once, close Steam and run `sudo systemctl start separate-games`; `journalctl -u separate-games` says what was moved. Steam libraries added in other folders of `/home` stay in the snapshots.
 - **Heroic**: new games go in `~/Games/Library/Heroic`, unless another folder was picked in its settings. Ones installed before stay in `~/Games/Heroic`, and in the snapshots, until they're moved there from the game's page in Heroic.
 
-Snapshots from before the move still hold the games they had, until they expire or are deleted.
+Two more kinds of folder are left out, each made a subvolume where it is, with what was in it, at the first boot after the deploy (before the login, which that one time can take a little longer):
+
+- **`~/.cache`**, which apps rewrite all the time.
+- **Proton and Wine builds** from outside Valve: `~/.config/heroic/tools` and `~/.local/share/Steam/compatibilitytools.d`, where Heroic and ProtonPlus put them.
+
+`journalctl -u separate-caches` says what was done. `Downloads` and the trash stay in the snapshots: they're the only way back to what's deleted there, since a backup usually leaves those out.
+
+Snapshots from before the move still hold what they had, until they expire or are deleted.
 
 ## The bar's health icon
 

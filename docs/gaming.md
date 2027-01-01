@@ -62,7 +62,7 @@ Heroic Games Launcher: the Epic Games, GOG and Amazon Prime Gaming libraries, an
 
 - The module installs the launcher only. Signing in to each store (**Log in**, in the sidebar) and installing games happen inside it.
 - Windows games need a Wine or Proton build, and Heroic fetches its own: with none around, its first start downloads one by itself (the latest Proton-CachyOS, as of Heroic 2.22), and **Wine Manager** in the sidebar has the others, GE-Proton among them. They go in `~/.config/heroic/tools`, where ProtonPlus (below) puts Heroic's too. It also offers the builds in Steam's `compatibilitytools.d`; Valve's own Proton only with **Allow using Valve Proton builds to run games** on, in **Settings → Advanced**.
-- Games go in `~/Games/Library/Heroic`, which the snapshots of `/home` leave out ([snapshots.md](snapshots.md#games-are-left-out)), and each one's Wine prefix, with its saves, under `~/Games/Heroic/Prefixes`. Heroic's settings and sign-ins are in `~/.config/heroic`.
+- Games go in `~/Games/Library/Heroic`, which the snapshots of `/home` leave out ([snapshots.md](snapshots.md#games-and-caches-are-left-out)), and each one's Wine prefix, with its saves, under `~/Games/Heroic/Prefixes`. Heroic's settings and sign-ins are in `~/.config/heroic`.
 - GameMode isn't on by itself here: `steam-gamemode` only knows the games Steam starts. Turn on **Use GameMode** once, in **Settings → Game Defaults → Other**, and every game installed after that gets it; a game already installed has the same switch in its own settings (the game's page).
 - MangoHud is a switch in the same place (**Enable MangoHud**). It reads the same settings as in Steam's games, so the overlay starts hidden and **Super+H** shows it.
 - Gamescope has its own tab in a game's settings.
