@@ -62,13 +62,30 @@ It asks for administrator rights, lists the USB drives, and makes the same stick
 
 ### Only the ISO
 
-Someone who just wants the ISO file, for Ventoy, another ISO writer or a virtual machine, needs nothing else: it's on the [releases page](https://github.com/hellenast/succubi-os/releases). The one marked "Latest" is the stable version (`v0.0.2`). A pre-release (`v0.0.3-unstable`) is the next version as it is so far, replaced as it changes, and a machine installed from it follows the unstable branch ([getting-started.md](getting-started.md#stable-or-unstable)). The scripts download the release of the version they come from: with `/dev` after `succubi-os` in the commands here (`nix run github:hellenast/succubi-os/dev#prepare-usb`), the unstable one. A release holds it in parts (GitHub takes no file over 2 GiB), and next to them `Get-SuccubiOS-ISO.cmd`: saved into a folder with 7 GB free and double-clicked on Windows, it downloads the parts, checks each, joins them and checks the result, leaving `succubios-live-x86_64-linux.iso` there. It runs `prepare-usb.ps1 -IsoOnly`, which with the script at hand is also a command (`-Release` names a release other than this version's):
+Someone who just wants the ISO file, for Ventoy, another ISO writer or a virtual machine, needs nothing else: it's on the [releases page](https://github.com/hellenast/succubi-os/releases). The one marked "Latest" is the stable version (`v0.0.2`). A pre-release (`v0.0.3-unstable`) is the next version as it is so far, replaced as it changes, and a machine installed from it follows the unstable branch ([getting-started.md](getting-started.md#stable-or-unstable)). The scripts download the release of the version they come from: with `/dev` after `succubi-os` in the commands here (`nix run github:hellenast/succubi-os/dev#prepare-usb`), the unstable one. A release holds it in parts, because GitHub takes no file over 2 GiB.
+
+**Windows:** download only `Get-SuccubiOS-ISO.cmd` from the release, put it in a folder with 7 GB free, and double-click it. It downloads the parts, checks each, joins them, checks the result and leaves `succubios-live-x86_64-linux.iso` in that folder. Windows may show "Windows protected your PC" first: "More info", then "Run anyway". If it fails for you, please open an issue with what the window said. It runs `prepare-usb.ps1 -IsoOnly`, which with the script at hand is also a command (`-Release` names a release other than this version's):
 
 ```
 powershell -ExecutionPolicy Bypass -File prepare-usb.ps1 -IsoOnly C:\Users\me\Downloads
 ```
 
-On Linux or macOS the parts are joined with `cat`, as the release's notes show. An ISO written this way, with no `NIXCFG` next to it, installs a new machine.
+**Linux or macOS:** download the `.part` files into one folder, then join them (on macOS, `shasum -a 256` if there's no `sha256sum`):
+
+```
+cat succubios-live-x86_64-linux.iso.part* > succubios-live-x86_64-linux.iso
+sha256sum succubios-live-x86_64-linux.iso
+```
+
+The result has to be the SHA-256 in the release's notes, which is also the ISO's line in the release's `.sha256` file (the first after the comment).
+
+### Writing the ISO to a stick
+
+**Ventoy works:** copy the ISO to the Ventoy stick. It starts both in Ventoy's normal mode and in GRUB2 mode (Ctrl+R in Ventoy's menu).
+
+Any tool that writes an ISO to a USB stick works too: `dd`, Rufus in DD mode, balenaEtcher, GNOME Disks.
+
+A stick made this way, with no `NIXCFG` on it, installs a new machine.
 
 ### Files in a folder instead
 
@@ -81,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File prepare-usb.ps1 -Folder C:\succubi-os-i
 
 The folder gets the installer ISO (built or downloaded, as for a stick), `personal-secrets/` and, with a config repo, `succubi-os/` (the config with its age key; `sudo` is only for reading the key). The folder can't be inside the OS's repo or the config's. Then:
 
-1. Write the ISO to a stick with any tool that writes ISOs: `dd`, GNOME Disks, balenaEtcher, Rufus (in DD mode).
+1. [Write the ISO to a stick](#writing-the-iso-to-a-stick).
 2. Copy `succubi-os/` and `personal-secrets/` to the top of a second stick, FAT32 or exFAT, labelled `NIXCFG`.
 3. Boot the first stick with both plugged in, and start the install as from a prepared stick.
 

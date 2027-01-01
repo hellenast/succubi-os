@@ -195,6 +195,7 @@ Each machine is named by its seed, and the same seed makes the same machine as l
   ```
 
   Then, on `dev`, `VERSION` becomes `0.0.3-unstable` and the template names `/dev` again. The pre-release of the version that's out can be deleted.
+- **The release's notes** are `installer/release-notes.md`, with the ISO's commit, size and checksum filled in. Its "What's new" is written by hand: a change people will notice gets a line there, and once a version is out, the section starts over for the next one, with the versions in its title and its "Every change" link moved on. How to get, write and install the ISO is in [installing.md](installing.md), which the notes link to.
 - **An urgent fix for stable** goes to `dev` first, and out with a version of its own, released the same way.
 
 While an ISO is being built, don't push a change to `.github/workflows` on that branch: GitHub may then refuse to publish it. The release that's up stays up when that happens; run the workflow again.

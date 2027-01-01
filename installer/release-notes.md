@@ -2,6 +2,35 @@
 
 It has had little use so far: it has been installed in virtual machines and on a few real computers, and started from Ventoy on others. Expect rough edges, and read the warning before you install.
 
+## What's new since 0.0.2
+
+### New
+
+- **`.rar` files can be extracted:** right-click one and choose Extract Here, or double-click it to look inside. Making one still takes WinRAR's own program.
+- **Familiar names and icons in the launcher:**
+
+  | Before | Now |
+  |---|---|
+  | Sober | Roblox |
+  | Vesktop, and its VPN and Tor launchers | Discord |
+  | ZapZap | WhatsApp |
+  | Thunar File Manager | File Explorer |
+  | Zen Browser (Beta) | Zen Browser |
+  | Helium | Helium Browser |
+  | Prism Launcher | Minecraft Launcher |
+  | BedrockOnLinux | Minecraft Bedrock |
+  | Mission Center | Task Manager |
+  | PWSP (Soundpad) | PWSP Soundpad |
+
+  They are the same apps, with your settings and sign-ins as they were.
+- **Discord's and WhatsApp's logos in the tray.** Discord's is only the character, without the circle, and has a red dot when there are unread messages. Quit Discord and open it again after the update to see it.
+
+### Fixed
+
+- With the optional Proton Drive backups on, a Deploy no longer puts old wallpapers back over the ones you changed, renamed or deleted on the computer.
+
+[Every change](https://github.com/hellenast/succubi-os/compare/v0.0.2...v0.0.3-unstable)
+
 ## Before you install
 
 - **Installing erases the whole disk you pick.** There is no installing next to another system. Looking around ("Try it first") touches nothing on the computer.
@@ -9,33 +38,14 @@ It has had little use so far: it has been installed in virtual machines and on a
 - The disk is encrypted, and its passphrase is asked at every start. There is no way to recover it.
 - English (United States) is the only language so far.
 
-## Getting the ISO
+## The ISO
 
-It is @SIZE@, in @PARTS@ parts, because GitHub takes no file over 2 GiB.
-
-**Windows:** download only `Get-SuccubiOS-ISO.cmd`, put it in a folder with 7 GB free, and double-click it. It downloads the parts, joins them, checks the result and leaves `succubios-live-x86_64-linux.iso` in that folder. Windows may show "Windows protected your PC" first: "More info", then "Run anyway". It has been run on Windows and works; if it fails for you, please open an issue with what the window said.
-
-**Linux or macOS:** download the `.part` files into one folder, then join them:
+`succubios-live-x86_64-linux.iso` is @SIZE@, in @PARTS@ parts, because GitHub takes no file over 2 GiB. Its SHA-256, once joined:
 
 ```
-cat succubios-live-x86_64-linux.iso.part* > succubios-live-x86_64-linux.iso
-sha256sum succubios-live-x86_64-linux.iso
+@SHA256@
 ```
 
-The result has to be `@SHA256@`, the ISO's line in the `.sha256` file (the first after the comment).
-
-## Putting it on a stick
-
-**Ventoy works:** copy the ISO to the Ventoy stick. It starts both in Ventoy's normal mode and in GRUB2 mode (Ctrl+R in Ventoy's menu).
-
-Any tool that writes an ISO to a USB stick works too (`dd`, Rufus in DD mode, balenaEtcher, GNOME Disks).
-
-## Installing
-
-The window that opens at the start (also in the launcher, as "Install SuccubiOS") asks for a name for the computer, the user, the keyboard, the disk, the modules and a password, and erases nothing before its summary's last button.
-
-The install copies the core of the system from the stick and needs no internet: a few minutes. The other modules you left on download by themselves after the first login, once the computer is online; the update icon in the bar shows how far that has got.
-
-The computer gets a small config of its own in `~/.succubi-os` (its name, its user, its disk, the modules it leaves out), on the system as it was at @SHORT@. After that, the bar's update icon says when there is something new, and its Deploy button installs it. [`docs/getting-started.md`](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/getting-started.md) is about that folder: changing the machine through it, and adding others.
-
-[`docs/installing.md`](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/installing.md) has the rest, including `prepare-usb.sh` and `prepare-usb.ps1`, which write the stick for you and can put a config you already have on it, for installing a machine again.
+- [Downloading and joining it](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/installing.md#only-the-iso), on Windows (`Get-SuccubiOS-ISO.cmd` does it all), Linux or macOS
+- [Putting it on a stick](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/installing.md#writing-the-iso-to-a-stick), Ventoy included
+- [Installing](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/installing.md#the-install-window), and [the computer's config afterwards](https://github.com/hellenast/succubi-os/blob/@SHA@/docs/getting-started.md)
