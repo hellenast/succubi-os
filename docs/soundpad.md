@@ -5,7 +5,7 @@
 It's three programs:
 
 - **`pwsp-daemon`** does the playing and owns the virtual microphone. It starts with the session and needs no attention.
-- **`pwsp-gui`**, "PWSP (Soundpad)" in the launcher, is the window.
+- **`pwsp-gui`**, "PWSP Soundpad" in the launcher, is the window.
 - **`pwsp-cli`** does the same from a command, which is what a key bind runs.
 
 ## First-time setup

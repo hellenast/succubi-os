@@ -16,7 +16,19 @@
 # read-only store, a rules file in /etc/udev/rules.d. So what it sets up is
 # declared below instead, and the button is never needed.
 {
-  home-manager.users.${username}.home.packages = [ pkgs.mission-center ];
+  home-manager.users.${username} = {
+    home.packages = [ pkgs.mission-center ];
+
+    # "Task Manager" in the launcher (home/apps/launcher-entry.nix;
+    # vesktop.nix there says how it works).
+    xdg.dataFile."applications/io.missioncenter.MissionCenter.desktop".source = import ../home/apps/launcher-entry.nix {
+      inherit pkgs;
+      package = pkgs.mission-center;
+      name = "io.missioncenter.MissionCenter";
+      from.name = "Mission Center";
+      to.name = "Task Manager";
+    };
+  };
 
   # Per-process network usage (the Network columns of the Apps page).
   # Mission Center gets it by running `nethogs` from PATH, which may only

@@ -7,7 +7,7 @@
 # Three programs (soundpad/package.nix):
 #  - `pwsp-daemon` does the playing and owns the virtual microphone. It
 #    runs for the whole session, below.
-#  - `pwsp-gui`, "PWSP (Soundpad)" in the launcher, is the window: the
+#  - `pwsp-gui`, "PWSP Soundpad" in the launcher, is the window: the
 #    folders of sounds, the volumes, which real microphone is mixed in.
 #  - `pwsp-cli` does the same from a command, which is what a key bind
 #    runs: `pwsp-cli action play <file>`, `pwsp-cli action stop`.
@@ -98,6 +98,16 @@ in
 {
   home-manager.users.${username} = {
     home.packages = [ pwsp ];
+
+    # "PWSP Soundpad" in the launcher, without upstream's parentheses
+    # (home/apps/launcher-entry.nix; vesktop.nix there says how it works).
+    xdg.dataFile."applications/pwsp-gui.desktop".source = import ../home/apps/launcher-entry.nix {
+      inherit pkgs;
+      package = pwsp;
+      name = "pwsp-gui";
+      from.name = "PWSP (Soundpad)";
+      to.name = "PWSP Soundpad";
+    };
 
     # Appended to home/hyprland.nix's hypr-user.lua (`text` merges as lines).
     xdg.configFile."caelestia/hypr-user.lua".text = lib.mkAfter ''

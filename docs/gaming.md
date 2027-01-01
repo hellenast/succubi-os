@@ -86,7 +86,7 @@ The Proton and Wine builds from outside Valve (GE-Proton, Proton-CachyOS and oth
 
 [bedrock-on-linux](https://github.com/Wyze3306/BedrockOnLinux) runs the real Windows GDK build of Bedrock under steam-run/Proton, with native Xbox sign-in — no Android layer, no custom linker, just Proton as for any other Windows game. It ships no game files, so setup is interactive:
 
-1. Launch `bedrock-on-linux` from the app menu.
+1. Launch **Minecraft Bedrock** from the app menu (it's `bedrock-on-linux`).
 2. Sign into a Microsoft account that owns Minecraft — twice: once for the Store download, once for Xbox Live (Friends/Realms/Marketplace). Achievements show in-game but don't unlock (a limitation of the tool).
 3. The first run downloads the game from Microsoft under that account.
 
