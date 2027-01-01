@@ -11,14 +11,21 @@ let
 
   discordIcon = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps/discord.svg";
 
-  # Its tray icon: Discord's logo, and the same with a red dot for unread
-  # messages, in place of Vesktop's own two.
+  # Its tray icon: the character of Discord's logo, without the circle it
+  # stands on, and the same with a red dot for unread messages, in place of
+  # Vesktop's own two. It's in Discord's blue, which shows on a light bar
+  # and on a dark one. The character is the icon's only white path that
+  # isn't see-through, and the viewBox is cropped to it.
   trayIcons = pkgs.runCommand "vesktop-tray-icons" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
     mkdir $out
-    sed 's|</svg>|<circle cx="50" cy="14" r="13" fill="#f00"/></svg>|' ${discordIcon} > unread.svg
-    grep -q '<circle cx="50"' unread.svg
-    rsvg-convert -w 64 -h 64 ${discordIcon} -o $out/tray
-    rsvg-convert -w 64 -h 64 unread.svg -o $out/trayUnread
+    path=$(grep 'style="fill:#ffffff"' ${discordIcon})
+    [ "$(wc -l <<< "$path")" = 1 ]
+    draw() {
+      echo "<svg xmlns='http://www.w3.org/2000/svg' viewBox='13 13 38 38'>''${path/\#ffffff/#5865f2}$1</svg>" \
+        | rsvg-convert -w 64 -h 64 -o "$2"
+    }
+    draw "" $out/tray
+    draw "<circle cx='43.5' cy='20.5' r='7.5' fill='#f00'/>" $out/trayUnread
   '';
 in
 {
@@ -60,13 +67,21 @@ in
   };
 
   # The tray icons go where Vesktop keeps the ones picked in its settings,
-  # as copies, and only when there's none: one picked there stays. Read when
-  # Vesktop starts.
+  # as copies, and only when there's none: one picked there stays. The two
+  # this put there before, with the logo's circle, are told by their
+  # checksums and replaced. Read when Vesktop starts.
   home.activation.vesktopTrayIcons = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     assets="$HOME/.config/vesktop/userAssets"
     $DRY_RUN_CMD mkdir -p "$assets"
     for icon in tray trayUnread; do
-      if [ ! -e "$assets/$icon" ]; then
+      old=
+      if [ -e "$assets/$icon" ]; then
+        case "$(${pkgs.coreutils}/bin/sha256sum < "$assets/$icon")" in
+          043e079961fd97d4fcef48ac949e043680e170f194ad3f3d64271245587362b9* | \
+          068f5ecd98a770aeefa95b0d16f4e8275d46375d409e257f129ad9440d2977ea*) old=1 ;;
+        esac
+      fi
+      if [ ! -e "$assets/$icon" ] || [ -n "$old" ]; then
         $DRY_RUN_CMD cp --no-preserve=mode ${trayIcons}/$icon "$assets/$icon"
       fi
     done
